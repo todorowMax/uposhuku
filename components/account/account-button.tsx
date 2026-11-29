@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { LegendButton } from "@/components/map/legend";
 import { authFlowStore, loadSession, sessionStore } from "@/lib/auth/client";
 import { useStore } from "@/lib/store";
+import { placementOpenStore, placementStore } from "@/lib/placement/client";
+import { isPromoted } from "@/lib/placement/tiers";
 import { profileEditorStore, profileStore } from "@/lib/profile/client";
 import { EVENTS, track } from "@/lib/telemetry/track";
 
@@ -19,7 +21,7 @@ import { EVENTS, track } from "@/lib/telemetry/track";
 export const AccountButton = () => {
   const session = useStore(sessionStore);
   const profileState = useStore(profileStore);
-  const profile = profileState.status === "ready" ? profileState.profile : null;
+  const placement = useStore(placementStore);
 
   useEffect(() => {
     void loadSession();
@@ -69,21 +71,38 @@ export const AccountButton = () => {
 
   const { user } = session;
   const initial = (user.name ?? user.email).trim().charAt(0).toUpperCase();
+  const profile = profileState.status === "ready" ? profileState.profile : null;
+  const canEditProfile = profileState.status === "ready" && !profile?.published;
+  const canPlaceProfile = profile?.published && placement !== null && !isPromoted(placement.tier);
+  const label = profile ? "Дописати профіль" : "Створити профіль";
   return (
     <div className="account-slot">
       <AccountMenu initial={initial} name={user.name} email={user.email} />
-      {!profile && (
+      {(canEditProfile || canPlaceProfile) && (
         <Button
           variant="bare"
           onClick={() => {
+            if (canPlaceProfile) {
+              placementOpenStore.set(true);
+              return;
+            }
             track(EVENTS.performerCtaClicked, { from: "banner" });
             profileEditorStore.set(true);
           }}
-          className="account-login account-performer"
+          className="account-login account-performer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:max-w-24 max-sm:leading-tight max-sm:whitespace-normal"
         >
-          <Code2 className="size-4" />
-          <span className="account-performer-short">Профіль</span>
-          <span className="account-performer-full">Стати виконавцем</span>
+          {canPlaceProfile ? (
+            <>
+              <MapPinned aria-hidden className="size-4 max-sm:hidden" />
+              <span className="account-performer-short">На карту</span>
+              <span className="account-performer-full">Стати на карту</span>
+            </>
+          ) : (
+            <>
+              <Code2 aria-hidden className="size-4 max-sm:hidden" />
+              {label}
+            </>
+          )}
         </Button>
       )}
       <LegendButton />
