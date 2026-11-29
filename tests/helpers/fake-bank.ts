@@ -23,7 +23,7 @@ export interface BankCall {
 export const createFakeBank = () => {
   const invoices = new Map<string, BankInvoice>();
   const calls: BankCall[] = [];
-  let tick = 0;
+  let lastStamp = 0;
   let seq = 0;
   const state = {
     /** Помилка наступних викликів цього шляху: статус HTTP або "network". */
@@ -33,7 +33,10 @@ export const createFakeBank = () => {
     /** Отримувачі розщеплення, якими відповідає split-receiver/list (id, ІПН). */
     receivers: [] as { id: string; edrpou: string; name: string }[],
   };
-  const stamp = () => `2026-11-05T10:${String(Math.floor(++tick / 60)).padStart(2, "0")}:${String(tick % 60).padStart(2, "0")}Z`;
+  const stamp = () => {
+    lastStamp = Math.max(Date.now(), lastStamp + 1);
+    return new Date(lastStamp).toISOString();
+  };
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
   const handler = async (url: string, init: RequestInit): Promise<Response> => {

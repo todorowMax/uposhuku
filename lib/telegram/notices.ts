@@ -62,12 +62,12 @@ export const renewNotice = (input: { requestId: string; userId: string; since: n
   email: { type: "renew", title: input.title, open: `renew:${input.requestId}` },
 });
 
-export const messageNotice =(input: { conversationId: string; toUserId: string; fromName: string; text: string; now?: number }): Notice => ({
+export const messageNotice = (input: { conversationId: string; toUserId: string; fromName: string; now?: number }): Notice => ({
   kind: "messages",
   key: `msg:${input.conversationId}:${input.toUserId}:${bucket(input.now ?? Date.now())}`,
-  html: `<b>${escapeHtml(excerpt(input.fromName, 40))}</b>: ${escapeHtml(excerpt(input.text, 100))}`,
+  html: `Нове повідомлення від <b>${escapeHtml(excerpt(input.fromName, 40))}</b>`,
   button: { text: "Відповісти", path: deepLink(`chat:${input.conversationId}`) },
-  // У листі тексту повідомлення немає, лише ім'я.
+  // Сповіщення про нове повідомлення містить лише ім’я відправника й посилання на чат.
   email: { type: "message", fromName: excerpt(input.fromName, 40), open: `chat:${input.conversationId}` },
 });
 

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Code2, MapPinned, UserRound } from "@/components/icons";
 import { AccountMenu } from "@/components/account/account-menu";
+import { Button } from "@/components/ui/button";
 import { LegendButton } from "@/components/map/legend";
 import { authFlowStore, loadSession, sessionStore } from "@/lib/auth/client";
 import { useStore } from "@/lib/store";
@@ -15,7 +16,7 @@ import { EVENTS, track } from "@/lib/telemetry/track";
  * вгору: мої запити, стати виконавцем, вийти. Поруч — скільки виконавців
  * під запит; на телефоні цю плашку ховаємо: те саме число є в чипі «Усі».
  */
-export function AccountButton() {
+export const AccountButton = () => {
   const session = useStore(sessionStore);
   const profileState = useStore(profileStore);
   const profile = profileState.status === "ready" ? profileState.profile : null;
@@ -45,12 +46,12 @@ export function AccountButton() {
   if (session.status === "guest") {
     return (
       <div className="account-slot account-slot-guest">
-        <button type="button" onClick={() => authFlowStore.set({ mode: "login" })} className="account-login">
+        <Button variant="bare" aria-label="Увійти" onClick={() => authFlowStore.set({ mode: "login" })} className="account-login">
           <UserRound className="size-4" />
           <span>Увійти</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="bare"
           onClick={() => {
             track(EVENTS.performerCtaClicked, { from: "guest" });
             authFlowStore.set({ mode: "performer" });
@@ -60,7 +61,7 @@ export function AccountButton() {
           <MapPinned className="size-4" />
           <span className="account-performer-short">На карту</span>
           <span className="account-performer-full">Зʼявитися на карті</span>
-        </button>
+        </Button>
         <LegendButton />
       </div>
     );
@@ -72,8 +73,8 @@ export function AccountButton() {
     <div className="account-slot">
       <AccountMenu initial={initial} name={user.name} email={user.email} />
       {!profile && (
-        <button
-          type="button"
+        <Button
+          variant="bare"
           onClick={() => {
             track(EVENTS.performerCtaClicked, { from: "banner" });
             profileEditorStore.set(true);
@@ -83,9 +84,9 @@ export function AccountButton() {
           <Code2 className="size-4" />
           <span className="account-performer-short">Профіль</span>
           <span className="account-performer-full">Стати виконавцем</span>
-        </button>
+        </Button>
       )}
       <LegendButton />
     </div>
   );
-}
+};

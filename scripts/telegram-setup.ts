@@ -6,8 +6,8 @@
 //
 //   npm run tg:setup -- --url https://dev.findlyfy.com
 //
-// Токен і секрет читаються зі змінних оболонки, а якщо їх немає, з .dev.vars
-// (TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET).
+// Для проду обидва секрети й очікуване ім'я бота беремо лише зі змінних оболонки.
+// Для інших адрес токен і секрет за потреби читаємо з .dev.vars.
 //
 //   npm run tg:setup -- --delete     прибрати вебхук (для локальної розробки без публічної адреси)
 //   npm run tg:setup -- --info       лише показати, що зараз налаштовано
@@ -22,6 +22,9 @@ const flag = (name: string) => {
   const at = args.indexOf(`--${name}`);
   return at >= 0 ? args[at + 1] : undefined;
 };
+const url = flag("url");
+const hostname = URL.parse(url ?? "")?.hostname.replace(/\.$/, "");
+const production = hostname === "findlyfy.com" || hostname === "www.findlyfy.com";
 
 // Змінних оболонки немає: беремо з .dev.vars (файл поза git), щоб токен не лишався в історії команд.
 const devVars = (name: string): string | undefined => {
@@ -35,8 +38,8 @@ const devVars = (name: string): string | undefined => {
   }
 };
 
-const token = process.env.TELEGRAM_BOT_TOKEN ?? devVars("TELEGRAM_BOT_TOKEN");
-const secret = process.env.TELEGRAM_WEBHOOK_SECRET ?? devVars("TELEGRAM_WEBHOOK_SECRET");
+const token = process.env.TELEGRAM_BOT_TOKEN ?? (production ? undefined : devVars("TELEGRAM_BOT_TOKEN"));
+const secret = process.env.TELEGRAM_WEBHOOK_SECRET ?? (production ? undefined : devVars("TELEGRAM_WEBHOOK_SECRET"));
 if (!token) {
   console.error("Потрібна змінна TELEGRAM_BOT_TOKEN (токен від @BotFather).");
   process.exit(1);
@@ -53,25 +56,36 @@ const COMMANDS = [
 const DESCRIPTION = "Сповіщення Findlyfy: нові пропозиції на ваш запит, повідомлення в чаті, угоди й запити під ваші теги. Підключається на сайті: Сповіщення → Telegram.";
 const SHORT_DESCRIPTION = "Сповіщення з Findlyfy: пропозиції, повідомлення, угоди.";
 
-const show = async () => {
+const getMe = () => callTelegram<{ username: string; first_name: string }>("getMe", {}, options);
+
+const show = async (confirmedBot?: Awaited<ReturnType<typeof getMe>>) => {
   const info = await callTelegram<{ url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number; allowed_updates?: string[] }>("getWebhookInfo", {}, options);
-  const me = await callTelegram<{ username: string; first_name: string }>("getMe", {}, options);
+  const me = confirmedBot ?? (await getMe());
   console.log(`Бот: @${me.username} («${me.first_name}»)`);
   console.log(`Вебхук: ${info.url || "(не задано)"}`);
   console.log(`Чекає оновлень: ${info.pending_update_count}`);
   console.log(`Дозволені оновлення: ${(info.allowed_updates ?? []).join(", ") || "(усі)"}`);
   if (info.last_error_message) console.log(`Остання помилка доставки: ${info.last_error_message} (${info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : "?"})`);
-  console.log(`Не забудьте: у .dev.vars і в секретах воркера TELEGRAM_BOT_USERNAME=${me.username}`);
+  console.log(`TELEGRAM_BOT_USERNAME для конфігурації воркера: ${me.username}`);
+};
+
+const confirmProductionBot = async () => {
+  if (!secret || secret.length < 16) throw new Error("Для проду задайте TELEGRAM_WEBHOOK_SECRET від 16 символів у змінних оболонки.");
+  const expected = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "").toLowerCase();
+  if (!expected) throw new Error("Для проду задайте очікуване ім'я бота в TELEGRAM_BOT_USERNAME.");
+  const me = await getMe();
+  if (me.username?.toLowerCase() !== expected) throw new Error(`Токен належить боту @${me.username}, очікували @${expected}.`);
+  return me;
 };
 
 const main = async () => {
-  if (args.includes("--info")) return show();
+  const confirmedBot = production ? await confirmProductionBot() : undefined;
+  if (args.includes("--info")) return show(confirmedBot);
   if (args.includes("--delete")) {
-    await callTelegram("deleteWebhook", { drop_pending_updates: true }, options);
+    await callTelegram("deleteWebhook", { drop_pending_updates: !production }, options);
     console.log("Вебхук прибрано.");
-    return show();
+    return show(confirmedBot);
   }
-  const url = flag("url");
   if (!url || !/^https:\/\//.test(url)) {
     console.error("Потрібна публічна https-адреса воркера: --url https://… (Telegram не приймає http і localhost).");
     process.exit(1);
@@ -88,7 +102,7 @@ const main = async () => {
       secret_token: secret,
       // Лише те, що обробляємо: повідомлення, кнопки й зміни статусу бота (блокування, додавання в канал).
       allowed_updates: ["message", "callback_query", "my_chat_member"],
-      drop_pending_updates: true,
+      drop_pending_updates: !production,
     },
     options
   );
@@ -98,7 +112,7 @@ const main = async () => {
   await callTelegram("setMyDescription", { description: DESCRIPTION }, options);
   await callTelegram("setMyShortDescription", { short_description: SHORT_DESCRIPTION }, options);
   console.log(`Налаштовано. Привітання бота: «${TEXTS.welcome.slice(0, 40)}…»`);
-  await show();
+  await show(confirmedBot);
 };
 
 main().catch((error) => {

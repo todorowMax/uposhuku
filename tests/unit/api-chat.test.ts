@@ -15,6 +15,7 @@ import { GET as PUBLIC_FILE } from "@/app/api/uploads/[...key]/route";
 import { chatAttachments, messages } from "@/db/schema";
 import { getOrCreateConversation, listMessages } from "@/lib/server/chat-repo";
 import { getDb } from "@/lib/server/db";
+import { notifyLater } from "@/lib/server/notify";
 import { CHAT_PHOTO_MAX_BYTES, getBucket } from "@/lib/server/uploads";
 import { ctxOf, exhaust, jsonRequest, publishProfile } from "../helpers/route-fixtures";
 import { makeUser, useTestD1 } from "../helpers/d1";
@@ -103,6 +104,13 @@ describe("/api/conversations/:id/messages", () => {
 
   it("учасники пишуть і читають: замовник і виконавець", async () => {
     expect((await POST_MESSAGE(jsonRequest("POST", { text: "Добрий день" }), ctxOf({ id: convId }))).status).toBe(201);
+    expect(notifyLater).toHaveBeenLastCalledWith("ac-perf", {
+      kind: "messages",
+      key: expect.stringMatching(/^msg:/),
+      html: "Нове повідомлення від <b>Замовник</b>",
+      button: { text: "Відповісти", path: `/?open=chat%3A${convId}&utm_source=telegram&utm_medium=bot` },
+      email: { type: "message", fromName: "Замовник", open: `chat:${convId}` },
+    });
     as("ac-perf");
     expect((await POST_MESSAGE(jsonRequest("POST", { text: "Вітаю" }), ctxOf({ id: convId }))).status).toBe(201);
     const read = await body(await GET_MESSAGES(get(), ctxOf({ id: convId })));

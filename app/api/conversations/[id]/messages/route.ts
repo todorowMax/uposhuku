@@ -20,7 +20,7 @@ import { messageNotice } from "@/lib/telegram/notices";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(request: Request, { params }: Ctx) {
+export const GET = async (request: Request, { params }: Ctx) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
   try {
@@ -36,9 +36,9 @@ export async function GET(request: Request, { params }: Ctx) {
   } catch (error) {
     return failure(error, request);
   }
-}
+};
 
-export async function POST(request: Request, { params }: Ctx) {
+export const POST = async (request: Request, { params }: Ctx) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
   const limited = await rateLimited("message", user.id);
@@ -64,9 +64,9 @@ export async function POST(request: Request, { params }: Ctx) {
     // Співрозмовнику в Telegram: з іменем відправника, якщо він не на сайті.
     const recipient = access.role === "customer" ? access.conversation.performerUserId : access.conversation.customerUserId;
     const fromName = access.role === "performer" ? ((await getProfile(user.id))?.name || "Виконавець") : (user.name?.split(/\s+/)[0] || "Замовник");
-    if (recipient) notifyLater(recipient, messageNotice({ conversationId: access.conversation.id, toUserId: recipient, fromName, text: text || "📷 Фото" }));
+    if (recipient) notifyLater(recipient, messageNotice({ conversationId: access.conversation.id, toUserId: recipient, fromName }));
     return Response.json({ message }, { status: 201 });
   } catch (error) {
     return failure(error, request);
   }
-}
+};
