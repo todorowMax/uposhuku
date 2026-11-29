@@ -9,8 +9,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/lib/auth/client";
 import { usePerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
-import { loadPlacement, placementStore, startPlacementPayment } from "@/lib/placement/client";
+import { loadPlacementOverview, placementStore, startPlacementPayment } from "@/lib/placement/client";
 import { MAX_PAYMENT, MIN_PAYMENT, TIER_FLOOR, tierFor } from "@/lib/placement/pricing";
+import type { PlacementOverview } from "@/lib/placement/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
 
@@ -29,10 +30,11 @@ export const usePlacementFlow = () => {
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [overview, setOverview] = useState<PlacementOverview | null>();
 
   // Ціни залежать від інших, тож перед вибором беремо свіжі.
   useEffect(() => {
-    void loadPlacement();
+    void loadPlacementOverview().then(setOverview);
     track(EVENTS.placementOpened);
   }, []);
 
@@ -41,18 +43,28 @@ export const usePlacementFlow = () => {
   const amount = needed(selected);
   const tierAfter = tierFor(total + amount, prices);
 
-  // Повернулися назад зі сторінки банку (кнопка «Назад» у браузері): кнопка оплати знову жива.
+  // Після повернення зі сторінки банку спершу перевіряємо, чи рахунок уже в обробці.
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setStep("checkout");
+      if (!event.persisted) return;
+      setStep("checkout");
+      setOverview(undefined);
+      void loadPlacementOverview().then(setOverview);
     };
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
   const pay = async () => {
+    if (!overview || overview.pendingInvoice || step === "processing") return;
     setStep("processing");
     setError(null);
+    const latest = await loadPlacementOverview();
+    setOverview(latest);
+    if (!latest || latest.pendingInvoice) {
+      setStep("checkout");
+      return;
+    }
     try {
       const { pageUrl } = await startPlacementPayment(amount);
       window.location.assign(pageUrl);
@@ -62,12 +74,17 @@ export const usePlacementFlow = () => {
     }
   };
 
+  const retryOverview = () => {
+    setOverview(undefined);
+    void loadPlacementOverview().then(setOverview);
+  };
+
   const select = (tier: PlacementTier) => {
     track(EVENTS.placementTierSelected, { tier, price: needed(tier) });
     setSelected(tier);
   };
 
-  return { placement, others, current, selected, select, step, setStep, error, history, setHistory, agreed, setAgreed, needed, amount, tierAfter, pay };
+  return { placement, overview, retryOverview, others, current, selected, select, step, setStep, error, history, setHistory, agreed, setAgreed, needed, amount, tierAfter, pay };
 };
 
 export type PlacementFlow = ReturnType<typeof usePlacementFlow>;

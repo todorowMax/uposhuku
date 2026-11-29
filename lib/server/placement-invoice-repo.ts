@@ -5,9 +5,10 @@
 // зараховує лише `success`, рівно раз: id платежу виводиться з id рахунку (`pay_mono_<invoiceId>`),
 // тож повтор події чи гонка вебхука зі звіркою вставку не задвоїть. Суми рахунку в гривнях.
 
-import { and, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { payments, placementInvoices } from "@/db/schema";
 import type { InvoiceStatusResponse } from "@/lib/monobank/client";
+import type { PendingPlacementInvoice } from "@/lib/placement/types";
 import { getDb } from "./db";
 import { tierAfterPayment } from "./placement-repo";
 
@@ -57,6 +58,16 @@ export const getPlacementInvoice = async (id: string, userId: string): Promise<P
     .where(and(eq(placementInvoices.id, id), eq(placementInvoices.userId, userId)))
     .limit(1);
   return row ? toInvoice(row) : null;
+};
+
+export const getPendingPlacementInvoice = async (userId: string): Promise<PendingPlacementInvoice | null> => {
+  const [row] = await getDb()
+    .select({ id: placementInvoices.id, amount: placementInvoices.amount })
+    .from(placementInvoices)
+    .where(and(eq(placementInvoices.userId, userId), eq(placementInvoices.status, "processing")))
+    .orderBy(desc(placementInvoices.createdAt), desc(placementInvoices.id))
+    .limit(1);
+  return row ?? null;
 };
 
 export interface AppliedInvoice {

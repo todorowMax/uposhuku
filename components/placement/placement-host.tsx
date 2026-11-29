@@ -15,11 +15,11 @@ const PlacementScreen = dynamic(() => import("./placement-panel").then((module) 
 export const PlacementPanel = () => {
   const open = useStore(placementOpenStore);
   const session = useStore(sessionStore);
-  const { state: returnState, dismiss } = usePlacementReturn();
+  const { state: returnState, invoice, check, dismiss } = usePlacementReturn();
   // Панель закрили: результат повернення більше не показуємо.
   useEffect(() => {
     if (!open && returnState) dismiss();
   }, [open, returnState, dismiss]);
   if (!open || session.status !== "user") return null;
-  return <PlacementScreen returnState={returnState} dismiss={dismiss} />;
+  return <PlacementScreen returnState={returnState} invoice={invoice} check={check} dismiss={dismiss} />;
 };

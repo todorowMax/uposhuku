@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { InvoiceStatusResponse } from "@/lib/monobank/client";
-import { applyInvoiceStatus, createPlacementInvoice, getPlacementInvoice } from "@/lib/server/placement-invoice-repo";
+import { applyInvoiceStatus, createPlacementInvoice, getPendingPlacementInvoice, getPlacementInvoice } from "@/lib/server/placement-invoice-repo";
 import { getPlacement } from "@/lib/server/placement-repo";
 import { makeUser, useTestD1 } from "../helpers/d1";
 
@@ -85,6 +85,17 @@ describe("рахунки за розміщення", () => {
     await open("pin_e", "pi-owner", "inv-e");
     expect(await getPlacementInvoice("pin_e", "pi-owner")).toMatchObject({ status: "created", amount: 100 });
     expect(await getPlacementInvoice("pin_e", "pi-other")).toBeNull();
+  });
+
+  it("показує власнику останній рахунок в обробці й лише його id та суму", async () => {
+    await open("pin_pending_old", "pi-owner", "inv-pending-old");
+    await createPlacementInvoice({ id: "pin_pending_new", userId: "pi-owner", invoiceId: "inv-pending-new", amount: 120 }, 2_000);
+    await createPlacementInvoice({ id: "pin_created", userId: "pi-owner", invoiceId: "inv-created", amount: 130 }, 3_000);
+    await applyInvoiceStatus(status("inv-pending-old", "processing", "2026-11-03T10:00:00Z"));
+    await applyInvoiceStatus(status("inv-pending-new", "processing", "2026-11-03T10:00:10Z"));
+
+    expect(await getPendingPlacementInvoice("pi-owner")).toEqual({ id: "pin_pending_new", amount: 120 });
+    expect(await getPendingPlacementInvoice("pi-other")).toBeNull();
   });
 
   it("один рахунок банку записується лише раз", async () => {

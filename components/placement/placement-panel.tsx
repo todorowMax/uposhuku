@@ -17,7 +17,7 @@ import { PlacementHistory } from "@/components/placement/parts/placement-history
 import { PlacementShell, closePlacement } from "@/components/placement/parts/placement-shell";
 import { PlacementTiers } from "@/components/placement/parts/placement-tiers";
 import { usePlacementFlow } from "@/components/placement/use-placement-flow";
-import type { PlacementReturn } from "@/components/placement/use-placement-return";
+import type { PlacementReturn, PlacementReturnInvoice } from "@/components/placement/use-placement-return";
 import { Button } from "@/components/ui/button";
 import { getPerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
@@ -29,19 +29,41 @@ import { useStore } from "@/lib/store";
 import { openAfterLayers } from "@/lib/ui/use-layer-history";
 
 export namespace PlacementScreenTypes {
-  export type Props = { returnState: PlacementReturn | null; dismiss: () => void };
+  export type Props = {
+    returnState: PlacementReturn | null;
+    invoice: PlacementReturnInvoice | null;
+    check: (invoice: PlacementReturnInvoice) => void;
+    dismiss: () => void;
+  };
+  export type ChooserProps = { photo: string; name: string; check: Props["check"] };
+  export type ResultProps = {
+    state: PlacementReturn;
+    name: string;
+    photo: string;
+    tier: PlacementTier;
+    invoice: Props["invoice"];
+    check: Props["check"];
+    dismiss: Props["dismiss"];
+  };
 }
 
 const PRICE = new Intl.NumberFormat("uk-UA");
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const PlacementScreen = ({ returnState, dismiss }: PlacementScreenTypes.Props) => {
+export const PlacementScreen = ({ returnState, invoice, check, dismiss }: PlacementScreenTypes.Props) => {
   const profileState = useStore(profileStore);
   const placement = useStore(placementStore);
   const profile = profileState.status === "ready" ? profileState.profile : null;
-  if (returnState) return <ReturnResult state={returnState} name={profile?.name ?? ""} photo={profile?.photo ?? ""} tier={placement?.tier ?? 1} retry={dismiss} />;
+  if (returnState) {
+    return (
+      <ReturnResult
+        state={returnState} name={profile?.name ?? ""} photo={profile?.photo ?? ""} tier={placement?.tier ?? 1}
+        invoice={invoice} check={check} dismiss={dismiss}
+      />
+    );
+  }
   if (!profile?.published) return <NeedProfile />;
-  return <Chooser photo={profile.photo} name={profile.name} />;
+  return <Chooser photo={profile.photo} name={profile.name} check={check} />;
 };
 
 const NeedProfile = () => (
@@ -63,9 +85,17 @@ const NeedProfile = () => (
   </PlacementShell>
 );
 
-const Chooser = ({ photo, name }: { photo: string; name: string }) => {
+const PlacementOverviewStatus = ({ failed, retry }: { failed: boolean; retry: () => void }) => (
+  <PlacementShell title="Стати на карту" footer={failed && <Button className="w-full" onClick={retry}>Спробувати ще раз</Button>}>
+    <p role={failed ? "alert" : "status"} className="auth-lead">
+      {failed ? "Не вдалося перевірити рахунки. Спробуйте ще раз." : "Завантажуємо дані про розміщення…"}
+    </p>
+  </PlacementShell>
+);
+
+const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
   const flow = usePlacementFlow();
-  const { placement, step, current, amount } = flow;
+  const { placement, overview, step, current, amount } = flow;
   const toTiers = () => flow.setStep("choose");
   const back = (label: string, onClick: () => void) => (
     <Button variant="quiet" onClick={onClick}>
@@ -73,11 +103,26 @@ const Chooser = ({ photo, name }: { photo: string; name: string }) => {
     </Button>
   );
 
+  if (!overview) {
+    return <PlacementOverviewStatus failed={overview === null} retry={flow.retryOverview} />;
+  }
+
   if (flow.history && placement) {
     return (
       <PlacementShell title="Мої платежі" action={back("Назад", () => flow.setHistory(false))}>
         <PlacementHistory payments={placement.payments} />
       </PlacementShell>
+    );
+  }
+
+  if (overview.pendingInvoice) {
+    const invoice = overview.pendingInvoice;
+    return (
+      <PendingResult
+        amount={invoice.amount}
+        recheck={() => check(invoice)}
+        action={placement?.payments.length ? back("Мої платежі", () => flow.setHistory(true)) : undefined}
+      />
     );
   }
 
@@ -149,40 +194,44 @@ const Chooser = ({ photo, name }: { photo: string; name: string }) => {
   );
 };
 
-const ReturnResult = ({ state, name, photo, tier, retry }: { state: PlacementReturn; name: string; photo: string; tier: PlacementTier; retry: () => void }) => {
+const PendingResult = ({ amount, recheck, action }: { amount?: number; recheck?: () => void; action?: React.ReactNode }) => (
+  <PlacementShell
+    title="Оплата в обробці"
+    action={action}
+    footer={recheck && <Button variant="secondary" className="w-full" onClick={recheck}>Перевірити статус</Button>}
+  >
+    <p role="status" className="auth-lead">
+      {amount === undefined ? "Банк ще не підтвердив оплату." : `Банк ще не підтвердив оплату ${PRICE.format(amount)} ₴.`}
+      {" "}Зачекайте на результат, перш ніж платити повторно.
+    </p>
+  </PlacementShell>
+);
+
+const ReturnResult = ({ state, name, photo, tier, invoice, check, dismiss }: PlacementScreenTypes.ResultProps) => {
   if (state === "paid") return <Done name={name} photo={photo} tier={tier} />;
   if (state === "failed") {
     return (
       <PlacementShell
         title="Оплата не пройшла"
         footer={
-          <Button className="w-full" onClick={retry}>
+          <Button className="w-full" onClick={dismiss}>
             Спробувати ще раз
           </Button>
         }
       >
         <p role="alert" className="auth-error">
-          Оплата не пройшла, гроші не списано.
+          Банк не підтвердив цей платіж.
         </p>
       </PlacementShell>
     );
   }
-  const pending = state === "pending";
+  if (state === "pending") {
+    return <PendingResult amount={invoice?.amount} recheck={invoice ? () => check(invoice) : undefined} />;
+  }
   return (
-    <PlacementShell
-      title={pending ? "Оплату не підтверджено" : "Перевіряємо оплату"}
-      footer={
-        pending ? (
-          <Button variant="secondary" className="w-full" onClick={retry}>
-            Оплатити ще раз
-          </Button>
-        ) : undefined
-      }
-    >
-      <p role="status" className="auth-lead">
-        {pending ? "Банк поки не підтвердив оплату. Якщо ви оплатили, рівень оновиться сам за хвилину-дві. Якщо закрили сторінку банку, гроші не списано." : "Чекаємо підтвердження від банку…"}
-      </p>
-      {!pending && <Loader2 className="mx-auto size-5 animate-spin text-ink-muted" aria-hidden="true" />}
+    <PlacementShell title="Перевіряємо оплату">
+      <p role="status" className="auth-lead">Чекаємо підтвердження від банку…</p>
+      <Loader2 className="mx-auto size-5 animate-spin text-ink-muted" aria-hidden="true" />
     </PlacementShell>
   );
 };

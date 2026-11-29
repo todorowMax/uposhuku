@@ -7,7 +7,7 @@
 
 import { ApiError, problemError, sessionStore } from "@/lib/auth/client";
 import { createStore } from "@/lib/store";
-import type { InvoiceCheck, Placement, PlacementInvoice } from "./types";
+import type { InvoiceCheck, Placement, PlacementInvoice, PlacementOverview } from "./types";
 
 export const placementStore = createStore<Placement | null>(null);
 /** Панель «Стати на карту» відкрита. */
@@ -31,16 +31,21 @@ const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
   return data as T;
 };
 
-export const loadPlacement = async () => {
-  if (sessionStore.get().status !== "user") return null;
+export const loadPlacementOverview = async (): Promise<PlacementOverview | null> => {
+  const session = sessionStore.get();
+  if (session.status !== "user") return null;
   try {
-    const { placement } = await call<{ placement: Placement }>("/api/placement");
-    placementStore.set(placement);
-    return placement;
+    const overview = await call<PlacementOverview>("/api/placement");
+    const current = sessionStore.get();
+    if (current.status !== "user" || current.user.id !== session.user.id) return null;
+    placementStore.set(overview.placement);
+    return overview;
   } catch {
     return null;
   }
 };
+
+export const loadPlacement = async () => (await loadPlacementOverview())?.placement ?? null;
 
 /** Створює рахунок у Monobank. Далі людину ведемо на `pageUrl`, а рівень міняється, коли банк підтвердить оплату. */
 export const startPlacementPayment = (amount: number): Promise<PlacementInvoice> =>

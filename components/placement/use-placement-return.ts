@@ -7,16 +7,18 @@
 import { useEffect } from "react";
 import { sessionStore } from "@/lib/auth/client";
 import { checkPlacementInvoice, placementOpenStore, settlePlacement } from "@/lib/placement/client";
+import type { InvoiceCheck, PendingPlacementInvoice } from "@/lib/placement/types";
 import { createStore, useStore } from "@/lib/store";
 
 export type PlacementReturn = "checking" | "paid" | "failed" | "pending";
+export type PlacementReturnInvoice = Pick<PendingPlacementInvoice, "id"> & Partial<Pick<PendingPlacementInvoice, "amount">>;
 
 const ATTEMPTS = 5;
 const PAUSE_MS = 2000;
 const FAILED = new Set(["failure", "expired", "reversed"]);
 
 // Сховища, а не useState: id з адреси читаємо в ефекті, а запис у сховище не каскадує рендери.
-const invoiceStore = createStore<string | null>(null);
+const invoiceStore = createStore<PlacementReturnInvoice | null>(null);
 const stateStore = createStore<PlacementReturn | null>(null);
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -36,40 +38,44 @@ const dismiss = () => {
   stateStore.set(null);
 };
 
+const check = (invoice: PlacementReturnInvoice) => {
+  invoiceStore.set({ ...invoice });
+  stateStore.set("checking");
+};
+
+const resultState = async ({ status, placement }: InvoiceCheck): Promise<"paid" | "failed" | null> => {
+  if (FAILED.has(status)) return "failed";
+  if (status !== "success") return null;
+  return settlePlacement(placement).then(() => "paid" as const).catch(() => null);
+};
+
 export const usePlacementReturn = () => {
   const session = useStore(sessionStore);
-  const invoiceId = useStore(invoiceStore);
+  const invoice = useStore(invoiceStore);
   const state = useStore(stateStore);
 
   useEffect(() => {
     const id = takeInvoiceId();
     if (!id) return;
-    invoiceStore.set(id);
-    stateStore.set("checking");
+    check({ id });
     placementOpenStore.set(true);
   }, []);
 
   useEffect(() => {
-    if (!invoiceId || session.status !== "user") return;
+    if (!invoice || session.status !== "user") return;
     let cancelled = false;
     const run = async () => {
       for (let attempt = 0; attempt < ATTEMPTS && !cancelled; attempt += 1) {
         if (attempt > 0) await wait(PAUSE_MS);
-        try {
-          const { status, placement } = await checkPlacementInvoice(invoiceId);
-          if (cancelled) return;
-          if (status === "success") {
-            await settlePlacement(placement);
-            stateStore.set("paid");
-            return;
-          }
-          if (FAILED.has(status)) {
-            stateStore.set("failed");
-            return;
-          }
-        } catch {
-          // Мережа чи банк мовчать: пробуємо ще, а після останньої спроби скажемо «ще обробляється».
-        }
+        if (cancelled) return;
+        const result = await checkPlacementInvoice(invoice.id).catch(() => null);
+        if (cancelled) return;
+        if (!result) continue;
+        const state = await resultState(result);
+        if (cancelled) return;
+        if (!state) continue;
+        stateStore.set(state);
+        return;
       }
       if (!cancelled) stateStore.set("pending");
     };
@@ -77,7 +83,7 @@ export const usePlacementReturn = () => {
     return () => {
       cancelled = true;
     };
-  }, [invoiceId, session.status]);
+  }, [invoice, session]);
 
-  return { state, dismiss };
+  return { state, invoice, check, dismiss };
 };

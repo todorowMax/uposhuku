@@ -1,5 +1,5 @@
 // /api/placement — розміщення на карті поточної людини.
-// GET — скільки сплачено, рівень, історія; POST {amount} — створити рахунок у Monobank
+// GET — оплати, рівень і рахунок в обробці; POST {amount} — створити рахунок у Monobank
 // і повернути посилання на оплату. Рівень змінює лише вебхук з підписом ECDSA
 // (/api/monobank/webhook) або звірка статусу (/api/placement/invoices/[id]).
 
@@ -9,15 +9,16 @@ import { MAX_PAYMENT, MIN_PAYMENT } from "@/lib/placement/tiers";
 import { getSessionUser } from "@/lib/server/auth";
 import { legalGate } from "@/lib/server/legal-gate";
 import { readVar } from "@/lib/server/env";
-import { createPlacementInvoice, newPlacementInvoiceId } from "@/lib/server/placement-invoice-repo";
+import { createPlacementInvoice, getPendingPlacementInvoice, newPlacementInvoiceId } from "@/lib/server/placement-invoice-repo";
 import { getPlacement } from "@/lib/server/placement-repo";
 import { logServer } from "@/lib/telemetry/log";
 
-export async function GET() {
+export const GET = async () => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
-  return Response.json({ placement: await getPlacement(user.id) }, { headers: { "cache-control": "no-store" } });
-}
+  const [placement, pendingInvoice] = await Promise.all([getPlacement(user.id), getPendingPlacementInvoice(user.id)]);
+  return Response.json({ placement, pendingInvoice }, { headers: { "cache-control": "no-store" } });
+};
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
