@@ -1988,7 +1988,7 @@ export default function MapLibreScene() {
 
       {selected && (
         <aside key={selected.id} ref={cardRef} className="performer-card map-card-person glass-panel" aria-label={`Картка виконавця ${selected.name}`}>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="-mx-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 wrap-anywhere">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <div className="size-16 shrink-0 rounded-2xl bg-[#e6e9e7] bg-no-repeat shadow-[inset_0_0_0_1px_rgba(255,255,255,.6)]" style={avatarBackground(selected)} role="img" aria-label={`Фото ${selected.name}`} />
