@@ -97,10 +97,7 @@ export function FeedPanel() {
     const fresh = [...body.querySelectorAll<HTMLElement>("[data-feed]")].filter((card) => !known.current.has(card.dataset.feed ?? ""));
     for (const card of fresh) known.current.add(card.dataset.feed ?? "");
     if (!fresh.length) return;
-    const tween = revealItems(fresh);
-    return () => {
-      tween.kill();
-    };
+    return revealItems(fresh);
   }, [items]);
 
   // Виконавець відкрив стрічку: скільки запитів і скільки з них під його теги.

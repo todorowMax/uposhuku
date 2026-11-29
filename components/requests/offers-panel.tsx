@@ -164,11 +164,8 @@ export function OffersPanel() {
     ].filter((card) => !known.current.has(card.dataset.offer ?? ""));
     for (const card of fresh) known.current.add(card.dataset.offer ?? "");
     if (!fresh.length) return;
-    const tween = revealItems(fresh);
-    return () => {
-      tween.kill();
-    };
-  }, [offers]);
+    return revealItems(fresh);
+  }, [offers, panelShown]);
 
   if (!open || !request) return null;
 

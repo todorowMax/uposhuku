@@ -117,6 +117,10 @@ export const useOffers = (request: PublishedRequest | null) => {
   }, [requestId, attempt]);
 
   const all = useMemo(() => [...(shown ?? []), ...pending], [shown, pending]);
+  const { offers, declinedOffers } = useMemo(() => ({
+    offers: (shown ?? []).filter((item) => item.status !== "declined"),
+    declinedOffers: (shown ?? []).filter((item) => item.status === "declined"),
+  }), [shown]);
   useEffect(() => offersCountStore.set(all.length), [all.length]);
   useEffect(() => offersPendingStore.set(pending.length), [pending.length]);
 
@@ -159,8 +163,8 @@ export const useOffers = (request: PublishedRequest | null) => {
     loading: shown === null && Boolean(requestId) && !failed,
     error: shown === null && failed,
     retry: () => setAttempt((value) => value + 1),
-    offers: (shown ?? []).filter((item) => item.status !== "declined"),
-    declinedOffers: (shown ?? []).filter((item) => item.status === "declined"),
+    offers,
+    declinedOffers,
     statusError,
     pending,
     all,

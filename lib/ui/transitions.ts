@@ -33,15 +33,19 @@ export const enterLayer = (target: gsap.TweenTarget, edge: LayerEdge): gsap.core
     clearProps: "transform",
   });
 
-/** Нові елементи списку проявляються по черзі; ті, що вже стоять, не чіпаємо (передавати лише нові). */
-export const revealItems = (targets: gsap.TweenTarget): gsap.core.Tween =>
-  gsap.fromTo(targets, prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, y: SHIFT_PX.item }, {
+/** Нові елементи проявляються по черзі; при перериванні повертаємо їхні початкові стилі. */
+export const revealItems = (targets: gsap.TweenTarget): (() => void) => {
+  const tween = gsap.fromTo(targets, prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, y: SHIFT_PX.item }, {
     opacity: 1,
     y: 0,
     duration: seconds(DURATION_MS.enter),
     stagger: seconds(STAGGER_MS),
     ease: EASE_GSAP.reveal,
   });
+  return () => {
+    tween.revert();
+  };
+};
 
 /** Кінцевий стан шару на виході: до свого краю й у прозорість; без руху лише прозорість. */
 export const layerEnd = (edge: LayerEdge, reduced: boolean): gsap.TweenVars => {
