@@ -82,7 +82,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
   `/zapyt/[id]` 483 000 (550 000 each). The side panels (offers, feed, profile editor, placement dialog) load through
   `next/dynamic` when opened (`components/map/lazy-panels.tsx`); the inbox panel stays in the first load because it polls for
   conversations. A bigger number means something heavy landed in `app/(map)/layout.tsx`: load it lazily or raise the budget
-  in `scripts/bundle-budget.json` on purpose and update the numbers here.
+  in `scripts/bundle-budget.json` on purpose and update the numbers here. The server-rendered entry page `/pro-servis` has a 505 000-byte first-load budget.
 
 ## Environments and deploy
 

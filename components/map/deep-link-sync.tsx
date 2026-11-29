@@ -13,16 +13,17 @@ import { feedCollapsedStore } from "@/lib/requests/side-panel";
 import { useStore } from "@/lib/store";
 
 /**
- * `request:<id>` для того, хто вже увійшов. `false`: посилання ще не виконано (профіль вантажиться або людина його створює),
- * чекаємо наступного разу. Редактор профілю відкриваємо один раз.
+ * Відкриваємо стрічку (`work`) або певний запит (`request:<id>`). Без опублікованого профілю один раз показуємо його
+ * редактор. Для посилання на конкретний запит чекаємо публікації, щоб відкрити саме цей запит.
  */
-const openRequestLink = (id: string, profile: Parameters<typeof requestLinkStep>[0], editorAsked: { current: boolean }): boolean => {
+const openFeedLink = (id: string | null, profile: Parameters<typeof requestLinkStep>[0], editorAsked: { current: boolean }): boolean => {
   const step = requestLinkStep(profile);
+  if (step === "wait") return false;
   if (step === "create-profile" && !editorAsked.current) {
     editorAsked.current = true;
     profileEditorStore.set(true);
   }
-  if (step !== "open") return false;
+  if (step === "create-profile") return id === null;
   setMapMode("requests");
   mapSelectedRequest.set(id);
   feedCollapsedStore.set(false);
@@ -57,9 +58,11 @@ const openOwnRequestLink = (kind: "offers" | "renew", id: string, requests: { id
 };
 
 /**
- * Посилання з Telegram ведуть на `/?open=…`: відкриваємо потрібну панель і
+ * Посилання з інших сторінок і Telegram ведуть на `/?open=…`: відкриваємо потрібну панель і
  * прибираємо параметр з адреси.
  *
+ *   compose         поле нового запиту, доступне гостю
+ *   work            стрічка запитів або редактор профілю виконавця
  *   settings        налаштування сповіщень
  *   inbox           «Повідомлення»
  *   chat:<id>       розмова
@@ -68,11 +71,11 @@ const openOwnRequestLink = (kind: "offers" | "renew", id: string, requests: { id
  *   request:<id>    запит у стрічці виконавця
  *   performer:<id>  «Запропонувати роботу» виконавцю (id виду me-…); сюди веде кнопка на сторінці профілю /p/<id>
  *
- * Гостя спершу ведемо у вхід і після входу відкриваємо те, що просили (вхід через Google повертає на те саме посилання).
+ * Для захищених дій гостя спершу ведемо у вхід (вхід через Google повертає на те саме посилання).
  * Хто увійшов без опублікованого профілю виконавця, для `request:` бачить редактор профілю, а запит відкривається
  * після публікації профілю. Сюди ж ведуть кнопка «Відгукнутися» зі сторінки запиту /zapyt/<id> і кнопка в Telegram-каналі.
  */
-export function DeepLinkSync() {
+export const DeepLinkSync = () => {
   const session = useStore(sessionStore);
   const requests = useStore(requestsStore);
   const profile = useStore(profileStore);
@@ -85,9 +88,15 @@ export function DeepLinkSync() {
     const url = new URL(window.location.href);
     const open = url.searchParams.get("open");
     if (!open) return;
-    pending.current = open;
     url.searchParams.delete("open");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    if (open === "compose") {
+      showRequestsListStore.set(false);
+      composingStore.set(true);
+      setMapMode("performers");
+      return;
+    }
+    pending.current = open;
   }, []);
 
   useEffect(() => {
@@ -99,20 +108,34 @@ export function DeepLinkSync() {
     }
     const [kind, id = ""] = open.split(/:(.*)/s);
 
-    if (kind === "settings") notificationSettingsStore.set(true);
-    else if (kind === "inbox") inboxOpenStore.set({ conversationId: null });
-    else if (kind === "chat") inboxOpenStore.set({ conversationId: id });
-    else if (kind === "offers" || kind === "renew") {
-      // Дані запитів ще вантажаться: чекаємо, щоб не відкрити панель порожньою.
-      if (requests === null) return;
-      openOwnRequestLink(kind, id, requests);
-    } else if (kind === "performer") {
-      if (!openPerformerLink(id, requests)) return;
-    } else if (kind === "request") {
-      if (!openRequestLink(id, { status: profile.status, published }, editorAsked)) return;
+    switch (kind) {
+      case "settings":
+        notificationSettingsStore.set(true);
+        break;
+      case "inbox":
+        inboxOpenStore.set({ conversationId: null });
+        break;
+      case "chat":
+        inboxOpenStore.set({ conversationId: id });
+        break;
+      case "offers":
+      case "renew":
+        // Дані запитів ще вантажаться: чекаємо, щоб не відкрити панель порожньою.
+        if (requests === null) return;
+        openOwnRequestLink(kind, id, requests);
+        break;
+      case "performer":
+        if (!openPerformerLink(id, requests)) return;
+        break;
+      case "work":
+        if (open === "work" && !openFeedLink(null, { status: profile.status, published }, editorAsked)) return;
+        break;
+      case "request":
+        if (!openFeedLink(id, { status: profile.status, published }, editorAsked)) return;
+        break;
     }
     pending.current = null;
   }, [session.status, requests, profile.status, published]);
 
   return null;
-}
+};

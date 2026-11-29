@@ -58,9 +58,9 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
-/* Поки нижні кнопки по центру не вміщаються поруч із карткою (до 1119 px), картка над ними. */
+/* На мапі під карткою лишаємо місце для нижніх кнопок. */
 @media (max-width: 1119px) {
-  .consent-banner {
+  body:has(.map-page) .consent-banner {
     bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }

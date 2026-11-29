@@ -2,8 +2,9 @@
 //
 // Збирає public/fonts/FixelVariable.woff2 з повного design/fonts/FixelVariable.ttf:
 // лишає кирилицю (з ґ, є, і, ї, ʼ), латиницю та знаки інтерфейсу, осі wght і wdth
-// та OpenType-можливості зберігає. Потрібні Python 3 і пакети fonttools та brotli
-// (python3 -m pip install fonttools brotli). Запуск: npm run font:build
+// та функції OpenType, які використовує браузер або стилі сайту.
+// Потрібен Python 3 (python3 -m pip install fonttools==4.66.0 brotli==1.2.1).
+// Запуск: npm run font:build
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -29,7 +30,8 @@ execFileSync(
     resolve(root, "design/fonts/FixelVariable.ttf"),
     `--unicodes=${unicodes}`,
     "--flavor=woff2",
-    "--layout-features=*",
+    // Числові варіанти потрібні для сум, цін і кодів.
+    "--layout-features+=case,cpsp,lnum,pnum,tnum",
     "--no-hinting",
     `--output-file=${resolve(root, "public/fonts/FixelVariable.woff2")}`,
   ],

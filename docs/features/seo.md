@@ -7,6 +7,7 @@ turns it on (see "Switch").
 
 | URL | Route | What it renders |
 | --- | --- | --- |
+| `/pro-servis` | `app/(site)/pro-servis` | Українська сторінка про сервіс. Веде до поля запиту й до стрічки або створення профілю виконавця. Є в sitemap і на сторінці контактів. |
 | `/p/<id>` (direct visit, refresh, search) | `app/(site)/p/[id]` | `h1` with the name, specialty, city, bio, tags (links to the catalog), works, reviews (verified ones marked). `ProfilePage` + `Person` JSON-LD, `knowsAbout` from tags, `aggregateRating` only from verified reviews and only when there is one. Unknown or unpublished profile: 404 |
 | `/p/<id>` (opened from the map) | `app/(map)/@modal/(.)p/[id]` | Intercepting route: the old profile dialog over the map, no reload. Slot `modal` in `app/(map)/layout.tsx` |
 | `/poslugy/<tag>` and `/poslugy/<tag>/<city>` | `app/(site)/poslugy` | `h1` like "Розробка лендингів у Львові", performers visible on the map for the tag (and city), open public requests count, median budget, neighbouring cities, related tags, `BreadcrumbList` + `ItemList`. Unknown tag or city: 404 |

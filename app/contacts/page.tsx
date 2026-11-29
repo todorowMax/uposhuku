@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalDetails, LegalPage } from "@/components/legal/legal-page";
 import { CONTACT_EMAIL, OPERATOR, UPDATED } from "@/lib/legal/config";
@@ -28,6 +29,7 @@ export default function ContactsPage() {
       </section>
       <section className="legal-section">
         <h2>Хто надає сервіс</h2>
+        <p><Link href="/pro-servis" className="legal-link">Як знайти виконавця або взяти задачу на Findlyfy</Link></p>
       </section>
       <LegalDetails
         rows={[
