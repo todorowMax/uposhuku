@@ -502,6 +502,7 @@ export default function MapLibreScene() {
   const flyToRef = useRef<((map: MapLibreMap, center: [number, number], zoom: number, duration: number) => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
   const [cardNotice, setCardNotice] = useState<string | null>(null);
   /** Під час наближення догружаються вулиці й будинки з мережі. */
   const [detailLoading, setDetailLoading] = useState(false);
@@ -516,6 +517,11 @@ export default function MapLibreScene() {
    * змінився склад карти, і не ховати, поки курсор у списку групи.
    */
   const lensControlRef = useRef({ hide: (_instant?: boolean) => {}, enterPanel: () => {}, leavePanel: () => {} });
+  // Обробники карти встановлюємо один раз. Вони читають вибір до наступного кадру.
+  useLayoutEffect(() => {
+    selectedIdRef.current = selectedId;
+    if (selectedId) lensControlRef.current.hide(true);
+  }, [selectedId]);
   /** Список людей групи під курсором і де стоїть сама група на екрані. */
   const [groupPreview, setGroupPreview] = useState<GroupPreview | null>(null);
   /** Тап по маркеру на дотик і наведення на одиночний маркер: стан у хуках, сюди дістаємо через ref. */
@@ -1241,8 +1247,10 @@ export default function MapLibreScene() {
         const dx = to.x - from.x;
         return (to.x < left && dx > 0) || (to.x > right && dx < 0);
       };
+      const isSelectedMarker = (feature: MapGeoJSONFeature) =>
+        feature.layer.id === "people" && feature.properties?.id === selectedIdRef.current;
       const showLens = (feature: MapGeoJSONFeature) => {
-        if (!lens || !lensImage) return;
+        if (!lens || !lensImage || isSelectedMarker(feature)) return;
         const cluster = feature.layer.id === "people-clusters";
         const key = featureKey(feature);
         keepLens();
@@ -1376,7 +1384,7 @@ export default function MapLibreScene() {
             x,
             y
           );
-          if (!feature) {
+          if (!feature || isSelectedMarker(feature)) {
             releaseLens();
             return;
           }
