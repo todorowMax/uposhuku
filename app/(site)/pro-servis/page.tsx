@@ -2,12 +2,18 @@ import type { Metadata } from "next";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { JsonLd } from "@/components/seo/json-ld";
 import { pageLinkClass } from "@/components/site-page/site-shell";
+import { aboutPageJsonLd } from "@/lib/seo/json-ld";
+import { siteUrl } from "@/lib/server/env";
 
 const TITLE = "Про Findlyfy — виконавці й задачі на карті України";
 const DESCRIPTION = "Опишіть, що потрібно перевірити, виправити чи налаштувати. На Findlyfy виконавці можуть відгукнутися на вашу задачу.";
 const PATH = "/pro-servis";
 const SOCIAL_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Findlyfy" };
+
+// Адреса для JSON-LD відома воркеру під час запиту.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -67,6 +73,7 @@ const LandingMap = () => (
 
 const LandingPage = () => (
   <div className="min-h-dvh bg-brand-ink text-ink">
+    <JsonLd data={aboutPageJsonLd({ site: siteUrl(), path: PATH, name: TITLE, description: DESCRIPTION })} />
     <a href="#main" className="skip-link">Перейти до змісту</a>
     <div className="mx-auto max-w-7xl px-5 md:px-10">
       <header className="flex items-center justify-between gap-4 border-b border-line py-4">

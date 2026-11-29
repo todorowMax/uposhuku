@@ -53,12 +53,31 @@ export const itemListJsonLd = (items: { name: string; url: string }[]): JsonLd =
   itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, url: item.url })),
 });
 
-export const organizationJsonLd = (site: string): JsonLd => ({
-  "@context": CONTEXT,
+const organization = (site: string) => ({
   "@type": "Organization",
   name: "Findlyfy",
   url: site,
   logo: `${site}/apple-icon.png`,
+});
+
+export const organizationJsonLd = (site: string): JsonLd => ({
+  "@context": CONTEXT,
+  ...organization(site),
+});
+
+export const aboutPageJsonLd = ({ site, path, name, description }: {
+  site: string;
+  path: string;
+  name: string;
+  description: string;
+}): JsonLd => ({
+  "@context": CONTEXT,
+  "@type": "AboutPage",
+  url: new URL(path, site).href,
+  name,
+  description,
+  inLanguage: "uk",
+  mainEntity: organization(site),
 });
 
 export const websiteJsonLd = (site: string): JsonLd => ({
