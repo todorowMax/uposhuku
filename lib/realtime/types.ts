@@ -8,8 +8,8 @@ export type RealtimeEvent =
   | { t: "message"; conversationId: string }
   /** Угода змінилась: у другої сторони її треба перечитати. */
   | { t: "deal"; requestId: string }
-  /** На мій запит прийшов відгук (або його відкликали). */
-  | { t: "offer"; requestId: string }
+  /** Оновлення відгуків на мій запит. Ідентифікатор відгуку є лише в події створення. */
+  | { t: "offer"; requestId: string; responseId?: string }
   /** Публічне: з'явився чи закрився запит. */
   | { t: "feed" }
   /** Публічне: на карті змінились виконавці. */

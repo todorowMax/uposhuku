@@ -39,10 +39,13 @@ export const loadPrefs = () => {
 
 let saveTimer = 0;
 const saveToServer = () => {
-  if (sessionStore.get().status !== "user") return;
+  const session = sessionStore.get();
+  if (session.status !== "user") return;
   window.clearTimeout(saveTimer);
   // Перемикач можуть клацати підряд: на сервер їде останній стан, а не кожне натискання.
   saveTimer = window.setTimeout(() => {
+    const current = sessionStore.get();
+    if (current.status !== "user" || current.user.id !== session.user.id) return;
     void fetch("/api/notifications/preferences", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(prefsStore.get()) }).catch(() => {});
   }, SAVE_DELAY_MS);
 };
@@ -65,11 +68,15 @@ export const setPrefs = (patch: PrefsPatch) => {
  * вибирала, і це не має загубитися.
  */
 export const syncPrefsWithServer = async (): Promise<void> => {
-  if (sessionStore.get().status !== "user") return;
+  const session = sessionStore.get();
+  if (session.status !== "user") return;
+  const before = prefsStore.get();
   try {
     const response = await fetch("/api/notifications/preferences", { cache: "no-store" });
     if (!response.ok) return;
     const { prefs, stored } = (await response.json()) as { prefs: NotificationPrefs; stored: boolean };
+    const current = sessionStore.get();
+    if (current.status !== "user" || current.user.id !== session.user.id || prefsStore.get() !== before) return;
     if (stored) {
       prefsStore.set(prefs);
       writeLocal(prefs);
@@ -100,10 +107,10 @@ export const enablePush = async (): Promise<PushState> => {
 };
 
 /** Показати сповіщення, якщо їх увімкнено, дозвіл є і вкладка у фоні. */
-export const notifyUser = (title: string, body: string) => {
+export const notifyUser = (title: string, body: string, options?: Pick<NotificationOptions, "tag" | "silent">) => {
   if (!prefsStore.get().channels.push || pushState() !== "granted" || !document.hidden) return;
   try {
-    const note = new Notification(title, { body, icon: "/favicon.ico", tag: "vibe-map" });
+    const note = new Notification(title, { body, icon: "/favicon.ico", tag: "vibe-map", ...options });
     note.onclick = () => {
       window.focus();
       note.close();

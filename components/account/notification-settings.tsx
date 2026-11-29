@@ -8,7 +8,8 @@
 // Стан і підписи в `use-notification-settings.ts`.
 
 import { Bell, Mail, Send } from "@/components/icons";
-import { BarChart3, Moon } from "lucide-react";
+import { BarChart3, Moon, Volume2 } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { MatchingSettings } from "@/components/account/parts/matching-settings";
 import { NotificationRow } from "@/components/account/parts/notification-row";
 import { TelegramRow } from "@/components/account/parts/telegram-row";
@@ -17,14 +18,46 @@ import { Screen } from "@/components/ui/screen";
 import { writeConsent } from "@/kit/telemetry/client";
 import { sessionStore } from "@/lib/auth/client";
 import { enablePush, setPrefs } from "@/lib/notifications";
+import { offerSoundEnabled, setOfferSound, subscribeOfferSound } from "@/lib/offer-sound";
 import { createStore, useStore } from "@/lib/store";
 
 export const notificationSettingsStore = createStore(false);
 
 const close = () => notificationSettingsStore.set(false);
 
+const noSound = () => false;
+
+const OfferSoundRow = ({ userId }: { userId: string }) => {
+  const enabled = useSyncExternalStore(subscribeOfferSound, () => offerSoundEnabled(userId), noSound);
+  const saving = useRef(false);
+  const [failed, setFailed] = useState(false);
+
+  const change = (checked: boolean) => {
+    if (saving.current) return;
+    saving.current = true;
+    setFailed(false);
+    void setOfferSound(userId, checked).then((saved) => {
+      saving.current = false;
+      setFailed(!saved);
+    });
+  };
+
+  return (
+    <div>
+      <NotificationRow
+        icon={<Volume2 className="size-4.5" aria-hidden />}
+        title="Звук нових відгуків"
+        hint="Лунає, поки Findlyfy відкритий у цьому браузері. Під час увімкнення ви почуєте зразок."
+        checked={enabled}
+        onChange={change}
+      />
+      {failed && <p className="auth-error text-xs" role="status">Не вдалося змінити звук. Перевірте налаштування браузера.</p>}
+    </div>
+  );
+};
+
 /** Вміст екрана: монтується лише коли екран відкрито, тому стан браузера читається свіжим. */
-const NotificationSettingsBody = () => {
+const NotificationSettingsBody = ({ userId }: { userId: string }) => {
   const settings = useNotificationSettings();
   const { prefs, push, consent } = settings;
   return (
@@ -47,6 +80,7 @@ const NotificationSettingsBody = () => {
               void enablePush().then(settings.setPush);
             }}
           />
+          <OfferSoundRow key={userId} userId={userId} />
           <NotificationRow icon={<Mail className="size-4.5" />} title="Пошта" hint="Листи про нові відгуки й повідомлення, якщо ви не в сервісі." checked={prefs.channels.email} onChange={(email) => setPrefs({ channels: { email } })} />
           <TelegramRow hint={settings.telegramHint} />
         </div>
@@ -58,7 +92,7 @@ const NotificationSettingsBody = () => {
           <NotificationRow icon={<Send className="size-4.5" />} title="Угоди" hint="Прийняли, оплатили, здали етап." checked={prefs.kinds.deals} onChange={(deals) => setPrefs({ kinds: { deals } })} />
           <NotificationRow icon={<Send className="size-4.5" />} title="Запити під мої теги" hint="Для виконавців: з'явився запит, що вам підходить." checked={prefs.kinds.matching} onChange={(matching) => setPrefs({ kinds: { matching } })} />
           <NotificationRow icon={<Send className="size-4.5" />} title="Мої пропозиції тегів" hint="Тег, який ви просили, додано до словника." checked={prefs.kinds.tags} onChange={(tags) => setPrefs({ kinds: { tags } })} />
-          <NotificationRow icon={<Moon className="size-4.5" />} title="Тихі години" hint="З 23:00 до 08:00 за Києвом сповіщення в Telegram приходять без звуку." checked={prefs.quietHours} onChange={(quietHours) => setPrefs({ quietHours })} />
+          <NotificationRow icon={<Moon className="size-4.5" />} title="Тихі години" hint="З 23:00 до 08:00 за Києвом нові відгуки в браузері та сповіщення в Telegram приходять без звуку." checked={prefs.quietHours} onChange={(quietHours) => setPrefs({ quietHours })} />
         </div>
         {prefs.kinds.matching && <MatchingSettings matching={prefs.matching} />}
         <p className="pe-hint">Кількість нового видно й у заголовку вкладки: «(3) Findlyfy».</p>
@@ -80,7 +114,7 @@ export const NotificationSettings = () => {
   const session = useStore(sessionStore);
   return (
     <Screen open={open && session.status === "user"} onOpenChange={(next) => !next && close()} title="Сповіщення" description="Куди писати, коли зʼявилась пропозиція, повідомлення чи угода, і про що саме." desktop="dialog">
-      <NotificationSettingsBody />
+      {session.status === "user" && <NotificationSettingsBody userId={session.user.id} />}
     </Screen>
   );
 };

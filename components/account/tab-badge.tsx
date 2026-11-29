@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useOfferNotifications } from "@/components/account/use-offer-notifications";
+import { sessionStore } from "@/lib/auth/client";
 import { feedPendingStore } from "@/lib/feed/client";
 import { dealsStore } from "@/lib/deals/client";
 import { needsAction } from "@/lib/deals/machine";
-import { loadPrefs, notifyUser } from "@/lib/notifications";
+import { loadPrefs, notifyUser, syncPrefsWithServer } from "@/lib/notifications";
 import { offersPendingStore } from "@/lib/requests/offers";
 import { useStore } from "@/lib/store";
 
@@ -15,16 +17,22 @@ const BASE = typeof document === "undefined" ? "" : document.title;
  * нові запити для виконавця й угоди, що чекають дії. Людина, що перейшла в
  * іншу вкладку, не пропустить відповідь.
  */
-export function TabBadge() {
+export const TabBadge = () => {
+  const session = useStore(sessionStore);
+  const userId = session.status === "user" ? session.user.id : undefined;
+  useOfferNotifications(userId);
   const offers = useStore(offersPendingStore);
   const feed = useStore(feedPendingStore);
   const deals = useStore(dealsStore);
   const todo = Object.values(deals).flat().filter((deal) => needsAction(deal)).length;
   const total = offers + feed + todo;
-  const previous = useRef({ offers: 0, feed: 0, todo: 0 });
+  const previous = useRef({ feed: 0, todo: 0 });
   const base = useRef(BASE);
 
   useEffect(() => loadPrefs(), []);
+  useEffect(() => {
+    if (userId) void syncPrefsWithServer();
+  }, [userId]);
 
   useEffect(() => {
     if (!base.current) base.current = document.title.replace(/^\(\d+\)\s*/, "");
@@ -33,11 +41,10 @@ export function TabBadge() {
 
   useEffect(() => {
     const last = previous.current;
-    if (offers > last.offers) notifyUser("Нова пропозиція", `Виконавці відповіли на ваш запит: ще ${offers - last.offers}.`);
     if (feed > last.feed) notifyUser("Новий запит для вас", `Під ваші теги з'явилось запитів: ${feed - last.feed}.`);
     if (todo > last.todo) notifyUser("Угода чекає на вас", "Потрібна ваша дія в чаті з виконавцем.");
-    previous.current = { offers, feed, todo };
-  }, [offers, feed, todo]);
+    previous.current = { feed, todo };
+  }, [feed, todo]);
 
   return null;
-}
+};

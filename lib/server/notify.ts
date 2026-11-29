@@ -7,6 +7,7 @@
 
 import { and, count, eq, gt } from "drizzle-orm";
 import { notificationLog } from "@/db/schema";
+import { isQuietHour } from "@/lib/quiet-hours";
 import { sendMessage, TelegramError } from "@/lib/telegram/api";
 import { telegramConfig } from "@/lib/telegram/config";
 import type { Notice } from "@/lib/telegram/notices";
@@ -27,14 +28,7 @@ const SKIP_WHEN_ONLINE = new Set(["offers", "messages"]);
 
 export type NotifyOutcome = "sent" | "disabled" | "no_link" | "off" | "online" | "duplicate" | "limit" | "failed";
 
-/** Київська година 0–23: тихі години за Києвом, а не за часом сервера. */
-export const kyivHour = (now: number): number => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Kyiv", hour: "numeric", hourCycle: "h23" }).format(now));
-
-/** З 23:00 до 08:00. */
-export const isQuietHour = (now: number): boolean => {
-  const hour = kyivHour(now);
-  return hour >= 23 || hour < 8;
-};
+export { isQuietHour, kyivHour } from "@/lib/quiet-hours";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

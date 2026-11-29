@@ -4,15 +4,18 @@ const session = vi.hoisted(() => ({ user: null as { id: string; email: string; n
 vi.mock("@/lib/server/auth", async () => ({ ...(await vi.importActual<Record<string, unknown>>("@/lib/server/auth")), getSessionUser: async () => session.user }));
 vi.mock("@/lib/server/realtime", () => ({ pushGlobal: vi.fn(), pushUser: vi.fn() }));
 vi.mock("@/lib/server/notify", () => ({ notifyLater: vi.fn(), notifyUser: vi.fn() }));
+vi.mock("@/lib/server/chat-repo", () => ({ addSystemMessage: vi.fn() }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), logServerError: vi.fn(), serverEvent: vi.fn() }));
 
 import { eq } from "drizzle-orm";
+import { DELETE as withdrawResponse, PUT as submitResponse } from "@/app/api/feed/[id]/response/route";
 import { GET as listMine } from "@/app/api/requests/route";
 import { GET as listResponses } from "@/app/api/requests/[id]/responses/route";
 import { PATCH as setStatus } from "@/app/api/requests/[id]/responses/[performerId]/route";
 import { responses } from "@/db/schema";
 import type { OfferResponse } from "@/lib/requests/types";
 import { getDb } from "@/lib/server/db";
+import { pushGlobal, pushUser } from "@/lib/server/realtime";
 import { closeRequest, myResponses, saveResponse } from "@/lib/server/request-repo";
 import { ctxOf, jsonRequest, openRequest, publishProfile } from "../helpers/route-fixtures";
 import { makeUser, useTestD1 } from "../helpers/d1";
@@ -107,5 +110,31 @@ describe("лічильники відгуків у /api/requests", () => {
     as("rt-stranger");
     const body = (await (await listMine()).json()) as { responseCounts: Record<string, number> };
     expect(body.responseCounts).toEqual({});
+  });
+});
+
+describe("події відгуку", () => {
+  it("додає id лише до приватної події створення, навіть за одночасних PUT", async () => {
+    const id = (await openRequest("rt-cust")).id;
+    const value = { price: 1000, days: 3, message: "Зроблю за три дні" };
+    const params = ctxOf({ id });
+    const submit = () => submitResponse(jsonRequest("PUT", value), params);
+    as("rt-perf1");
+    vi.mocked(pushUser).mockClear();
+    vi.mocked(pushGlobal).mockClear();
+
+    const results = await Promise.all([submit(), submit()]);
+    const [saved] = await getDb().select().from(responses).where(eq(responses.requestId, id));
+    for (const result of results) {
+      expect(result.status).toBe(200);
+      expect(await result.json()).toEqual({ response: { ...value, createdAt: new Date(saved.createdAt).toISOString() } });
+    }
+    expect(pushUser).toHaveBeenCalledTimes(2);
+    expect(pushUser).toHaveBeenCalledWith("rt-cust", { t: "offer", requestId: id, responseId: saved.id });
+    expect(pushUser).toHaveBeenCalledWith("rt-cust", { t: "offer", requestId: id });
+
+    expect((await withdrawResponse(new Request("https://findlyfy.test/x", { method: "DELETE" }), params)).status).toBe(204);
+    expect(pushUser).toHaveBeenLastCalledWith("rt-cust", { t: "offer", requestId: id });
+    expect(vi.mocked(pushGlobal).mock.calls).toEqual([[{ t: "feed" }], [{ t: "feed" }], [{ t: "feed" }]]);
   });
 });

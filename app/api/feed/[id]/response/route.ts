@@ -6,10 +6,10 @@
 import { rateLimited } from "@/lib/server/rate-limit";
 import { problem, readJson } from "@/lib/api/problem";
 import { getSessionUser } from "@/lib/server/auth";
-import { canRespond, parseResponse, removeResponse, saveResponse } from "@/lib/feed/feed";
+import { canRespond, parseResponse, removeResponse } from "@/lib/feed/feed";
 import { getProfile } from "@/lib/server/profile-repo";
 import { pushGlobal, pushUser } from "@/lib/server/realtime";
-import { requestBrief, requestOwner } from "@/lib/server/request-repo";
+import { requestBrief, requestOwner, saveResponseWithCreation } from "@/lib/server/request-repo";
 import { EVENTS } from "@/lib/telemetry/events";
 import { serverEvent } from "@/lib/telemetry/log";
 import { notifyLater } from "@/lib/server/notify";
@@ -18,8 +18,8 @@ import { offerNotice } from "@/lib/telegram/notices";
 import { route } from "@/lib/server/route";
 
 /** Замовник бачить відгук одразу, а всі — лічильник відгуків у стрічці. */
-const notifyOffer = async (requestId: string) => {
-  pushUser((await requestOwner(requestId))?.userId, { t: "offer", requestId });
+const notifyOffer = async (requestId: string, responseId?: string) => {
+  pushUser((await requestOwner(requestId))?.userId, { t: "offer", requestId, ...(responseId ? { responseId } : {}) });
   pushGlobal({ t: "feed" });
 };
 
@@ -40,10 +40,10 @@ export const PUT = route<"none", undefined, { id: string }>({}, async ({ request
   if (limited) return limited;
   const value = parseResponse(await readJson(request));
   if (typeof value === "string") return problem(400, "Відгук не надіслано", value);
-  const saved = await saveResponse(auth.user.id, id, value);
+  const { response, newResponseId } = await saveResponseWithCreation(auth.user.id, id, value);
   serverEvent(EVENTS.responseSent, { request_id: id, has_price: value.price !== null && value.price !== undefined }, auth.user.id, "/api/feed/response");
   serverEvent(EVENTS.offerReceived, { request_id: id }, (await requestOwner(id))?.userId ?? null, "/api/feed/response");
-  await notifyOffer(id);
+  await notifyOffer(id, newResponseId);
   // Замовнику в Telegram, якщо він не на сайті.
   const brief = await requestBrief(id);
   if (brief) {
@@ -52,7 +52,7 @@ export const PUT = route<"none", undefined, { id: string }>({}, async ({ request
     const terms = [value.price ? `${value.price} ₴` : "ціна після обговорення", `${value.days} дн.`].join(", ");
     await addSystemMessage(brief.userId, auth.user.id, `Відгук на «${title}»: ${terms}`, id);
   }
-  return Response.json({ response: saved });
+  return Response.json({ response });
 });
 
 export const DELETE = route<"none", undefined, { id: string }>({}, async ({ params }) => {

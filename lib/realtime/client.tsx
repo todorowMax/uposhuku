@@ -121,7 +121,7 @@ const openChannel = (path: string, onState: (open: boolean) => void, personalCha
       }
     };
     ws.onmessage = (message) => {
-      if (message.data === "pong") return;
+      if (closed || message.data === "pong") return;
       try {
         dispatch(JSON.parse(String(message.data)) as RealtimeEvent);
       } catch {
@@ -162,19 +162,19 @@ const openChannel = (path: string, onState: (open: boolean) => void, personalCha
 };
 
 /** Підключає сокети. Монтується один раз у layout. */
-export function RealtimeSync() {
+export const RealtimeSync = () => {
   const session = useStore(sessionStore);
-  const signedIn = session.status === "user";
+  const userId = session.status === "user" ? session.user.id : undefined;
 
   useEffect(() => {
     const open = new Set<string>();
-    const wanted = signedIn ? 2 : 1;
+    const wanted = userId ? 2 : 1;
     const track = (name: string) => (isOpen: boolean) => {
       if (isOpen) open.add(name);
       else open.delete(name);
       realtimeConnected.set(open.size >= wanted);
     };
-    const channels = [openChannel("/api/realtime/global", track("global")), ...(signedIn ? [openChannel("/api/realtime/me", track("me"), true)] : [])];
+    const channels = [openChannel("/api/realtime/global", track("global")), ...(userId ? [openChannel("/api/realtime/me", track("me"), true)] : [])];
     const onVisible = () => {
       if (!document.hidden) channels.forEach((channel) => channel.reconnectNow());
     };
@@ -184,10 +184,10 @@ export function RealtimeSync() {
       channels.forEach((channel) => channel.close());
       realtimeConnected.set(false);
     };
-  }, [signedIn]);
+  }, [userId]);
 
   return null;
-}
+};
 
 /** Звичайна затримка між подією й перечитуванням: зливає серію подій в одну. */
 const DEBOUNCE_MS = 120;

@@ -236,16 +236,19 @@ export const myResponses = async (userId: string): Promise<Map<string, MyRespons
   return new Map(rows.map((row) => [row.requestId, toMine(row)]));
 };
 
-export const saveResponse = async (userId: string, requestId: string, value: Omit<MyResponse, "createdAt">): Promise<MyResponse> => {
-  const db = getDb();
-  const now = Date.now();
-  await db
+export const saveResponseWithCreation = async (userId: string, requestId: string, value: Omit<MyResponse, "createdAt">) => {
+  const candidateId = newId("resp");
+  const [row] = await getDb()
     .insert(responses)
-    .values({ id: `resp_${crypto.randomUUID().slice(0, 8)}`, requestId, performerUserId: userId, price: value.price, days: value.days, message: value.message, createdAt: now })
-    .onConflictDoUpdate({ target: [responses.requestId, responses.performerUserId], set: { price: value.price, days: value.days, message: value.message } });
-  const [row] = await db.select().from(responses).where(and(eq(responses.requestId, requestId), eq(responses.performerUserId, userId))).limit(1);
-  return toMine(row);
+    .values({ id: candidateId, requestId, performerUserId: userId, price: value.price, days: value.days, message: value.message, createdAt: Date.now() })
+    .onConflictDoUpdate({ target: [responses.requestId, responses.performerUserId], set: { price: value.price, days: value.days, message: value.message } })
+    .returning();
+  // За одночасних записів лише вставка повертає щойно згенерований id.
+  return { response: toMine(row), newResponseId: row.id === candidateId ? row.id : undefined };
 };
+
+export const saveResponse = async (userId: string, requestId: string, value: Omit<MyResponse, "createdAt">): Promise<MyResponse> =>
+  (await saveResponseWithCreation(userId, requestId, value)).response;
 
 export const removeResponse = async (userId: string, requestId: string) => {
   await getDb().delete(responses).where(and(eq(responses.requestId, requestId), eq(responses.performerUserId, userId)));
