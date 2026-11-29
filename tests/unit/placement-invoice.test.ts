@@ -8,7 +8,7 @@ let ctx: Awaited<ReturnType<typeof useTestD1>>;
 
 beforeAll(async () => {
   ctx = await useTestD1();
-  for (const id of ["pi-a", "pi-b", "pi-c", "pi-d", "pi-e", "pi-r", "pi-owner", "pi-other"]) await makeUser(ctx.db, id);
+  for (const id of ["pi-a", "pi-b", "pi-c", "pi-d", "pi-e", "pi-r", "pi-same", "pi-owner", "pi-other"]) await makeUser(ctx.db, id);
 });
 afterAll(async () => {
   await ctx.close();
@@ -38,6 +38,21 @@ describe("рахунки за розміщення", () => {
     // Запізнілий success зі старою датою теж не рахується: його вже обігнала новіша подія.
     expect(await applyInvoiceStatus(status("inv-b", "success", "2026-11-03T10:00:05Z"), 2_200)).toMatchObject({ credited: false });
     expect((await getPlacement("pi-b")).total).toBe(0);
+  });
+
+  it("success тієї самої секунди зараховує оплату один раз після processing", async () => {
+    await open("pin_same", "pi-same", "inv-same");
+    const modifiedDate = "2026-11-03T10:00:10Z";
+    const processing = status("inv-same", "processing", modifiedDate);
+    const success = status("inv-same", "success", modifiedDate);
+    await applyInvoiceStatus(processing, 2_000);
+    expect(await applyInvoiceStatus({ ...success, amount: 5_000 }, 2_100)).toMatchObject({ credited: false });
+    expect(await getPlacementInvoice("pin_same", "pi-same")).toMatchObject({ status: "processing" });
+    const results = await Promise.all([applyInvoiceStatus(success, 2_200), applyInvoiceStatus(success, 2_200)]);
+    expect(results.filter((result) => result?.credited)).toHaveLength(1);
+    await applyInvoiceStatus(processing, 2_300);
+    expect(await getPlacementInvoice("pin_same", "pi-same")).toMatchObject({ status: "success" });
+    expect((await getPlacement("pi-same")).payments).toHaveLength(1);
   });
 
   it("failure і expired оплату не зараховують, а статус зберігають", async () => {

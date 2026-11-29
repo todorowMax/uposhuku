@@ -5,7 +5,7 @@
 // зараховує лише `success`, рівно раз: id платежу виводиться з id рахунку (`pay_mono_<invoiceId>`),
 // тож повтор події чи гонка вебхука зі звіркою вставку не задвоїть. Суми рахунку в гривнях.
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { payments, placementInvoices } from "@/db/schema";
 import type { InvoiceStatusResponse } from "@/lib/monobank/client";
 import { getDb } from "./db";
@@ -69,8 +69,8 @@ export interface AppliedInvoice {
 
 /**
  * Застосовує статус від банку (вебхук чи звірка). null, якщо рахунок не наш (вебхук спільний із
- * безпечною угодою). Подія з `modifiedDate` не новішою за збережену нічого не міняє. Оплату
- * зараховуємо, лише якщо сума банку збігається з нашою: інакше тільки статус.
+ * безпечною угодою). За однакової `modifiedDate` приймаємо лише підтвердження оплати рахунку
+ * в обробці, якщо сума банку збігається з нашою.
  * Вставка платежу й оновлення статусу йдуть одним batch, щоб збій посередині не лишив
  * оплату без статусу (повтор тоді вважався б застарілим).
  */
@@ -78,23 +78,41 @@ export const applyInvoiceStatus = async (status: InvoiceStatusResponse, now = Da
   const db = getDb();
   const [row] = await db.select().from(placementInvoices).where(eq(placementInvoices.invoiceId, status.invoiceId)).limit(1);
   if (!row) return null;
-  if (row.modifiedDate !== null && status.modifiedDate <= row.modifiedDate) return { credited: false, userId: row.userId, amount: row.amount };
-
-  const update = db.update(placementInvoices).set({ status: status.status, modifiedDate: status.modifiedDate, updatedAt: now }).where(eq(placementInvoices.id, row.id));
+  const result = { credited: false, userId: row.userId, amount: row.amount };
+  const confirmsPayment = status.status === "success" && status.amount === row.amount * 100;
+  const sameSecondConfirmation = confirmsPayment
+    ? and(eq(placementInvoices.modifiedDate, status.modifiedDate), inArray(placementInvoices.status, ["created", "processing", "hold"]))
+    : undefined;
+  // Перевіряємо рядок під час запису: після читання його міг оновити вебхук або звірка.
+  const canApply = and(
+    eq(placementInvoices.id, row.id),
+    or(isNull(placementInvoices.modifiedDate), lt(placementInvoices.modifiedDate, status.modifiedDate), sameSecondConfirmation),
+  );
+  const update = db.update(placementInvoices).set({ status: status.status, modifiedDate: status.modifiedDate, updatedAt: now }).where(canApply);
+  const paymentId = `pay_mono_${row.invoiceId}`;
   // Повне повернення (оферта: 14 днів): рівень зменшується на повернуту суму, тож зарахований платіж знімаємо.
   if (status.status === "reversed") {
-    await db.batch([db.delete(payments).where(eq(payments.id, `pay_mono_${row.invoiceId}`)), update]);
-    return { credited: false, userId: row.userId, amount: row.amount };
+    const refundable = db.select({ id: placementInvoices.id }).from(placementInvoices).where(canApply);
+    const refund = db.delete(payments).where(and(eq(payments.id, paymentId), exists(refundable)));
+    await db.batch([refund, update]);
+    return result;
   }
-  if (status.status !== "success" || status.amount !== row.amount * 100) {
+  if (!confirmsPayment) {
     await update;
-    return { credited: false, userId: row.userId, amount: row.amount };
+    return result;
   }
+  const tierAfter = await tierAfterPayment(row.userId, row.amount);
   const payment = db
     .insert(payments)
-    .values({ id: `pay_mono_${row.invoiceId}`, userId: row.userId, amount: row.amount, tierAfter: await tierAfterPayment(row.userId, row.amount), createdAt: now })
+    .select(db.select({
+      id: sql<string>`${paymentId}`.as("id"),
+      userId: placementInvoices.userId,
+      amount: placementInvoices.amount,
+      tierAfter: sql<number>`${tierAfter}`.as("tier_after"),
+      createdAt: sql<number>`${now}`.as("created_at"),
+    }).from(placementInvoices).where(canApply))
     .onConflictDoNothing()
     .returning({ id: payments.id });
   const [inserted] = await db.batch([payment, update]);
-  return { credited: inserted.length > 0, userId: row.userId, amount: row.amount };
+  return { ...result, credited: inserted.length > 0 };
 };
