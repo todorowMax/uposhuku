@@ -64,9 +64,13 @@
     border-right: 1px solid rgb(16 45 55 / 8%);
   }
 
-  .inbox-panel[data-size="wide"] .inbox-back,
-  .inbox-panel[data-size="wide"] .inbox-close-list,
-  .inbox-panel[data-size="wide"] .inbox-side .inbox-expand {
+  .inbox-panel[data-size="wide"] .inbox-back {
+    display: none;
+  }
+
+  /* Кнопки списку ховаємо, лише коли розмова відкрита: тоді ті самі кнопки є в її шапці. Без розмови інших немає. */
+  .inbox-panel[data-size="wide"][data-view="thread"] .inbox-close-list,
+  .inbox-panel[data-size="wide"][data-view="thread"] .inbox-side .inbox-expand {
     display: none;
   }
 }
