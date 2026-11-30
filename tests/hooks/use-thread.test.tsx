@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn<(text: string, photoIds: string[]) => Promise<SendResult>>(),
   clearPhotos: vi.fn(),
   onType: vi.fn(),
+  deals: [] as { id: string }[],
 }));
 
 vi.mock("@/lib/chat/client", () => ({
@@ -16,7 +17,7 @@ vi.mock("@/lib/chat/client", () => ({
 vi.mock("@/components/chat/inbox/use-read-mark", () => ({ useReadMark: () => undefined }));
 vi.mock("@/components/chat/inbox/use-feed-scroll", () => ({ useFeedScroll: () => ({}) }));
 vi.mock("@/components/chat/inbox/use-propose-intent", () => ({ useProposeIntent: () => undefined }));
-vi.mock("@/components/chat/inbox/use-thread-deals", () => ({ useThreadDeals: () => ({ deals: [], ready: true }) }));
+vi.mock("@/components/chat/inbox/use-thread-deals", () => ({ useThreadDeals: () => ({ deals: mocks.deals, ready: true }) }));
 vi.mock("@/components/chat/inbox/use-photo-staging", () => ({
   usePhotoStaging: () => ({
     ready: [{ tempId: "t1", preview: "", id: "att_1" }],
@@ -32,13 +33,14 @@ vi.mock("@/components/chat/inbox/use-photo-staging", () => ({
 
 import { useThread } from "@/components/chat/inbox/use-thread";
 
-const conversation = { id: "c1", performerId: "me-u2", role: "customer" } as unknown as ConversationDto;
+const conversation = { id: "c1", performerId: "me-u2", role: "customer", other: { name: "Оля" } } as unknown as ConversationDto;
 const setup = () => renderHook(() => useThread(conversation, vi.fn()));
 
 beforeEach(() => {
   mocks.send.mockReset();
   mocks.clearPhotos.mockReset();
   mocks.onType.mockReset();
+  mocks.deals.length = 0;
 });
 
 describe("useThread: відправка", () => {
@@ -92,5 +94,50 @@ describe("useThread: співрозмовник видалив акаунт", ()
     const liveHook = renderHook(() => useThread(live, vi.fn()));
     act(() => liveHook.result.current.openDeals());
     expect(liveHook.result.current.screen).toEqual({ kind: "terms" });
+  });
+});
+
+describe("useThread: закладка незавершених умов", () => {
+  it("зʼявляється після закриття без надсилання й відкриває ту саму форму", () => {
+    const { result } = setup();
+    expect(result.current.resumeForm).toBeNull();
+    act(() => result.current.openDeals());
+    expect(result.current.resumeForm).toBeNull();
+    act(() => result.current.closeScreen(false));
+    expect(result.current.form).toBe("terms");
+    act(() => result.current.resumeForm?.());
+    expect(result.current.screen).toEqual({ kind: "terms" });
+  });
+
+  it("зникає, коли умови надіслано", () => {
+    const { result } = setup();
+    act(() => result.current.openDeals());
+    act(() => {
+      result.current.finishForm();
+      result.current.setScreen(null);
+    });
+    expect(result.current.form).toBeNull();
+    expect(result.current.resumeForm).toBeNull();
+  });
+});
+
+describe("useThread: повторний клік по угоді", () => {
+  it("рядок угоди відкриває її, а другий клік закриває", () => {
+    mocks.deals.push({ id: "d1" });
+    const { result } = setup();
+    act(() => result.current.pressDealRow());
+    expect(result.current.screen).toEqual({ kind: "deal", id: "d1" });
+    act(() => result.current.pressDealRow());
+    expect(result.current.screen).toBeNull();
+  });
+
+  it("номер у стрічці закриває відкриту угоду, а інший номер міняє її без закриття", () => {
+    mocks.deals.push({ id: "d1" }, { id: "d2" });
+    const { result } = setup();
+    act(() => result.current.setScreen({ kind: "deal", id: "d1" }));
+    act(() => result.current.toggleDeal("d2"));
+    expect(result.current.screen).toEqual({ kind: "deal", id: "d2" });
+    act(() => result.current.toggleDeal("d2"));
+    expect(result.current.screen).toBeNull();
   });
 });

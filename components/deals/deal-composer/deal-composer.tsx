@@ -2,7 +2,7 @@
 
 // components/deals/deal-composer/deal-composer.tsx
 //
-// Форма «Запропонувати угоду» за відгуком виконавця: сума, етапи, спосіб оплати. Показується на екрані
+// Форма «Зафіксувати умови» за відгуком виконавця: його ціна й термін, сума, етапи, спосіб оплати. Показується на екрані
 // (шар «екран»), коли за відгуком ще немає угоди.
 
 import { QrCode, ShieldCheck } from "@/components/icons";
@@ -16,9 +16,10 @@ import { EscrowMethodOption } from "@/components/deals/escrow-method-option";
 import { PaymentModesHint } from "@/components/fees/payment-modes-hint";
 import { PostpaidFeeRow } from "@/components/fees/postpaid-fee-row";
 import { StagesEditor } from "@/components/deals/stages-editor";
-import { money, moneyIn } from "@/lib/deals/format";
+import { money, moneyIn, offerTerms } from "@/lib/deals/format";
 import { COMMISSION_RATE, formatKop } from "@/lib/deals/price";
 import { currencyOfMethod, type DealMethod } from "@/lib/deals/types";
+import type { OfferResponse } from "@/lib/requests/types";
 import type { useDealComposer } from "./use-deal-composer";
 
 const CURRENCY_SIGN = { UAH: "₴", USDT: "USDT" } as const;
@@ -31,18 +32,23 @@ const AGREE_TEXT: Record<DealMethod, string> = {
 
 export namespace DealComposerTypes {
   export type Value = ReturnType<typeof useDealComposer>;
+  export type Props = { form: Value; offer: Pick<OfferResponse, "price" | "days"> };
 }
 
-/** Поля пропозиції; кнопка «Запропонувати угоду» стоїть у закріпленому низу екрана (deal-composer-screen.tsx). */
-export const DealComposer = ({ form }: { form: DealComposerTypes.Value }) => {
+/** Поля умов; кнопка «Зафіксувати умови» стоїть у закріпленому низу екрана (deal-composer-screen.tsx). */
+export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
   const { postpaidFee, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, amountNumber, daysNumber, stages, total, fee, payTotal, problem, error } = form;
   return (
     <div className="deal">
-      <p className="auth-lead">
-        {safeEnabled
-          ? "Зафіксуйте домовленість: суму, терміни й спосіб оплати. Виконавець побачить пропозицію й погодиться."
-          : "Зафіксуйте домовленість: суму й терміни. Виконавець побачить пропозицію й погодиться."}
-      </p>
+      <div className="grid gap-1 rounded-xl bg-ink/5 p-3">
+        <p className="text-xs text-ink-muted">Пропозиція виконавця</p>
+        <p className="text-base font-semibold tabular-nums text-ink">{offerTerms(offer.price, offer.days)}</p>
+        <p className="text-xs leading-normal text-ink-muted">
+          {safeEnabled
+            ? "Домовтеся й зафіксуйте умови. Суму, термін і спосіб оплати можна змінити нижче, виконавець побачить їх і погодиться."
+            : "Домовтеся й зафіксуйте умови. Суму й термін можна змінити нижче, виконавець побачить їх і погодиться."}
+        </p>
+      </div>
 
       <CriteriaField id="deal-criteria" value={criteria} onChange={setCriteria} />
 

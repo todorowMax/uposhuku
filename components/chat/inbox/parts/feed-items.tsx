@@ -25,11 +25,11 @@ export const Pill = ({ line }: { line: ChatLine }) => (
   </p>
 );
 
-/** Чип з номером: відкриває екран угоди; якщо угоди вже немає серед живих, лишається написом. */
+/** Чип «номер · Деталі»: відкриває екран угоди, повторний клік закриває; якщо угоди вже немає серед живих, лишається написом. */
 const DealChip = ({ number, onOpen }: { number: string; onOpen?: () => void }) =>
   onOpen ? (
-    <Button variant="bare" className="dm-chip" onClick={onOpen} aria-label={`Відкрити угоду ${number}`}>
-      {number}
+    <Button variant="bare" className="dm-chip" onClick={onOpen} aria-label={`${number} · Деталі угоди`}>
+      {number} · Деталі
     </Button>
   ) : (
     <span className="dm-chip" data-static>

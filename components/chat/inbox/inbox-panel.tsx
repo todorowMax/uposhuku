@@ -7,6 +7,7 @@
 // розмова по черзі), від 768 px плаваюче вікно справа внизу. Логіка: use-ts.
 
 import { MessageCircle } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { inboxLabel } from "@/lib/chat/unread";
@@ -15,7 +16,8 @@ import { Thread } from "./thread";
 import { useInbox } from "./use-inbox";
 
 export const InboxPanel = () => {
-  const { buttonRef, panelRef, innerRef, signedIn, items, open, setOpen, active, setActive, filter, setFilter, listError, retry, actionCount, markRead, size, toggleSize, close } = useInbox();
+  const { buttonRef, panelRef, innerRef, signedIn, items, open, setOpen, active, setActive, filter, setFilter, listError, retry, actionCount, markRead, size, toggleSize, close, panelOpen } = useInbox();
+  const [bookmarkSlot, setBookmarkSlot] = useState<HTMLDivElement | null>(null);
   if (!signedIn || (items.length === 0 && !open)) return null;
 
   return (
@@ -42,7 +44,9 @@ export const InboxPanel = () => {
             className="inbox-panel"
             data-view={active ? "thread" : "list"}
             data-size={size}
+            data-docked={panelOpen || undefined}
           >
+            <div ref={setBookmarkSlot} className="chat-bookmark-slot" />
             <div ref={innerRef} className="inbox-inner inbox-split">
               <ConversationList
                 items={items}
@@ -58,7 +62,7 @@ export const InboxPanel = () => {
               />
               <div className="inbox-main">
                 {active ? (
-                  <Thread key={active.id} conversation={active} size={size} onRead={markRead} onBack={() => setActive(null)} onClose={close} onToggleSize={toggleSize} />
+                  <Thread key={active.id} conversation={active} size={size} onRead={markRead} onBack={() => setActive(null)} onClose={close} onToggleSize={toggleSize} bookmarkSlot={bookmarkSlot} />
                 ) : (
                   <p className="inbox-empty">Оберіть розмову зі списку</p>
                 )}

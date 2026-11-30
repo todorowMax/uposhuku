@@ -24,6 +24,8 @@ import { useThreadDeals } from "./use-thread-deals";
 export type ThreadSheet = "deals" | "attach";
 /** Екрани над чатом: деталі угоди, умови з розмови, пропозиція за відгуком. */
 export type ThreadScreen = { kind: "deal"; id: string } | { kind: "terms" } | { kind: "composer" };
+/** Форма умов, яку відкривали й ще не надіслали: її введене живе, поки відкрита ця розмова. */
+export type ThreadForm = "terms" | "composer";
 
 export const useThread = (conversation: ConversationDto, onRead: (conversationId: string) => void) => {
   // Відгук цього виконавця на відкритий запит замовника: від нього рахується угода.
@@ -41,6 +43,11 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
   const [viewer, setViewer] = useState<string | null>(null);
   const [sheet, setSheet] = useState<ThreadSheet | null>(null);
   const [screen, setScreen] = useState<ThreadScreen | null>(null);
+  const [form, setForm] = useState<ThreadForm | null>(null);
+  const showScreen = (next: ThreadScreen) => {
+    if (next.kind !== "deal") setForm(next.kind);
+    setScreen(next);
+  };
   const feedScroll = useFeedScroll(chat.lines, chat.loaded, chat.earlier === "loading");
   /** «Показати раніше»: запам'ятовуємо позицію прокрутки, потім просимо в клієнта старішу сторінку. */
   const loadEarlier = () => {
@@ -64,7 +71,7 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
     cancelOpening();
     // Кадр потому: ефект закритого шару (запис в історії) встигає відпрацювати до того, як ми питаємо про історію.
     frame.current = requestAnimationFrame(() => {
-      timer.current = setTimeout(() => afterLayerHistory(() => setScreen(next)), 0);
+      timer.current = setTimeout(() => afterLayerHistory(() => showScreen(next)), 0);
     });
   };
 
@@ -72,13 +79,38 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
   const openDeals = () => {
     if (dealState.deals.length > 1) return setSheet("deals");
     const only = dealState.deals[0];
-    if (only) return setScreen({ kind: "deal", id: only.id });
+    if (only) return showScreen({ kind: "deal", id: only.id });
     // Співрозмовник видалив акаунт: умов не оформити, форма привела б до відмови сервера (409) після заповнення.
     if (isOtherGone(conversation)) return;
-    setScreen(response ? { kind: "composer" } : { kind: "terms" });
+    showScreen(response ? { kind: "composer" } : { kind: "terms" });
+  };
+
+  /** Екран закрито: якщо фокус нікуди не повернувся (екран відкрито зі шторки), ставимо його на рядок угоди. */
+  const closeScreen = (open: boolean) => {
+    if (open) return;
+    setScreen(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) rowRef.current?.focus();
+    });
   };
 
   useProposeIntent(conversation.performerId, dealState.ready, openDeals);
+
+  const isDealShown = (id: string): boolean => screen?.kind === "deal" && screen.id === id;
+
+  /** Номер угоди в стрічці: повторний клік закриває її; інша угода змінює вміст відкритого екрана без перевідкриття. */
+  const toggleDeal = (id: string) => {
+    if (isDealShown(id)) return closeScreen(false);
+    if (screen?.kind === "deal") return showScreen({ kind: "deal", id });
+    openScreenAfterClose({ kind: "deal", id });
+  };
+
+  /** Рядок угоди під шапкою: відкриту єдину угоду ховає, інакше відкриває те саме, що й `openDeals`. */
+  const pressDealRow = () => {
+    const only = dealState.deals.length === 1 ? dealState.deals[0] : undefined;
+    if (only && isDealShown(only.id)) return closeScreen(false);
+    openDeals();
+  };
 
   const canSend = (draft.trim().length > 0 || staging.ready.length > 0) && draft.length <= CHAT_TEXT_MAX && !staging.uploading && !sending;
 
@@ -112,14 +144,11 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
     staging.fileRef.current?.click();
   };
 
-  /** Екран закрито: якщо фокус нікуди не повернувся (екран відкрито зі шторки), ставимо його на рядок угоди. */
-  const closeScreen = (open: boolean) => {
-    if (open) return;
-    setScreen(null);
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) rowRef.current?.focus();
-    });
-  };
+  // Закладка: форму закрили без надсилання, інших шарів над чатом немає, а надіслати її ще є кому.
+  const canResume = form !== null && screen === null && !isOtherGone(conversation) && (form === "terms" || Boolean(response));
+  const resumeForm = canResume ? () => setScreen({ kind: form }) : null;
+  /** Умови надіслано: закладка й введене більше не потрібні. */
+  const finishForm = () => setForm(null);
 
   const selectedDeal = screen?.kind === "deal" ? dealState.deals.find((deal) => deal.id === screen.id) : undefined;
 
@@ -141,8 +170,13 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
     setSheet,
     screen,
     setScreen,
+    form,
+    resumeForm,
+    finishForm,
     selectedDeal,
     openDeals,
+    toggleDeal,
+    pressDealRow,
     openScreenAfterClose,
     attachPhoto,
     photos: staging.photos,

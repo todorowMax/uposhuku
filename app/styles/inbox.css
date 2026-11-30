@@ -116,22 +116,13 @@
   opacity: 0.7;
 }
 
-/* Розділювач дня: підпис по центру між двома лініями. */
+/* Розділювач дня: лише підпис по центру, відступ зверху відділяє день без ліній. */
 .dm-day {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 0 2px;
+  margin: 14px 0 2px;
   font-size: 12px;
+  font-weight: 600;
+  text-align: center;
   color: var(--ink-muted);
-}
-
-.dm-day::before,
-.dm-day::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: var(--line);
 }
 
 /* Подія угоди: ліворуч, з іконкою, чипом номера й часом. */

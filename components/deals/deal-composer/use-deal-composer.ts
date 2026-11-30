@@ -2,7 +2,7 @@
 
 // components/deals/deal-composer/use-deal-composer.ts
 //
-// Логіка форми «Запропонувати угоду» за відгуком: суми й етапи, спосіб оплати, перевірка, надсилання.
+// Логіка форми «Зафіксувати умови» за відгуком: суми й етапи, спосіб оплати, перевірка, надсилання.
 
 import { useMemo, useState } from "react";
 import { useFeesEnabled } from "@/lib/fees/client";
@@ -98,7 +98,7 @@ export const useDealComposer = (response: OfferResponse, onDone: (deal: Deal) =>
       setError(
         reason instanceof ApiError
           ? reason.message
-          : "Не вдалося запропонувати угоду.",
+          : "Не вдалося зафіксувати умови.",
       );
     } finally {
       setBusy(false);

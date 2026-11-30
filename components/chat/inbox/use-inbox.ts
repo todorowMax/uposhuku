@@ -135,5 +135,5 @@ export const useInbox = () => {
     if (openFailed) setOpenAttempt((value) => value + 1);
   };
 
-  return { ...motion, listError: listError || openFailed, retry, signedIn, items, open, setOpen, active, setActive, filter, setFilter, actionCount, markRead };
+  return { ...motion, listError: listError || openFailed, retry, signedIn, items, open, setOpen, active, setActive, filter, setFilter, actionCount, markRead, panelOpen };
 };

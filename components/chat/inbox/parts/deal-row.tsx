@@ -2,13 +2,15 @@
 
 // components/chat/inbox/parts/deal-row.tsx
 //
-// Рядок угоди під шапкою розмови: завжди 56 px. Одна угода: назва, етап і сума, стан, кнопка кроку, якщо він
-// за мною. Кілька: «3 угоди · 1 чекає». Немає угод: тиха кнопка «Оформити умови». Рядок лише відкриває
-// шар (екран чи шторку), сам нічого не виконує.
+// Картка угоди під шапкою розмови: завжди 56 px, без ліній, лише тихе тло. Одна угода: назва, етап і сума,
+// стан, кнопка кроку, якщо він за мною. Кілька: «3 угоди · 1 чекає». Немає угод: пропозиція виконавця з кнопкою
+// «Зафіксувати умови», а без відгуку тиха кнопка «Оформити умови». Картка лише відкриває шар (екран чи
+// шторку), сама нічого не виконує.
 
 import type { Ref } from "react";
-import { FileText, Loader2 } from "lucide-react";
+import { ChevronRight, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { offerTerms } from "@/lib/deals/format";
 import { currentStage } from "@/lib/deals/machine";
 import { needsMe, nextStepOf, type NextStepTypes } from "@/lib/deals/next-step";
 import { dealAmount, dealName, dealState, PAYMENT_RETURN_TEXT } from "@/lib/deals/summary";
@@ -17,8 +19,7 @@ import type { Deal } from "@/lib/deals/types";
 import type { OfferResponse } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 
-const ROW = "flex h-14 shrink-0 items-center gap-3 border-b border-line px-4";
-const MONEY = new Intl.NumberFormat("uk-UA");
+const ROW = "mx-3 mb-1 flex h-14 shrink-0 items-center gap-3 rounded-xl bg-ink/5 px-3";
 
 const FORMS = new Intl.PluralRules("uk");
 const DEAL_WORDS: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "угода", few: "угоди" };
@@ -33,19 +34,21 @@ const SingleDeal = ({ deal, role, panelOpen, onOpen, openRef }: { deal: Deal; ro
   return (
     <div className={ROW}>
       <Button ref={openRef} variant="bare" onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-start text-left" aria-label={`Відкрити ${dealName(deal)}`}>
-        <span className="w-full truncate text-sm font-semibold text-ink">
-          {dealName(deal)}
-          {stage && deal.status === "accepted" && deal.stages.length > 1 ? ` · ${stage.title}` : ""}
+        <span className="flex w-full items-center gap-0.5 text-sm font-semibold text-ink">
+          <span className="truncate">
+            {dealName(deal)}
+            {stage && deal.status === "accepted" && deal.stages.length > 1 ? ` · ${stage.title}` : ""}
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0" strokeWidth={2.2} />
         </span>
         <span className="w-full truncate text-xs text-ink-muted">
           {dealAmount(deal)} · {state}
         </span>
       </Button>
-      {step && (
-        <Button variant="offer" onClick={onOpen} className="shrink-0" data-panel-open={panelOpen ? "" : undefined}>
-          {step.label}
-        </Button>
-      )}
+      {/* Вхід у деталі завжди на видноті: умови приймають в екрані угоди, тож там, де крок «прийняти», кнопка кличе переглянути. */}
+      <Button variant={step && !panelOpen ? "offer" : "secondary"} onClick={onOpen} className="w-auto shrink-0">
+        {panelOpen ? "Сховати" : !step ? "Деталі" : step.action === "accept" ? "Переглянути" : step.label}
+      </Button>
     </div>
   );
 };
@@ -66,7 +69,7 @@ export const DealRow = ({
   deals: Deal[];
   role: NextStepTypes.Role;
   response: OfferResponse | undefined;
-  /** Панель угоди відкрита: від 768 px її кнопка кроку стоїть унизу панелі, тут її не дублюємо. */
+  /** Панель угоди відкрита: кнопка кроку стоїть унизу панелі, тут замість неї «Сховати». */
   panelOpen: boolean;
   onOpen: () => void;
   /** Кнопка рядка: на неї повертається фокус, коли закрито екран, відкритий зі шторки. */
@@ -89,6 +92,7 @@ export const DealRow = ({
           <FileText aria-hidden className="size-4 shrink-0" strokeWidth={2} />
           <span className="truncate">{countText(deals.length, waiting)}</span>
           {waiting > 0 && <span aria-hidden className="size-2 shrink-0 rounded-full bg-brand" />}
+          <ChevronRight aria-hidden className="ml-auto size-4 shrink-0" strokeWidth={2.2} />
         </Button>
       </div>
     );
@@ -100,16 +104,24 @@ export const DealRow = ({
       </div>
     );
   }
+  if (response) {
+    return (
+      <div className={ROW}>
+        <p className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-xs text-ink-muted">Пропозиція виконавця</span>
+          <span className="truncate text-sm font-semibold tabular-nums text-ink">{offerTerms(response.price, response.days)}</span>
+        </p>
+        <Button ref={openRef} variant="offer" onClick={onOpen} className="shrink-0">
+          Зафіксувати умови
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className={ROW}>
       <Button ref={openRef} variant="link" onClick={onOpen} className="text-sm">
-        {response ? "Запропонувати угоду" : "Оформити умови"}
+        Оформити умови
       </Button>
-      {response && (
-        <span className="truncate text-xs text-ink-muted">
-          {response.price === null ? "Ціна після обговорення" : `${MONEY.format(response.price)} ₴`} · {response.days} дн.
-        </span>
-      )}
     </div>
   );
 };

@@ -19,7 +19,7 @@ export const useProposeWork = (performer: { id: string; name: string } | undefin
     if (!performer) return;
     const phone = window.innerWidth < PHONE_MAX;
     if (proposeWorkAction({ signedIn: session.status === "user", requests }) === "deal") {
-      // Далі працює розмова: вона сама покаже «Запропонувати угоду» або умови, як рядок угоди.
+      // Далі працює розмова: вона сама покаже «Зафіксувати умови» або умови, як рядок угоди.
       closeCard();
       proposeDealIntentStore.set(performer.id);
       inboxOpenStore.set({ conversationId: null, performerId: performer.id });

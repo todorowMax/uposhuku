@@ -8,6 +8,7 @@
 import { Plus, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { daysWord, moneyIn } from "@/lib/deals/format";
 import { splitAdvance, type StageDraft } from "@/lib/deals/stage-presets";
 import { currencyOfMethod, HOLD_DAYS, MAX_STAGE_DAYS, MAX_STAGES, type DealMethod } from "@/lib/deals/types";
@@ -28,6 +29,14 @@ export namespace StagesEditorTypes {
 /** Етапи чернетки в поля форми. */
 export const toEdits = (stages: StageDraft[]): StagesEditorTypes.Edit[] =>
   stages.map((stage) => ({ title: stage.title, amount: String(stage.amount), days: String(stage.days) }));
+
+/** Який швидкий вибір зараз діє; порожньо, коли етапи правили руками й вони вже не 30/70. */
+const presetOf = (custom: StagesEditorTypes.Edit[] | null, amount: number, days: number): "single" | "advance" | "" => {
+  if (!custom) return "single";
+  const advance = toEdits(splitAdvance(amount, days));
+  const same = custom.length === advance.length && custom.every((stage, i) => stage.amount === advance[i].amount && stage.days === advance[i].days);
+  return same ? "advance" : "";
+};
 
 export const StagesEditor = ({ method, stages, amount, days, custom, onCustom }: StagesEditorTypes.Props) => {
   const direct = method !== "safe";
@@ -52,14 +61,10 @@ export const StagesEditor = ({ method, stages, amount, days, custom, onCustom }:
       </div>
 
       {direct && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => onCustom(null)} aria-pressed={!custom} className="w-auto">
-            Одним платежем
-          </Button>
-          <Button variant="secondary" disabled={amount < 1 || days < 1} onClick={() => onCustom(toEdits(splitAdvance(amount, days)))} className="w-auto">
-            30/70
-          </Button>
-        </div>
+        <RadioGroup value={presetOf(custom, amount, days)} onValueChange={(value) => onCustom(value === "advance" ? toEdits(splitAdvance(amount, days)) : null)} aria-label="Як ділити оплату">
+          <RadioCard id="stages-single" value="single" title="Одним платежем" hint="Уся сума разом" />
+          <RadioCard id="stages-advance" value="advance" title="30/70" hint="Аванс і решта" disabled={amount < 1 || days < 1} />
+        </RadioGroup>
       )}
 
       {stages.length === 1 && !custom && (
@@ -72,7 +77,7 @@ export const StagesEditor = ({ method, stages, amount, days, custom, onCustom }:
           </p>
           <p className="pe-hint">
             {direct
-              ? "Один платіж на всю суму. Хочете платити частинами, оберіть «30/70» або розбийте на етапи: кожен етап оплачується окремо."
+              ? "Один платіж на всю суму. Щоб платити частинами, оберіть «30/70»: етапи потім можна змінити чи додати свої."
               : "Один етап: гроші заморожуються під усю роботу. Хочете платити частинами, розбийте на кілька етапів."}
           </p>
         </>

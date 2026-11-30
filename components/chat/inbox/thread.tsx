@@ -5,6 +5,7 @@
 // Открита розмова: шапка, рядок угоди (56 px), стрічка, поле повідомлення і шари над чатом: шторки (список угод,
 // «+») та екрани (угода, умови, пропозиція за відгуком).
 
+import { createPortal } from "react-dom";
 import { DealComposerScreen } from "@/components/deals/deal-composer/deal-composer-screen";
 import { DealScreen } from "@/components/deals/deal-screen/deal-screen";
 import { TermsScreen } from "@/components/deals/terms-form/terms-screen";
@@ -14,6 +15,7 @@ import { AttachSheet } from "./parts/attach-sheet";
 import { Composer } from "./parts/composer";
 import { DealListSheet } from "./parts/deal-list-sheet";
 import { DealRow } from "./parts/deal-row";
+import { FormBookmark } from "./parts/form-bookmark";
 import { MessageList } from "./parts/message-list";
 import { PhotoViewer } from "./parts/photo-viewer";
 import { ThreadHeader } from "./parts/thread-header";
@@ -27,6 +29,7 @@ export const Thread = ({
   onBack,
   onClose,
   onToggleSize,
+  bookmarkSlot,
 }: {
   conversation: ConversationDto;
   size: InboxSize;
@@ -34,15 +37,17 @@ export const Thread = ({
   onBack: () => void;
   onClose: () => void;
   onToggleSize: () => void;
+  /** Місце для закладки поза вмістом вікна: вона виступає за його лівий край. */
+  bookmarkSlot: HTMLElement | null;
 }) => {
-  const { chat, screen, setScreen, selectedDeal, response, listRef, onScroll, unseen, live, toBottom, rowRef, closeScreen, photos, photoError, sendError, fileRef, addFiles, removePhoto, deals, ready, apply, reload, draft, type, submit, canSend, viewer, setViewer, sheet, setSheet, openDeals, openScreenAfterClose, attachPhoto, loadEarlier } = useThread(conversation, onRead);
+  const { chat, screen, setScreen, form, resumeForm, finishForm, selectedDeal, response, listRef, onScroll, unseen, live, toBottom, rowRef, closeScreen, photos, photoError, sendError, fileRef, addFiles, removePhoto, deals, ready, apply, reload, draft, type, submit, canSend, viewer, setViewer, sheet, setSheet, toggleDeal, pressDealRow, openScreenAfterClose, attachPhoto, loadEarlier } = useThread(conversation, onRead);
   const role = conversation.role;
   const emptyChat = chat.lines.length === 0 && !conversation.lastMessage;
 
   return (
     <>
       <ThreadHeader conversation={conversation} typing={chat.typing} size={size} onBack={onBack} onToggleSize={onToggleSize} onClose={onClose} />
-      <DealRow ready={ready} deals={deals} role={role} response={response} panelOpen={Boolean(selectedDeal)} gone={isOtherGone(conversation)} onOpen={openDeals} openRef={rowRef} />
+      <DealRow ready={ready} deals={deals} role={role} response={response} panelOpen={Boolean(selectedDeal)} gone={isOtherGone(conversation)} onOpen={pressDealRow} openRef={rowRef} />
       <MessageList
         ref={listRef}
         lines={chat.lines}
@@ -58,7 +63,7 @@ export const Thread = ({
         onScroll={onScroll}
         onJumpDown={toBottom}
         onPhoto={setViewer}
-        onOpenDeal={(id) => openScreenAfterClose({ kind: "deal", id })}
+        onOpenDeal={toggleDeal}
       />
       <Composer
         draft={draft}
@@ -94,21 +99,26 @@ export const Thread = ({
       />
 
       {selectedDeal && <DealScreen deal={selectedDeal} role={role} open onOpenChange={closeScreen} onChanged={apply} />}
-      {screen?.kind === "terms" && (
+      {resumeForm && bookmarkSlot && createPortal(<FormBookmark onOpen={resumeForm} />, bookmarkSlot)}
+      {form === "terms" && (
         <TermsScreen
+          open={screen?.kind === "terms"}
           conversation={conversation}
           onOpenChange={closeScreen}
           onDone={() => {
+            finishForm();
             setScreen(null);
             reload();
           }}
         />
       )}
-      {screen?.kind === "composer" && response && (
+      {form === "composer" && response && (
         <DealComposerScreen
+          open={screen?.kind === "composer"}
           response={response}
           onOpenChange={closeScreen}
           onDone={(deal) => {
+            finishForm();
             apply(deal);
             openScreenAfterClose({ kind: "deal", id: deal.id });
           }}

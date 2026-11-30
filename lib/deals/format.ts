@@ -10,6 +10,9 @@ export const money = (value: number): string => `${PRICE.format(value)}\u00A0₴
 /** Сума угоди у валюті угоди: гривні (за замовчуванням) або USDT для ескроу. */
 export const moneyIn = (value: number, currency: "UAH" | "USDT" = "UAH"): string => (currency === "USDT" ? `${PRICE.format(value)}\u00A0USDT` : money(value));
 
+/** Ціна й термін із відгуку виконавця: «10 000 ₴ · 12 дн.». */
+export const offerTerms = (price: number | null, days: number): string => `${price === null ? "Ціна договірна" : money(price)} · ${days}\u00A0дн.`;
+
 /** «день / дні / днів» за числом. */
 export const daysWord = (days: number): string => {
   const tens = days % 100;

@@ -17,5 +17,5 @@ export const proposeTaskLabel = (name: string) => `Опишіть задачу. 
 /** Для кого людина зараз пише задачу в полі запиту; null — ні для кого. Поле розгортається, коли сюди щось кладуть. */
 export const proposeTargetStore = createStore<{ name: string } | null>(null);
 
-/** Виконавець (id виду me-…), якому відкрита розмова має одразу показати «Запропонувати угоду». Розмова забирає це, коли готова. */
+/** Виконавець (id виду me-…), якому відкрита розмова має одразу показати «Зафіксувати умови». Розмова забирає це, коли готова. */
 export const proposeDealIntentStore = createStore<string | null>(null);
