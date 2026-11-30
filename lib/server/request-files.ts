@@ -4,9 +4,12 @@
 // id (`createRequest`, `updateRequest`). Читає файл автор запиту, виконавець з опублікованим профілем, поки запит
 // відкритий, і виконавець, що вже відгукнувся (і після закриття). Решта, зокрема гість, отримує 404.
 // Ключ у R2 це `requests/<uuid>.<ext>` без імені чи id людини.
+// З JPEG, PNG і WebP прибираємо метадані (геолокацію зокрема) і під час завантаження, і під час видачі: старі файли
+// лежать у R2 такими, якими прийшли.
 
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import { profiles, requestFiles, requests, responses } from "@/db/schema";
+import { canStripMetadata, stripImageMetadata } from "@/lib/images/metadata/strip";
 import {
   REQUEST_FILES_MAX,
   REQUEST_FILES_PENDING_MAX,
@@ -51,20 +54,22 @@ const dropStale = async (userId: string, now: number): Promise<void> => {
 };
 
 /** Приймає файл від автора до збереження запиту. Рядок у відповіді це причина відмови. */
-export const saveRequestFile = async (userId: string, upload: { name: string; bytes: Uint8Array }, now = Date.now()): Promise<RequestFile | string> => {
+export const saveRequestFile = async (userId: string, upload: { name: string; bytes: Uint8Array<ArrayBuffer> }, now = Date.now()): Promise<RequestFile | string> => {
   const { bytes } = upload;
   if (bytes.length === 0) return "Порожній файл.";
   if (bytes.length > REQUEST_FILE_MAX_BYTES) return `Файл завеликий: до ${formatFileSize(REQUEST_FILE_MAX_BYTES)}.`;
   const name = sanitizeFileName(upload.name);
   const detected = detectRequestFile(name, bytes);
   if (!detected) return "Такий файл не приймаємо. Можна зображення, PDF, документи Office, ZIP, текст і код.";
+  const body = stripImageMetadata(detected.mime, bytes);
+  if (!body) return "Не вдалося прочитати зображення, тож приховані дані з нього не прибрати. Збережіть його заново й додайте ще раз.";
   await dropStale(userId, now);
   const db = getDb();
   const pending = await db.select({ id: requestFiles.id }).from(requestFiles).where(and(eq(requestFiles.uploaderUserId, userId), isNull(requestFiles.requestId)));
   if (pending.length >= REQUEST_FILES_PENDING_MAX) return "Забагато файлів, які ще не додано до запиту. Збережіть запит або приберіть зайві.";
   const key = `${REQUEST_FILE_PREFIX}${crypto.randomUUID()}.${detected.ext}`;
-  await getBucket().put(key, bytes, { httpMetadata: { contentType: detected.mime, cacheControl: "private, no-store" } });
-  const [row] = await db.insert(requestFiles).values({ requestId: null, name, size: bytes.length, type: detected.mime, key, uploaderUserId: userId, createdAt: now }).returning();
+  await getBucket().put(key, body, { httpMetadata: { contentType: detected.mime, cacheControl: "private, no-store" } });
+  const [row] = await db.insert(requestFiles).values({ requestId: null, name, size: body.length, type: detected.mime, key, uploaderUserId: userId, createdAt: now }).returning();
   return toRequestFile(row);
 };
 
@@ -109,4 +114,18 @@ export const readableRequestFile = async (viewerId: string, id: number): Promise
   if (request.status !== "open") return null;
   const [profile] = await db.select({ published: profiles.published }).from(profiles).where(eq(profiles.userId, viewerId)).limit(1);
   return profile?.published ? file : null;
+};
+
+/**
+ * Вміст файла для видачі, або null, коли його нема в R2 чи це зображення, яке не вдається очистити. Фото чистимо й тут,
+ * не переписуючи об'єкт: так метадані не йдуть і з файлів, завантажених до появи чистки.
+ */
+export const requestFileBody = async (file: Row): Promise<{ body: BodyInit; size: number } | null> => {
+  const object = file.key ? await getBucket().get(file.key) : null;
+  if (!object) return null;
+  if (!canStripMetadata(file.type)) return { body: object.body, size: file.size };
+  const clean = stripImageMetadata(file.type, new Uint8Array(await object.arrayBuffer()));
+  if (clean) return { body: clean, size: clean.length };
+  logServer({ level: "warn", event: "request_file_unreadable_image", message: "Зображення запиту не вдалося очистити від метаданих", detail: { fileId: file.id } });
+  return null;
 };

@@ -5,15 +5,16 @@
 
 import type { RequestFile } from "@/lib/requests/types";
 import { saveRequestFile } from "@/lib/server/request-files";
+import { BASE_PNG } from "./image-metadata-fixtures";
 
 /** `%PDF-1.4`. */
 export const PDF_BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]);
-/** Підпис PNG і трохи байтів. */
-export const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+/** Справжній PNG 4×2 без метаданих: зображення сервер розбирає цілком, тож самого підпису йому замало. */
+export const PNG_BYTES = BASE_PNG;
 export const textBytes = (text: string) => new TextEncoder().encode(text);
 
 /** Завантажує файл від імені `userId`; невдача (рядок із причиною) кидає помилку, щоб тест не пропустив її мовчки. */
-export const attach = async (userId: string, name: string, bytes: Uint8Array): Promise<RequestFile> => {
+export const attach = async (userId: string, name: string, bytes: Uint8Array<ArrayBuffer>): Promise<RequestFile> => {
   const saved = await saveRequestFile(userId, { name, bytes });
   if (typeof saved === "string") throw new Error(saved);
   return saved;
