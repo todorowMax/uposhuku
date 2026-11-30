@@ -5,10 +5,9 @@
 // Открита розмова: шапка, рядок угоди (56 px), стрічка, поле повідомлення і шари над чатом: шторки (список угод,
 // «+») та екрани (угода, умови, пропозиція за відгуком).
 
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { DealComposerScreen } from "@/components/deals/deal-composer/deal-composer-screen";
 import { DealScreen } from "@/components/deals/deal-screen/deal-screen";
-import { TermsScreen } from "@/components/deals/terms-form/terms-screen";
 import { isOtherGone } from "@/lib/chat/display";
 import { CHAT_PHOTOS_MAX, type ConversationDto } from "@/lib/chat/types";
 import { AttachSheet } from "./parts/attach-sheet";
@@ -21,6 +20,10 @@ import { PhotoViewer } from "./parts/photo-viewer";
 import { ThreadHeader } from "./parts/thread-header";
 import { useThread } from "./use-thread";
 import type { InboxSize } from "./use-inbox-motion";
+
+// Форми умов вантажимо, коли їх відкривають: до того їхній код не входить у перше завантаження карти.
+const DealComposerScreen = dynamic(() => import("@/components/deals/deal-composer/deal-composer-screen").then((module) => module.DealComposerScreen), { ssr: false });
+const TermsScreen = dynamic(() => import("@/components/deals/terms-form/terms-screen").then((module) => module.TermsScreen), { ssr: false });
 
 export const Thread = ({
   conversation,

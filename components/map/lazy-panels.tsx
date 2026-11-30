@@ -23,7 +23,7 @@ export const FeedPanelGate = () => {
   return kind === "feed" ? <FeedPanel /> : null;
 };
 
-const PRELOAD = [loadOffers, loadFeed, () => import("@/components/profile/profile-editor"), () => import("@/components/placement/placement-panel")];
+const PRELOAD = [loadOffers, loadFeed, () => import("@/components/profile/profile-editor"), () => import("@/components/placement/placement-panel"), () => import("@/components/deals/deal-composer/deal-composer-screen"), () => import("@/components/deals/terms-form/terms-screen")];
 
 /** Коли сторінка вільна, підтягуємо код панелей: відкриття тоді не чекає мережі. */
 export const PanelPreload = () => {
