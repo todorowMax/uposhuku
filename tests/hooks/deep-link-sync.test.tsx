@@ -84,3 +84,23 @@ describe("роль із вхідної сторінки", () => {
     expect(feedCollapsedStore.get()).toBe(false);
   });
 });
+
+describe("«Редагувати профіль» з власної сторінки", () => {
+  it("відкриває редактор і прибирає параметр з адреси", () => {
+    sessionStore.set({ status: "user", user });
+    window.history.replaceState(null, "", "/?open=edit-profile");
+    render(<DeepLinkSync />);
+
+    expect(profileEditorStore.get()).toBe(true);
+    expect(window.location.search).toBe("");
+  });
+
+  it("гостя спершу веде у вхід із поверненням на те саме посилання", () => {
+    window.history.replaceState(null, "", "/?open=edit-profile");
+    render(<DeepLinkSync />);
+    act(() => sessionStore.set({ status: "guest" }));
+
+    expect(authFlowStore.get()).toEqual({ mode: "login", next: "/?open=edit-profile" });
+    expect(profileEditorStore.get()).toBe(false);
+  });
+});

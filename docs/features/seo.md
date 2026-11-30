@@ -14,6 +14,20 @@ turns it on (see "Switch").
 | `/` | `app/(map)/page.tsx` | Adds `Organization` and `WebSite` JSON-LD only. No visible change |
 | `/zapyt/<id>` | `app/zapyt` | See `docs/features/requests.md` |
 
+## Own profile
+
+The signed-in performer sees the profile the way others do, and edits it from there.
+
+- `openMyProfile()` (`lib/profile/my-profile.ts`) is what "Мій профіль" in the account menu and the sign-in after "Зʼявитися на карті" call.
+  `components/profile/my-profile-sync.tsx` waits for the session and the saved profile, then opens `/p/me-<id>` over the map when the profile is
+  published, otherwise the editor (draft, hidden or missing profiles are invisible to others, and the editor lists what is missing).
+- Buttons that say "create", "finish" or "edit" the profile still open the editor directly (`profileEditorStore`).
+- On the own profile over the map the texts, photo, works and tags come from the saved client profile (`lib/profile/own-performer.ts`), so an edit
+  shows at once; stats and tier stay from the server. No direct-chat polling and no `performer_profile_opened` event for your own view. A profile
+  hidden from the editor while this view is open shows a notice.
+- No "write to yourself": the dialog shows "Редагувати профіль", and the server page `/p/<id>` swaps "Описати задачу на карті" for
+  "Редагувати профіль" (`/?open=edit-profile`) when the session user is the owner. Crawlers have no cookie and get the public page.
+
 ## Rules
 
 - Public profile DTO: `lib/profile/public.ts` (`PublicProfile`), explicit field list, no email, user id internals or coordinates. Photo only as an

@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProfilePageView } from "@/components/profile-page/profile-page-view";
 import { JsonLd } from "@/components/seo/json-ld";
+import { getSessionUser } from "@/lib/server/auth";
 import { siteUrl } from "@/lib/server/env";
 import { getPublicProfile } from "@/lib/server/profile-repo";
 import { profileJsonLd } from "@/lib/seo/json-ld";
@@ -55,10 +56,12 @@ const ProfilePage = async ({ params }: Props) => {
   const id = await idOf(params);
   const profile = await load(id);
   if (!profile) notFound();
+  // Власник бачить ту саму сторінку, що й усі, але без кнопки «написати» самому собі. Пошуковик приходить без cookie.
+  const viewer = await getSessionUser();
   return (
     <>
       {!isDemo(id) && <JsonLd data={profileJsonLd(profile, `${siteUrl()}/p/${encodeURIComponent(id)}`)} />}
-      <ProfilePageView profile={profile} />
+      <ProfilePageView profile={profile} mine={profile.id === `me-${viewer?.id}`} />
     </>
   );
 };
