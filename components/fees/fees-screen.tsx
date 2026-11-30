@@ -121,7 +121,7 @@ export const FeesScreen = () => {
               <p className="text-3xl font-semibold tabular-nums text-ink">{formatKop(debt)}</p>
               {payable && overview.dueAt && <p className="text-sm text-ink">Сплатити до {dueText(overview.dueAt)}</p>}
               <p className="mt-2 text-sm text-ink-muted">
-                Це комісія платформи {rateText(POSTPAID_FEE_BP)} за угоди з прямим переказом. Нараховується, коли ви позначаєте оплату етапу. Сплатити можна будь-коли.
+                Це комісія платформи {rateText(POSTPAID_FEE_BP)} за угоди з прямим переказом. Нараховується, коли ви позначаєте оплату етапу або виконавець позначає, що отримав її. Сплатити можна будь-коли.
               </p>
               <PaymentModesHint />
             </section>

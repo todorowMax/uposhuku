@@ -22,12 +22,15 @@ export const TransferCard = ({
   requestId,
   stageId,
   amount,
+  hasFee,
 }: {
   card: ReturnType<typeof useTransferCard>;
   dealId: string;
   requestId: string;
   stageId: string;
   amount: number;
+  /** В угоді записано комісію платформи (`deal.fee`). */
+  hasFee: boolean;
 }) => {
   const { state } = card;
 
@@ -81,12 +84,12 @@ export const TransferCard = ({
               </TabsList>
               {state.methods.map((method) => (
                 <TabsContent key={method} value={method}>
-                  <MethodPanel method={method} requisites={state.requisites} card={card} dealId={dealId} requestId={requestId} stageId={stageId} amount={amount} />
+                  <MethodPanel method={method} requisites={state.requisites} card={card} dealId={dealId} requestId={requestId} stageId={stageId} amount={amount} hasFee={hasFee} />
                 </TabsContent>
               ))}
             </Tabs>
           ) : (
-            <MethodPanel method={card.via} requisites={state.requisites} card={card} dealId={dealId} requestId={requestId} stageId={stageId} amount={amount} />
+            <MethodPanel method={card.via} requisites={state.requisites} card={card} dealId={dealId} requestId={requestId} stageId={stageId} amount={amount} hasFee={hasFee} />
           )}
           {card.copyError && (
             <p role="alert" className="auth-error">

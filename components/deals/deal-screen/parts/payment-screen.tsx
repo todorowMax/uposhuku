@@ -40,7 +40,7 @@ export const PaymentScreen = ({ deal, stage, busy, onOpenChange, onClaim }: Paym
       }
     >
       <div className="deal">
-        <TransferCard card={card} dealId={deal.id} requestId={deal.requestId} stageId={stage.id} amount={stage.amount} />
+        <TransferCard card={card} dealId={deal.id} requestId={deal.requestId} stageId={stage.id} amount={stage.amount} hasFee={Boolean(deal.fee)} />
         <ReceiptBox deal={deal} stage={stage} />
       </div>
     </Screen>
