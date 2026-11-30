@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { useContactBar, type ContactBarTypes } from "@/components/profile/use-contact-bar";
 import { SEND_ERROR_TEXTS } from "@/lib/chat/send-result";
 import { CHAT_TEXT_MAX } from "@/lib/chat/types";
@@ -10,6 +10,9 @@ const setup = (outcome: ContactBarTypes.Outcome | Promise<ContactBarTypes.Outcom
   const hook = renderHook(() => useContactBar({ onStart, onSend }));
   return { ...hook, onSend, onStart };
 };
+
+// Гук довантажує gsap/Flip у фоні: чекаємо його, інакше середовище закривається посеред імпорту й прогін падає.
+afterAll(() => vi.dynamicImportSettled());
 
 describe("рядок задачі в профілі виконавця", () => {
   it("кнопка стає полем, хрестик повертає кнопку й нічого не закриває", () => {
