@@ -10,15 +10,18 @@ import { dueDateFor } from "./period";
 /** Запис журналу для строку: сума зі знаком і час запису (мс). */
 export interface DueEntry extends FeeTypes.Amounted {
   createdAt: number;
+  /** Повернута банком оплата (додатна сума): скасовує оплату, а не додає нове нарахування. */
+  reversal?: boolean;
 }
 
 /**
  * ISO строку або null, коли боргу немає. Нарахування (додатні суми) йдуть за часом; усе від'ємне (оплати, мінусові
- * коригування) разом спрямовується на найстаріші з них. Додатне коригування рахується нарахуванням на свій час.
+ * коригування) разом спрямовується на найстаріші з них. Додатне коригування рахується нарахуванням на свій час,
+ * крім повернення оплати: воно зменшує сплачене, тож строк стає таким, ніби тієї оплати не було.
  */
 export const dueDateOf = (entries: readonly DueEntry[]): string | null => {
-  let credit = entries.reduce((sum, entry) => (entry.amountKop < 0 ? sum - entry.amountKop : sum), 0);
-  const charges = entries.filter((entry) => entry.amountKop > 0).sort((a, b) => a.createdAt - b.createdAt);
+  let credit = entries.reduce((sum, entry) => (entry.amountKop < 0 || entry.reversal ? sum - entry.amountKop : sum), 0);
+  const charges = entries.filter((entry) => entry.amountKop > 0 && !entry.reversal).sort((a, b) => a.createdAt - b.createdAt);
   for (const charge of charges) {
     if (credit < charge.amountKop) return dueDateFor(charge.createdAt);
     credit -= charge.amountKop;

@@ -3,7 +3,8 @@
 // components/fees/fees-screen.tsx
 //
 // Екран «Рахунок» (меню акаунта): скільки людина винна платформі за комісію з прямих переказів, до якого дня, кнопка
-// «Сплатити» і журнал нарахувань та оплат. Логіка в use-fees-screen.ts, модель у docs/tasks/2026-11-14-postpaid-commission.md.
+// «Сплатити» і журнал нарахувань та оплат. Поки банк обробляє рахунок, замість «Сплатити» стоїть «Перевірити статус».
+// Логіка в use-fees-screen.ts, модель у docs/tasks/2026-11-14-postpaid-commission.md.
 
 import { Loader2 } from "@/components/icons";
 import { PaymentModesHint } from "@/components/fees/payment-modes-hint";
@@ -23,15 +24,21 @@ const RETURN_TEXT: Record<Exclude<FeesReturnState, "checking">, string> = {
   pending: "Оплата ще обробляється. Рахунок оновиться, коли банк підтвердить її.",
 };
 
-const ReturnStatus = ({ state }: { state: FeesReturnState | null }) => (
-  <div role="status" aria-live="polite">
+const ReturnStatus = ({ state, pending }: { state: FeesReturnState | null; pending: FeeTypes.PendingInvoice | null }) => (
+  <div role="status" aria-live="polite" className="grid gap-2">
     {state === "checking" && (
       <div className="flex items-center gap-2 text-sm text-ink-muted">
         <Loader2 className="size-4 animate-spin" aria-hidden />
         Перевіряємо оплату
       </div>
     )}
-    {state && state !== "checking" && <p className="rounded-xl bg-hover-blue p-3 text-sm font-semibold text-ink">{RETURN_TEXT[state]}</p>}
+    {state && state !== "checking" && !(pending && state === "pending") && <p className="rounded-xl bg-hover-blue p-3 text-sm font-semibold text-ink">{RETURN_TEXT[state]}</p>}
+    {pending && state !== "checking" && (
+      <p className="rounded-xl bg-hover-blue p-3 text-sm text-ink">
+        <strong className="block font-semibold">Оплата в обробці</strong>
+        Банк ще не підтвердив оплату {formatKop(pending.amountKop)}. Зачекайте на результат, перш ніж платити повторно.
+      </p>
+    )}
   </div>
 );
 
@@ -76,7 +83,9 @@ const Entries = ({ entries }: { entries: FeeTypes.EntryView[] }) =>
 
 export const FeesScreen = () => {
   const screen = useFeesScreen();
-  const { overview, debt, load } = screen;
+  const { overview, debt, load, returned } = screen;
+  const pending = overview?.pendingInvoice ?? null;
+  const checking = returned === "checking";
   const payable = debt > 0;
   return (
     <Screen
@@ -86,7 +95,19 @@ export const FeesScreen = () => {
       description="Комісія платформи за угоди з прямим переказом: борг, строк оплати й журнал."
       desktop="dialog"
       footer={
-        payable ? (
+        pending ? (
+          <div className="grid gap-2">
+            {screen.checkFailed && (
+              <p role="alert" className="auth-error">
+                Не вдалося перевірити оплату. Спробуйте ще раз.
+              </p>
+            )}
+            <Button variant="secondary" disabled={checking} onClick={() => void screen.recheck(pending.id)} className="w-full">
+              {checking && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              Перевірити статус
+            </Button>
+          </div>
+        ) : payable && !checking ? (
           <div className="grid gap-2">
             {screen.payError && (
               <p role="alert" className="auth-error">
@@ -102,7 +123,7 @@ export const FeesScreen = () => {
       }
     >
       <div className="grid gap-5">
-        <ReturnStatus state={screen.returned} />
+        <ReturnStatus state={returned} pending={pending} />
         {load === "loading" && <Skeleton />}
         {load === "error" && !overview && (
           <div className="grid gap-3">

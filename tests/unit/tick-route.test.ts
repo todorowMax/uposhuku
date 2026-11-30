@@ -14,6 +14,7 @@ vi.mock("@/lib/server/deal-sweep", () => ({ runDealSweep: run("sweep", { release
 vi.mock("@/lib/server/request-lifetime", () => ({ askRenewals: run("ask_renewals", 1), expireUnanswered: run("expire_requests", 0) }));
 vi.mock("@/lib/server/realtime", () => ({ pushGlobal: vi.fn() }));
 vi.mock("@/lib/server/pay-reminders", () => ({ runPayReminders: run("pay_reminders", { deals: 0, errors: 0 }) }));
+vi.mock("@/lib/server/fee-reconcile", () => ({ reconcileFeeInvoices: run("fee_reconcile", { checked: 1, credited: 1, errors: 0 }) }));
 vi.mock("@/lib/telegram/channel", () => ({ postDueRequests: run("post", { posted: 1 }), closeFinishedPosts: run("close", 2), restoreReopenedPosts: run("reopen_posts", 4), syncEditedPosts: run("edit_posts", 1), removeOptedOutPosts: run("remove_posts", { removed: 3, withdrawn: 2 }) }));
 vi.mock("@/lib/server/account-retention", () => ({ purgeExpiredRequisites: run("purge_requisites", 2) }));
 vi.mock("@/lib/server/tick-cleanup", () => ({
@@ -42,6 +43,17 @@ describe("/api/internal/tick", () => {
   it("звірка грошей іде першою", async () => {
     expect((await tick()).status).toBe(200);
     expect(calls[0]).toBe("sweep");
+  });
+
+  it("рахунки комісії звіряються після звірки грошей; збій цього кроку не скасовує решту", async () => {
+    expect(await (await tick()).json()).toMatchObject({ ok: true, feeInvoices: { checked: 1, credited: 1, errors: 0 } });
+    expect(calls.indexOf("fee_reconcile")).toBeGreaterThan(calls.indexOf("sweep"));
+    fail.step = "fee_reconcile";
+    calls.length = 0;
+    const response = await tick();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: false, failed: ["fee_reconcile"], feeInvoices: null });
+    expect(calls).toEqual(expect.arrayContaining(["sweep", "pay_reminders", "post", "prune_db"]));
   });
 
   it("строк життя запитів: спершу питання й закриття, потім пости каналу; збій питання не скасовує закриття", async () => {

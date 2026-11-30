@@ -1,13 +1,14 @@
 // POST /api/fees/invoice {amountKop?} — рахунок Monobank на оплату комісії за фактом. Без суми беремо весь борг;
-// з сумою: від 100 ₴ і не більше за борг. Оплату в журнал пише лише вебхук з підписом (/api/monobank/webhook)
-// або звірка (/api/fees/invoices/[id]) після success.
+// з сумою: від 100 ₴ і не більше за борг. Поки банк обробляє попередній рахунок, новий не створюємо
+// (409 `fee_invoice_pending`). Оплату в журнал пише лише вебхук з підписом (/api/monobank/webhook)
+// або звірка (/api/fees/invoices/[id] і крок tick `fee_reconcile`) після success.
 
 import { problem, readJson } from "@/lib/api/problem";
 import { MIN_FEE_PAYMENT_KOP } from "@/lib/fees/fees";
 import { createInvoice, MonobankError } from "@/lib/monobank/client";
 import { getSessionUser } from "@/lib/server/auth";
 import { readVar } from "@/lib/server/env";
-import { createFeeInvoice, feeAccount, newFeeInvoiceId } from "@/lib/server/fee-repo";
+import { createFeeInvoice, feeAccount, getPendingFeeInvoice, newFeeInvoiceId } from "@/lib/server/fee-repo";
 import { legalGate } from "@/lib/server/legal-gate";
 import { rateLimited } from "@/lib/server/rate-limit";
 import { logServer } from "@/lib/telemetry/log";
@@ -31,6 +32,9 @@ export const POST = async (request: Request) => {
   if (limited) return limited;
   const legal = await legalGate(user.id);
   if (legal) return legal;
+  if (await getPendingFeeInvoice(user.id)) {
+    return problem(409, "Оплата в обробці", "Банк ще не підтвердив попередню оплату. Перевірте її статус, перш ніж платити повторно.", "about:blank", "fee_invoice_pending");
+  }
   const body = await readJson(request);
   const amountKop = pickAmount(body?.amountKop, (await feeAccount(user.id)).balanceKop);
   if (typeof amountKop === "string") return problem(400, "Сума не підходить", amountKop);

@@ -57,6 +57,13 @@ export namespace FeeTypes {
     balanceKop: number;
     dueAt: string | null;
     entries: EntryView[];
+    pendingInvoice: PendingInvoice | null;
+  }
+
+  /** Рахунок комісії, який банк ще обробляє: поки він є, платити вдруге не даємо. */
+  export interface PendingInvoice {
+    id: string;
+    amountKop: number;
   }
 
   /** Відповідь POST /api/fees/invoice: сторінка оплати банку. */

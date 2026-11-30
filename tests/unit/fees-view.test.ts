@@ -55,7 +55,7 @@ describe("lib/fees/view", () => {
   });
 
   it("пункт меню видно за прапорцем, записами чи боргом", () => {
-    const base: FeeTypes.Overview = { enabled: false, balanceKop: 0, dueAt: null, entries: [] };
+    const base: FeeTypes.Overview = { enabled: false, balanceKop: 0, dueAt: null, entries: [], pendingInvoice: null };
     expect(showFeesItem(null)).toBe(false);
     expect(showFeesItem(base)).toBe(false);
     expect(showFeesItem({ ...base, enabled: true })).toBe(true);

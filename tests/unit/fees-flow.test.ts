@@ -77,7 +77,7 @@ describe("нарахування комісії за фактом", () => {
     const deal = await acceptedDeal("fee-other", 1000);
     expect(deal.fee).toBeUndefined();
     session.user = { id: "fee-other", email: "fee-other@example.com" };
-    expect(await account()).toEqual({ enabled: false, balanceKop: 0, dueAt: null, entries: [] });
+    expect(await account()).toEqual({ enabled: false, balanceKop: 0, dueAt: null, entries: [], pendingInvoice: null });
   });
 
   it("safe й escrow не отримують fee навіть при ввімкненому прапорці", async () => {
