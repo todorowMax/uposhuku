@@ -28,6 +28,7 @@ export namespace MethodPanelTypes {
     requestId: string;
     stageId: string;
     amount: number;
+    hasFee: boolean;
   };
 }
 
@@ -66,14 +67,14 @@ const LinkPanel = ({ method, url }: { method: "paypal" | "wise"; url: string }) 
   </div>
 );
 
-export const MethodPanel = ({ method, requisites, card, dealId, requestId, stageId, amount }: MethodPanelTypes.Props) => {
+export const MethodPanel = ({ method, requisites, card, dealId, requestId, stageId, amount, hasFee }: MethodPanelTypes.Props) => {
   switch (method) {
     case "bank":
       return <BankPanel requisites={requisites} card={card} amount={amount} />;
     case "usdt":
       return requisites.usdtTrc20 ? <UsdtPanel dealId={dealId} requestId={requestId} address={requisites.usdtTrc20} copied={card.copied} onCopy={(key, text) => void card.copy(key, text)} /> : null;
     case "wallet":
-      return requisites.walletAddress ? <WalletPaySection dealId={dealId} stageId={stageId} recipient={requisites.walletAddress} onPaid={() => void loadDeals(requestId)} /> : null;
+      return requisites.walletAddress ? <WalletPaySection dealId={dealId} stageId={stageId} recipient={requisites.walletAddress} hasFee={hasFee} onPaid={() => void loadDeals(requestId)} /> : null;
     case "binance":
       return requisites.binanceId ? <BinancePanel binanceId={requisites.binanceId} copied={card.copied} onCopy={(key, text) => void card.copy(key, text)} /> : null;
     case "paypal":

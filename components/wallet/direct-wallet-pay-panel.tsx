@@ -22,11 +22,13 @@ export namespace DirectWalletPayPanelTypes {
     stageId: string;
     recipient: string;
     config: PublicCryptoConfig;
+    /** В угоді записано комісію платформи (`deal.fee`): вона не входить у цей платіж. */
+    hasFee: boolean;
     onPaid: () => void;
   }
 }
 
-const Inner = ({ dealId, stageId, recipient, config, onPaid }: DirectWalletPayPanelTypes.Props) => {
+const Inner = ({ dealId, stageId, recipient, config, hasFee, onPaid }: DirectWalletPayPanelTypes.Props) => {
   const wallet = useWalletConnection(config.chainId);
   const pay = useDirectWalletPay({ dealId, stageId, recipient, crypto: config, onPaid });
   const id = `wallet-pay-${dealId}`;
@@ -46,7 +48,11 @@ const Inner = ({ dealId, stageId, recipient, config, onPaid }: DirectWalletPayPa
           {config.router ? (
             <p className="pe-hint">Платіж іде через контракт сервісу: ви схвалюєте рівно суму платежу (разом з комісією, якщо контракт її бере), ніколи не безмежно.</p>
           ) : (
-            <p className="pe-hint">Платіж іде прямим переказом токена виконавцю, без комісії.</p>
+            <p className="pe-hint">
+              {hasFee
+                ? "Платіж іде прямим переказом токена виконавцю. Комісія платформи в нього не входить: її нараховуємо окремо на ваш рахунок."
+                : "Платіж іде прямим переказом токена виконавцю, без комісії."}
+            </p>
           )}
           <Button disabled={!pay.canPay} onClick={() => void pay.pay()} className="w-auto">
             {pay.working && <Loader2 className="size-4 animate-spin" />}

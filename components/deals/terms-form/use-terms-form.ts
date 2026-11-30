@@ -25,6 +25,8 @@ export const useTermsForm = (conversation: Pick<ConversationDto, "id" | "perform
   // Комісія за фактом нараховується замовнику; виконавець рядка не бачить.
   const feesEnabled = useFeesEnabled();
   const postpaidFee = feesEnabled && conversation.role === "customer";
+  // Виконавцю не обіцяємо «без комісії», коли комісія ввімкнена: її може платити замовник цієї угоди.
+  const freeClaim = !feesEnabled;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -94,5 +96,5 @@ export const useTermsForm = (conversation: Pick<ConversationDto, "id" | "perform
   };
 
 
-  return { postpaidFee, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, busy, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal, submit };
+  return { postpaidFee, freeClaim, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, busy, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal, submit };
 };

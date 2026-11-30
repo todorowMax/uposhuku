@@ -5,11 +5,14 @@
 // ФОП, тож тут вони мають збігатися з документами, а в тексті сторінок їх
 // не дублюємо: підставляємо через {плейсхолдери}.
 
+import { RETENTION_YEARS } from "@/lib/account/deletion";
 import { BANK_RESERVE_RATE, COMMISSION_RATE } from "@/lib/deals/price";
 import { CRITERIA_MAX, DELIVERY_TEXT_MAX } from "@/lib/deals/dispute-aids";
 import { RELEASE_CODE_FROM } from "@/lib/deals/limits";
 import { HOLD_WARN_MS } from "@/lib/deals/sweep-plan";
 import { HOLD_DAYS, MAX_DEAL, MAX_STAGE_AMOUNT, MAX_STAGES, MIN_DEAL, REVIEW_DAYS } from "@/lib/deals/types";
+import { MIN_FEE_PAYMENT_KOP, POSTPAID_FEE_BP } from "@/lib/fees/fees";
+import { DUE_GRACE_DAYS } from "@/lib/fees/period";
 import { MAX_PAYMENT, MIN_PAYMENT } from "@/lib/placement/pricing";
 
 export const SERVICE_NAME = "Findlyfy";
@@ -35,6 +38,9 @@ export const CONTACT_PHONE = "+34 656 940 473";
 
 /** Скільки робочих днів сторони домовляються самі, перш ніж відкрити спір. */
 export const DISPUTE_TALK_DAYS = 2;
+
+/** Скільки днів після нарахування замовник може оскаржити комісію за фактом листом (лише текст умов, коду немає). */
+export const FEE_DISPUTE_DAYS = 14;
 
 /**
  * Версії документів, дата зміни змісту (РРРР-ММ-ДД). Піднімаємо вручну, коли змінюється сенс тексту: тоді кожен
@@ -94,6 +100,11 @@ export const LEGAL_VALUES: Record<string, string> = {
   maxStage: money(MAX_STAGE_AMOUNT),
   reviewDays: String(REVIEW_DAYS),
   disputeTalkDays: String(DISPUTE_TALK_DAYS),
+  postpaidRate: String(POSTPAID_FEE_BP / 100),
+  postpaidMin: money(MIN_FEE_PAYMENT_KOP / 100),
+  postpaidDueDays: String(DUE_GRACE_DAYS),
+  postpaidDisputeDays: String(FEE_DISPUTE_DAYS),
+  retentionYears: String(RETENTION_YEARS),
 };
 
 /** Підставляє значення в текст. Невідомий плейсхолдер лишається видно, щоб тест його впіймав. */

@@ -6,7 +6,9 @@
 import { Loader2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DealTerms } from "@/components/deals/deal-terms";
+import { PostpaidFeeRow } from "@/components/fees/postpaid-fee-row";
 import { daysWord } from "@/lib/deals/format";
+import { dealTotal } from "@/lib/deals/machine";
 import { dealAmount } from "@/lib/deals/summary";
 import type { Deal } from "@/lib/deals/types";
 import type { NextStepTypes } from "@/lib/deals/next-step";
@@ -40,10 +42,18 @@ export const ProposalNotice = ({ deal, role, screen }: { deal: Deal; role: NextS
     <div className="deal-wait" data-incoming>
       <div className="grid w-full gap-2">
         {role === "customer" ? (
-          <p>
-            {deal.performer.name} пропонує умови: {dealAmount(deal)}
-            {stagesText(deal)}.
-          </p>
+          <>
+            <p>
+              {deal.performer.name} пропонує умови: {dealAmount(deal)}
+              {stagesText(deal)}.
+            </p>
+            {/* Ставку й суму комісії замовник бачить до того, як прийме умови: беремо записану в угоді. */}
+            {deal.method === "direct" && deal.fee && (
+              <dl className="deal-summary">
+                <PostpaidFeeRow totalUah={dealTotal(deal)} rateBp={deal.fee.rateBp} />
+              </dl>
+            )}
+          </>
         ) : (
           <>
             <p>Замовник пропонує угоду на {dealAmount(deal)}.</p>

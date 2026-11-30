@@ -4,7 +4,7 @@ import { applyAction, SAFE_DEAL_UNAVAILABLE, validateDraft } from "@/lib/deals/m
 import type { Deal, DealDraft } from "@/lib/deals/types";
 import { legalLinks } from "@/lib/legal/links";
 import { proposeDeal } from "@/lib/server/deal-repo";
-import { cryptoPublic, legalFlags, phonePublic, safeDealEnabledFor, safeDealMode, safeDealPublic } from "@/lib/server/safe-deal";
+import { cryptoPublic, legalFlags, phonePublic, postpaidPublic, safeDealEnabledFor, safeDealMode, safeDealPublic } from "@/lib/server/safe-deal";
 import { makeUser, useTestD1 } from "../helpers/d1";
 
 // Режим безпечної угоди: off (типово), allowlist, on. Чиста машина отримує рішення параметром, сервер читає змінні.
@@ -95,13 +95,27 @@ describe("видимість крипти в юридичних текстах",
     delete process.env.PHONE_VERIFY_USERS;
   });
 
+  it("postpaidPublic: комісію в текстах видно лише в режимі on, і legalFlags це передає", async () => {
+    delete process.env.POSTPAID_FEE_MODE;
+    expect(await postpaidPublic()).toBe(false);
+    process.env.POSTPAID_FEE_MODE = "allowlist";
+    process.env.POSTPAID_FEE_USERS = "max@example.com";
+    expect(await postpaidPublic()).toBe(false);
+    expect((await legalFlags()).postpaid).toBe(false);
+    process.env.POSTPAID_FEE_MODE = "on";
+    expect(await postpaidPublic()).toBe(true);
+    expect((await legalFlags()).postpaid).toBe(true);
+    delete process.env.POSTPAID_FEE_MODE;
+    delete process.env.POSTPAID_FEE_USERS;
+  });
+
   it("legalFlags збирає обидва прапорці незалежно", async () => {
     delete process.env.SAFE_DEAL_MODE;
     process.env.CRYPTO_ESCROW_MODE = "on";
-    expect(await legalFlags()).toEqual({ safeDeal: false, crypto: true, phone: false });
+    expect(await legalFlags()).toEqual({ safeDeal: false, crypto: true, phone: false, postpaid: false });
     process.env.SAFE_DEAL_MODE = "on";
     delete process.env.CRYPTO_ESCROW_MODE;
-    expect(await legalFlags()).toEqual({ safeDeal: true, crypto: false, phone: false });
+    expect(await legalFlags()).toEqual({ safeDeal: true, crypto: false, phone: false, postpaid: false });
     delete process.env.SAFE_DEAL_MODE;
   });
 });
