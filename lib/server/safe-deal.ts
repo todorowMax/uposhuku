@@ -24,8 +24,11 @@ export const cryptoPublic = async (): Promise<boolean> => {
 /** Підтвердження телефона видно в політиці, коли `phone_verify` у режимі `on`. */
 export const phonePublic = async (): Promise<boolean> => (await featureMode("phone_verify")) === "on";
 
+/** Комісію за фактом видно в умовах і політиці, коли `postpaid_fee` у режимі `on`. */
+export const postpaidPublic = async (): Promise<boolean> => (await featureMode("postpaid_fee")) === "on";
+
 /** Що з функцій показувати в умовах і політиці. */
 export const legalFlags = async (): Promise<LegalFlags> => {
-  const [safeDeal, crypto, phone] = await Promise.all([safeDealPublic(), cryptoPublic(), phonePublic()]);
-  return { safeDeal, crypto, phone };
+  const [safeDeal, crypto, phone, postpaid] = await Promise.all([safeDealPublic(), cryptoPublic(), phonePublic(), postpaidPublic()]);
+  return { safeDeal, crypto, phone, postpaid };
 };
