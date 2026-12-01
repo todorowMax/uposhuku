@@ -1852,7 +1852,8 @@ export default function MapLibreScene() {
   useEffect(() => {
     if (!selectedId && !selectedRequestId) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // Escape, яким щойно закрили шар над картою (Radix гасить таку подію), картку під ним не чіпає.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       closeSelectedPerson();
       mapSelectedRequest.set(null);
     };
