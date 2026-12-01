@@ -25,6 +25,13 @@ export const PhoneVerifySheet = () => {
               ? "Щоб змінити номер, напишіть нам."
               : "Щоб публікувати запити й домовлятися про угоди, підтвердіть номер через наш Telegram-бот. Номер ми не зберігаємо: лише захищений відбиток, щоб один номер був в одного акаунта."}
           </SheetDescription>
+          {!verified && (
+            // Telegram не дає боту діяти самому: обидва натискання робить людина, тож кажемо про них наперед.
+            <ol className="grid list-decimal gap-1 pl-5 text-ink">
+              <li>Відкрийте бота. Якщо внизу чату є кнопка «Start», натисніть її.</li>
+              <li>Натисніть «Поділитися номером» під полем вводу. Кнопки не видно: відкрийте її значком клавіатури біля поля.</li>
+            </ol>
+          )}
           {verified && sheet.mask && <p className="font-semibold text-ink">{sheet.mask}</p>}
           <div role="status" className="text-ink-muted">
             {sheet.state === "waiting" && (

@@ -154,7 +154,6 @@ export const useProfileEditor = () => {
   const cityName = CITIES.find((city) => city.id === cityId)?.name;
 
   const checks: [string, boolean][] = [
-    ["Фото", Boolean(photo)],
     ["Ім'я", Boolean(name.trim())],
     ["Місто", Boolean(cityId)],
     ["Спеціальність", Boolean(specialty.trim())],

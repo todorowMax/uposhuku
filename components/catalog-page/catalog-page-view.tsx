@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { initialsOf } from "@/components/profile-page/utils";
+import { initialOf } from "@/lib/profile/letter-avatar";
 import { SiteShell, pageLinkClass } from "@/components/site-page/site-shell";
 import { cityById } from "@/lib/map/cities";
 import type { CatalogData } from "@/lib/server/catalog-repo";
@@ -91,10 +91,10 @@ export const CatalogPageView = ({ data }: CatalogPageViewTypes.Props) => {
                   className="flex items-center gap-3 rounded-xl border border-line p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   {performer.photoUrl ? (
-                    <Image src={performer.photoUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-xl object-cover" />
+                    <Image src={performer.photoUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full object-cover" />
                   ) : (
-                    <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-hover-blue text-base font-semibold text-ink">
-                      {initialsOf(performer.name)}
+                    <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-ocean text-lg font-semibold text-white">
+                      {initialOf(performer.name)}
                     </span>
                   )}
                   <span className="grid min-w-0 gap-0.5">

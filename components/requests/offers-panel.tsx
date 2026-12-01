@@ -14,7 +14,7 @@ import {
   Star,
   X,
 } from "@/components/icons";
-import { AVATAR_ATLAS } from "@/lib/map/portrait";
+import { avatarBackground } from "@/lib/map/avatar-style";
 import {
   focusPerformerStore,
   hoveredOfferStore,
@@ -330,40 +330,6 @@ export function OffersPanel() {
   );
 }
 
-function Avatar({
-  index,
-  size,
-  photo,
-}: {
-  index: number;
-  size: number;
-  photo?: string;
-}) {
-  const cell = index % 16;
-  return (
-    <span
-      aria-hidden
-      className="offer-avatar"
-      style={
-        photo
-          ? {
-              width: size,
-              height: size,
-              backgroundImage: `url(${photo})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }
-          : {
-              width: size,
-              height: size,
-              backgroundImage: `url(${AVATAR_ATLAS})`,
-              backgroundPosition: `${((cell % 4) * 100) / 3}% ${(Math.floor(cell / 4) * 100) / 3}%`,
-            }
-      }
-    />
-  );
-}
-
 function OfferCard({
   offer,
   status,
@@ -428,7 +394,7 @@ function OfferCard({
           aria-label={`Показати ${offer.name} на карті`}
           className="shrink-0 rounded-full"
         >
-          <Avatar index={offer.avatarIndex} size={42} photo={offer.photo} />
+          <span aria-hidden className="offer-avatar" style={avatarBackground(offer, 42)} />
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

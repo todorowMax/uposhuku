@@ -1,4 +1,4 @@
-// Дрібні форматери сторінки профілю: відмінок слова «відгук», дата, ініціали.
+// Дрібні форматери сторінки профілю: відмінок слова «відгук» і дата.
 
 const DATE = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Kyiv" });
 
@@ -11,12 +11,3 @@ export const reviewsWord = (count: number): string => {
   if (ones >= 2 && ones <= 4 && (tens < 12 || tens > 14)) return "відгуки";
   return "відгуків";
 };
-
-/** До двох перших літер імені великими: для кружка без фото. */
-export const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");

@@ -67,7 +67,8 @@ export interface InlineKeyboard {
 /** Клавіатура під полем вводу: кнопка «Поділитися номером» (працює лише в приватному чаті). */
 export interface ReplyKeyboard {
   keyboard: { text: string; request_contact?: boolean }[][];
-  one_time_keyboard?: boolean;
+  /** Клієнт не ховає клавіатуру за значком біля поля вводу. */
+  is_persistent?: boolean;
   resize_keyboard?: boolean;
 }
 

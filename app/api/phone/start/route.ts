@@ -9,7 +9,7 @@ import { rateLimited } from "@/lib/server/rate-limit";
 import { activeLink, createLinkToken } from "@/lib/server/telegram-repo";
 import { sendMessage } from "@/lib/telegram/api";
 import { botLink, telegramConfig } from "@/lib/telegram/config";
-import { contactKeyboard } from "@/lib/telegram/handle-update";
+import { contactKeyboard, PHONE_START } from "@/lib/telegram/handle-update";
 import { TEXTS } from "@/lib/telegram/texts";
 import { logServer } from "@/lib/telemetry/log";
 
@@ -36,5 +36,5 @@ export const POST = async () => {
     logServer({ level: "warn", event: "phone_start_failed", message: error instanceof Error ? error.message : String(error), detail: { userId: user.id } });
     return problem(502, "Бот не відповів", "Не вдалося написати в Telegram. Спробуйте ще раз трохи згодом.");
   }
-  return Response.json({ started: true, botUrl: botLink(config) });
+  return Response.json({ started: true, botUrl: botLink(config, PHONE_START) });
 };

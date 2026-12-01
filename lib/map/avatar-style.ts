@@ -1,20 +1,15 @@
 // lib/map/avatar-style.ts
 //
-// Фон-аватар для DOM: власне фото профілю, якщо є, інакше комірка атласу
-// облич. На полотні карти фото малює lib/map/portrait.ts.
+// Фон-аватар для DOM: власне фото профілю, без нього аватар з першою літерою
+// імені. На полотні карти те саме малює lib/map/portrait.ts.
 
 import type { CSSProperties } from "react";
-import { AVATAR_ATLAS, AVATAR_COUNT } from "./portrait";
+import { letterAvatarUrl } from "@/lib/profile/letter-avatar";
 import type { Performer } from "./types";
 
-export const avatarBackground = (performer: Pick<Performer, "photo" | "avatarIndex">, size?: number): CSSProperties => {
-  const base = size ? { width: size, height: size } : {};
-  if (performer.photo) return { ...base, backgroundImage: `url(${performer.photo})`, backgroundSize: "cover", backgroundPosition: "center" };
-  const cell = performer.avatarIndex % AVATAR_COUNT;
-  return {
-    ...base,
-    backgroundImage: `url(${AVATAR_ATLAS})`,
-    backgroundSize: "400% 400%",
-    backgroundPosition: `${(cell % 4) * 100 / 3}% ${Math.floor(cell / 4) * 100 / 3}%`,
-  };
-};
+export const avatarBackground = (performer: Pick<Performer, "photo" | "name">, size?: number): CSSProperties => ({
+  ...(size ? { width: size, height: size } : {}),
+  backgroundImage: performer.photo ? `url(${performer.photo})` : `url("${letterAvatarUrl(performer.name)}")`,
+  backgroundSize: "cover",
+  backgroundPosition: "center",
+});

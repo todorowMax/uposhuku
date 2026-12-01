@@ -6,6 +6,7 @@ import { Check } from "@/components/icons";
 import { PerformerAbout } from "@/components/maplibre/performer-about";
 import { Button } from "@/components/ui/button";
 import { placementOpenStore } from "@/lib/placement/client";
+import { letterAvatarUrl } from "@/lib/profile/letter-avatar";
 import type { ProfileEditor } from "@/components/profile/use-profile-editor";
 
 export namespace ProfilePreviewTypes {
@@ -21,7 +22,7 @@ export const ProfilePreview = ({ about, bio, works, preview, cityName, allTags, 
       <p className="pe-preview-caption">Так вас бачать замовники</p>
       <div className="pe-card glass-panel">
         <div className="flex items-center gap-3">
-          <div className="pe-card-photo" role="img" aria-label={name ? `Фото ${name}` : "Фото"} style={photo ? { backgroundImage: `url(${photo})` } : undefined} data-empty={!photo || undefined} />
+          <div className="pe-card-photo" role="img" aria-label={name ? `Фото ${name}` : "Фото"} style={photo || name.trim() ? { backgroundImage: `url("${photo || letterAvatarUrl(name)}")` } : undefined} data-empty={(!photo && !name.trim()) || undefined} />
           <div className="min-w-0">
             <p className="truncate text-base font-semibold leading-tight text-ink">{name.trim() || "Ваше ім'я"}</p>
             <p className="mt-1 text-xs leading-snug text-ink-muted">{specialty.trim() || "Ваша спеціальність"}</p>

@@ -21,6 +21,8 @@
   --ink-muted: #46646e;
   --line: rgb(66 116 132 / 34%);
   --brand: #f2693c;
+  /* Зірочка обов'язкового поля; на білому контраст 5.4:1. */
+  --danger: #c0291b;
   /* Оранжевий під текст: білий на ньому дає контраст 4.6:1, на фірмовому #f2693c було б лише 3:1. */
   --brand-solid: #cf4519;
   --brand-solid-hover: #b93c14;
@@ -70,6 +72,7 @@
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
   --color-brand: var(--brand);
+  --color-danger: var(--danger);
   --color-brand-ink: var(--brand-ink);
   --color-online: var(--online);
   --color-accent-ink: var(--accent-ink);

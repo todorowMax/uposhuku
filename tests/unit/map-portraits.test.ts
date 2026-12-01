@@ -3,6 +3,7 @@ import { CLUSTER_IMAGE_ID, clusterFaces, personFace } from "@/lib/map/cluster-fa
 import { getPerformers, loadRealPerformers, setRealPerformers } from "@/lib/map/performers";
 import { NO_PORTRAIT, drawPortrait, portraitFor, withPortrait } from "@/lib/map/portrait";
 import type { Performer } from "@/lib/map/types";
+import { initialOf, letterAvatarUrl } from "@/lib/profile/letter-avatar";
 
 const broken = new Set<string>();
 let decoded = 0;
@@ -49,9 +50,12 @@ describe("портрети на карті", () => {
     expect(context.fillRect).toHaveBeenCalled();
   });
 
-  it("людина без фото теж отримує силует", async () => {
-    expect((await withPortrait({ ...person("me-none"), avatarIndex: 5 })).avatarIndex).toBe(NO_PORTRAIT);
-    expect(draw(NO_PORTRAIT).drawImage).not.toHaveBeenCalled();
+  it("людина без фото отримує аватар з першою літерою імені", async () => {
+    const { avatarIndex } = await withPortrait(person("Олена"));
+    expect(avatarIndex).toBeGreaterThan(NO_PORTRAIT);
+    expect(draw(avatarIndex).drawImage).toHaveBeenCalled();
+    expect(decodeURIComponent(letterAvatarUrl("  олена"))).toContain(">О</text>");
+    expect(initialOf("")).toBe("?");
   });
 
   it("наступне опитування карти пробує невдале фото ще раз", async () => {

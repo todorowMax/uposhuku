@@ -12,6 +12,7 @@ import { isPromoted } from "@/lib/placement/tiers";
 import { profileEditorStore, profileStore } from "@/lib/profile/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
 import { EVENTS, track } from "@/lib/telemetry/track";
+import { initialOf } from "@/lib/profile/letter-avatar";
 
 /**
  * Акаунт по центру знизу, щоб угорі лишалось лише поле запиту.
@@ -71,7 +72,7 @@ export const AccountButton = () => {
   }
 
   const { user } = session;
-  const initial = (user.name ?? user.email).trim().charAt(0).toUpperCase();
+  const initial = initialOf(user.name || user.email);
   const profile = profileState.status === "ready" ? profileState.profile : null;
   const canEditProfile = profileState.status === "ready" && !profile?.published;
   const canPlaceProfile = profile?.published && placement !== null && !isPromoted(placement.tier);

@@ -11,16 +11,31 @@
   background: #eef1f1;
 }
 
-.pe-checks {
-  display: none;
+/* Закріплений верх редактора: висунутий на відступи .ui-screen-body, щоб під ним не просвічував вміст. */
+.pe-checklist {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 6px 12px;
+  margin: -16px -16px 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
 }
 
-@media (min-width: 768px) {
-  .pe-checks {
-    display: flex;
-  }
+.pe-checklist-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pe-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .pe-checks li {
@@ -58,6 +73,11 @@
 .pe-layout {
   display: grid;
   gap: 24px;
+}
+
+/* Поле у фокусі не ховається під закріпленим списком. */
+.pe-form :is(input, textarea, button) {
+  scroll-margin-top: 96px;
 }
 
 @media (min-width: 1024px) {
@@ -262,7 +282,8 @@ select.auth-input[data-empty] {
 @media (min-width: 1024px) {
   .pe-preview {
     position: sticky;
-    top: 0;
+    /* Нижче закріпленого списку обов'язкових полів. */
+    top: 48px;
     align-self: start;
   }
 }

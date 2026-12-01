@@ -30,7 +30,7 @@ describe("профіль виконавця", () => {
 
   it("чого не вистачає для карти", () => {
     expect(missingForPublish(complete())).toEqual([]);
-    expect(missingForPublish({ ...complete(), photo: "", cityId: "" })).toEqual(["фото", "місто"]);
+    expect(missingForPublish({ ...complete(), photo: "", cityId: "" })).toEqual(["місто"]);
     expect(missingForPublish({ ...complete(), tags: [], works: [] })).toEqual(["щонайменше 2 теги"]);
   });
 
@@ -78,8 +78,12 @@ describe("профіль виконавця", () => {
   });
 
   it("публікація без обов'язкового відхиляється, чернетка — ні", () => {
-    expect(parseProfile({ ...complete(), photo: "", published: true })).toMatch(/фото/);
-    expect(typeof parseProfile({ ...complete(), photo: "", published: false })).toBe("object");
+    expect(parseProfile({ ...complete(), specialty: "", published: true })).toMatch(/спеціальність/);
+    expect(typeof parseProfile({ ...complete(), specialty: "", published: false })).toBe("object");
+  });
+
+  it("фото необов'язкове: без нього профіль публікується", () => {
+    expect(parseProfile({ ...complete(), photo: "", published: true })).toMatchObject({ photo: "", published: true });
   });
 
   it("combineTags: текст, потім ручні; приховані зникають, ручні не ріжуться лімітом", () => {

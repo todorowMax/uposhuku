@@ -45,11 +45,19 @@ function Textarea({
 }
 
 /** Підпис, поле, підказка й помилка разом: однакові відступи в усіх формах. */
+/** Червона зірочка біля підпису обов'язкового поля. Для читача екрана обов'язковість несе саме поле (`aria-required`). */
+const RequiredMark = () => (
+  <span aria-hidden className="text-danger">
+    {" *"}
+  </span>
+);
+
 function Field({
   label,
   hint,
   error,
   optional,
+  required,
   htmlFor,
   className,
   children,
@@ -58,6 +66,7 @@ function Field({
   hint?: string;
   error?: string | null;
   optional?: boolean;
+  required?: boolean;
   htmlFor: string;
   className?: string;
   children: React.ReactNode;
@@ -66,6 +75,7 @@ function Field({
     <div data-slot="field" className={cn("min-w-0", className)}>
       <label htmlFor={htmlFor} className="pe-label">
         {label}
+        {required && <RequiredMark />}
         {optional && (
           <span className="font-normal text-ink-muted"> (необов'язково)</span>
         )}
@@ -81,4 +91,4 @@ function Field({
   );
 }
 
-export { Field, Input, Textarea };
+export { Field, Input, RequiredMark, Textarea };

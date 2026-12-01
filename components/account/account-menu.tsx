@@ -48,7 +48,7 @@ export const AccountMenu = ({ initial, name, email }: AccountMenuScreenTypes.Pro
         <DropdownMenuContent side="top" align="start" className="account-menu">
           <div className="px-3 pb-2 pt-1">{who}</div>
           {items.map((item) => (
-            <DropdownMenuItem key={item.id} onSelect={item.run} disabled={item.disabled}>
+            <DropdownMenuItem key={item.id} onSelect={item.run}>
               {item.icon}
               {item.label}
               <Note item={item} />
@@ -78,7 +78,7 @@ export const AccountMenu = ({ initial, name, email }: AccountMenuScreenTypes.Pro
               key={item.id}
               variant="bare"
               className="account-menu-item min-h-12 w-full"
-              disabled={item.disabled}
+             
               onClick={() => {
                 setOpen(false);
                 openAfterLayers(item.run);

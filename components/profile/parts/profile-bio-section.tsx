@@ -5,6 +5,7 @@
 import { TagChips } from "@/components/profile/tag-chips";
 import { TaggedField } from "@/components/profile/tagged-field";
 import { TagPicker } from "@/components/tags/tag-picker";
+import { RequiredMark } from "@/components/ui/input";
 import { PROFILE_LIMITS } from "@/lib/profile/types";
 import type { ProfileEditor } from "@/components/profile/use-profile-editor";
 
@@ -36,7 +37,11 @@ export const ProfileBioSection = ({ bio, bioMentions, tagging, proposals, proven
       {bio.length}/{PROFILE_LIMITS.bio}
     </p>
 
-    <h3 className="pe-label mt-1">Ваші теги</h3>
+    <h3 className="pe-label mt-1">
+      Ваші теги
+      <RequiredMark />
+      <span className="font-normal text-ink-muted"> (щонайменше {PROFILE_LIMITS.minTags})</span>
+    </h3>
     <TagChips
       tags={tagging.tags}
       suggestions={tagging.suggestions}

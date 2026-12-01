@@ -65,3 +65,9 @@ export const phoneStatus = async (userId: string): Promise<PhoneStatus> => {
 /** Флаг увімкнений для цієї людини, а номер ще не підтверджено. */
 export const isPhoneRequired = async (user: { id: string; email: string }): Promise<boolean> =>
   (await featureEnabledFor("phone_verify", user.email)) && !(await phoneStatus(user.id)).verified;
+
+/** Те саме за самим id, коли під рукою немає сесії (бот). */
+export const isPhoneRequiredById = async (userId: string): Promise<boolean> => {
+  const [row] = await getDb().select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  return row ? isPhoneRequired({ id: userId, email: row.email }) : false;
+};

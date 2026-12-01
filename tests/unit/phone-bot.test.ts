@@ -156,8 +156,8 @@ describe("вебхук: прив'язка з призначенням phone", ()
     await send({ update_id: ++updateId, message: { message_id: 1, date: 1, chat: { id: CHAT, type: "private" }, from: { id: CHAT, first_name: "Оля" }, text: `/start ${token}` } });
     const texts = sent().map((call) => call.body.text);
     expect(texts).toHaveLength(2);
-    expect(texts[1]).toBe("Щоб підтвердити телефон для Findlyfy, натисніть кнопку нижче.");
-    expect(sent()[1].body.reply_markup).toEqual({ keyboard: [[{ text: "Поділитися номером", request_contact: true }]], one_time_keyboard: true, resize_keyboard: true });
+    expect(texts[1]).toBe("Щоб підтвердити телефон для Findlyfy, натисніть «Поділитися номером» під полем вводу. Якщо кнопки не видно, відкрийте її значком клавіатури біля поля.");
+    expect(sent()[1].body.reply_markup).toEqual({ keyboard: [[{ text: "Поділитися номером", request_contact: true }]], is_persistent: true, resize_keyboard: true });
   });
 
   it("звичайний токен прив'язки кнопку номера не показує", async () => {
@@ -168,12 +168,50 @@ describe("вебхук: прив'язка з призначенням phone", ()
   });
 });
 
+describe("вебхук: /start без токена", () => {
+  const start = (text: string) => send({ update_id: ++updateId, message: { message_id: updateId, date: 1, chat: { id: CHAT, type: "private" }, from: { id: CHAT }, text } });
+  afterEach(() => {
+    delete process.env.PHONE_VERIFY_MODE;
+  });
+
+  it("посилання з сайту (?start=phone) знову дає кнопку номера", async () => {
+    await start("/start phone");
+    expect(sent()).toHaveLength(1);
+    expect(JSON.stringify(sent()[0].body.reply_markup)).toContain('"request_contact":true');
+  });
+
+  it("номер вимагається: простий /start у привʼязаному чаті теж дає кнопку", async () => {
+    process.env.PHONE_VERIFY_MODE = "on";
+    await start("/start");
+    expect(JSON.stringify(sent()[0].body.reply_markup)).toContain('"request_contact":true');
+  });
+
+  it("номер не потрібен: привʼязаний чат чує «підключено», а не прохання підключитися", async () => {
+    process.env.PHONE_VERIFY_MODE = "off";
+    await start("/start");
+    expect(sent()[0].body.text).toBe("Акаунт уже підключено: сповіщення з Findlyfy приходять сюди.");
+  });
+
+  it("підтверджений номер удруге не просимо", async () => {
+    await send(contactUpdate({ phone_number: "+380501234567", user_id: CHAT }));
+    calls = [];
+    await start("/start phone");
+    expect(JSON.stringify(sent()[0].body.reply_markup)).not.toContain("request_contact");
+  });
+
+  it("чат без привʼязки: звичне привітання", async () => {
+    await getDb().delete(telegramLinks);
+    await start("/start phone");
+    expect(sent()[0].body.text).toContain("Щоб підключити акаунт");
+  });
+});
+
 describe("POST /api/phone/start і GET /api/phone", () => {
   it("Telegram підключено: бот пише в чат із кнопкою, відповідь має посилання на бота", async () => {
     const response = await START();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ started: true, botUrl: "https://t.me/findlyfy_test_bot" });
-    expect(sent()[0].body).toMatchObject({ chat_id: String(CHAT), text: "Щоб підтвердити телефон для Findlyfy, натисніть кнопку нижче." });
+    expect(await response.json()).toEqual({ started: true, botUrl: "https://t.me/findlyfy_test_bot?start=phone" });
+    expect(sent()[0].body).toMatchObject({ chat_id: String(CHAT), text: "Щоб підтвердити телефон для Findlyfy, натисніть «Поділитися номером» під полем вводу. Якщо кнопки не видно, відкрийте її значком клавіатури біля поля." });
     expect(JSON.stringify(sent()[0].body.reply_markup)).toContain('"request_contact":true');
   });
 

@@ -7,9 +7,10 @@
 // Це екран за DESIGN.md («Шари»): на телефоні на весь екран, від 768 px вікно по центру з переглядом картки збоку.
 // Низ закріплений з однією головною кнопкою; друга дія в шапці. Логіка в `use-profile-editor.ts`, блоки в `parts/`.
 
-import { Check, Loader2 } from "@/components/icons";
+import { Loader2 } from "@/components/icons";
 import { ProfileAboutSection } from "@/components/profile/parts/profile-about-section";
 import { ProfileBioSection } from "@/components/profile/parts/profile-bio-section";
+import { ProfileChecklist } from "@/components/profile/parts/profile-checklist";
 import { ProfileCloseSheet } from "@/components/profile/parts/profile-close-sheet";
 import { ProfilePreview } from "@/components/profile/parts/profile-preview";
 import { ProfileWorksSection } from "@/components/profile/parts/profile-works-section";
@@ -47,7 +48,7 @@ export const ProfileEditor = () => {
         open
         onOpenChange={(next) => !next && editor.requestClose()}
         title={isPublished ? "Ваш профіль" : "Профіль виконавця"}
-        description="Фото, імʼя, місто, про себе й роботи. Праворуч або внизу видно, як вас бачать замовники."
+        description="Фото (необовʼязково), імʼя, місто, про себе й роботи. Праворуч або внизу видно, як вас бачать замовники."
         desktop="dialog"
         width="wide"
         action={
@@ -74,15 +75,8 @@ export const ProfileEditor = () => {
         }
       >
         <div className="pe-body">
+          <ProfileChecklist checks={editor.checks} done={editor.done} />
           <p className="pe-hint">{subtitle(isPublished, onMap)}</p>
-          <ul className="pe-checks" aria-label={`Заповнено ${editor.done} з ${editor.checks.length}`}>
-            {editor.checks.map(([label, ok]) => (
-              <li key={label} data-ok={ok || undefined}>
-                {ok ? <Check className="size-3" /> : <span aria-hidden className="pe-check-dot" />}
-                {label}
-              </li>
-            ))}
-          </ul>
           <div className="pe-layout">
             <form
               id={FORM_ID}

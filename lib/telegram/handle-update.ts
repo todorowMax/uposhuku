@@ -9,7 +9,7 @@ import { EVENTS } from "@/lib/telemetry/events";
 import { logServer, serverEvent } from "@/lib/telemetry/log";
 import { pushUser } from "@/lib/server/realtime";
 import { normalizePhone } from "@/lib/phone/format";
-import { bindPhone } from "@/lib/server/phone-repo";
+import { bindPhone, isPhoneRequiredById, phoneStatus } from "@/lib/server/phone-repo";
 import { answerCallbackQuery, editMessageText, sendMessage, TelegramError } from "./api";
 import { telegramConfig } from "./config";
 import { TEXTS, escapeHtml } from "./texts";
@@ -33,6 +33,9 @@ const reply = async (chatId: number | string, text: string, keyboard?: ReplyMark
   }
 };
 
+/** Параметр `/start` з посилання сайту на вже підключений бот. */
+export const PHONE_START = "phone";
+
 const RELINK_YES = "relink_yes:";
 const RELINK_NO = "relink_no:";
 
@@ -40,8 +43,8 @@ const linkedKeyboard = (siteUrl: string): InlineKeyboard => ({
   inline_keyboard: [[{ text: TEXTS.openSettings, url: `${siteUrl}/?open=settings` }, { text: TEXTS.openSite, url: siteUrl }]],
 });
 
-/** Кнопка «Поділитися номером»: одноразова, лише в приватному чаті. Сам контакт приходить окремим повідомленням. */
-export const contactKeyboard = (): ReplyKeyboard => ({ keyboard: [[{ text: TEXTS.phoneButton, request_contact: true }]], one_time_keyboard: true, resize_keyboard: true });
+/** Кнопка «Поділитися номером»: лише в приватному чаті, клієнт не ховає її сам (прибираємо, коли номер прийнято). Контакт приходить окремим повідомленням. */
+export const contactKeyboard = (): ReplyKeyboard => ({ keyboard: [[{ text: TEXTS.phoneButton, request_contact: true }]], is_persistent: true, resize_keyboard: true });
 
 /** Чат прив'язано: відповідь людині, оновлення сторінки на сайті, подія в журнал. */
 const announceLinked = async (result: { userId: string; replacedOtherAccount: boolean; purpose: "phone" | null }, chatId: string, say: (text: string, keyboard: InlineKeyboard) => Promise<unknown>) => {
@@ -54,11 +57,27 @@ const announceLinked = async (result: { userId: string; replacedOtherAccount: bo
   if (result.purpose === "phone") await reply(chatId, TEXTS.phoneAsk, contactKeyboard());
 };
 
+/** Чи час знову дати кнопку номера: людина прийшла по неї з сайту, або номер від неї вимагається. */
+const wantsPhone = async (userId: string, asked: boolean): Promise<boolean> => {
+  if ((await phoneStatus(userId)).verified) return false;
+  return asked || isPhoneRequiredById(userId);
+};
+
+/** Привʼязаний чат не просимо підключати вдруге: кнопка номера, якщо вона потрібна, інакше «підключено». */
+const greet = async (chatId: string, askedPhone: boolean) => {
+  const { siteUrl } = telegramConfig();
+  const link = await linkByChat(chatId);
+  if (!link) return reply(chatId, TEXTS.welcome, siteKeyboard(siteUrl));
+  if (await wantsPhone(link.userId, askedPhone)) return reply(chatId, TEXTS.phoneAsk, contactKeyboard());
+  return reply(chatId, TEXTS.alreadyLinked, linkedKeyboard(siteUrl));
+};
+
 const onStart = async (message: TgMessage, arg: string) => {
   const config = telegramConfig();
   const chatId = String(message.chat.id);
-  if (!arg) {
-    await reply(chatId, TEXTS.welcome, siteKeyboard(config.siteUrl));
+  // Без токена: «Start» у чаті або посилання з сайту (`?start=phone`), коли бот уже підключений.
+  if (!arg || arg === PHONE_START) {
+    await greet(chatId, arg === PHONE_START);
     return;
   }
   const result = await consumeLinkToken(arg, { chatId, username: message.from?.username ?? null, firstName: message.from?.first_name ?? null });

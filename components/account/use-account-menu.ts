@@ -32,7 +32,6 @@ export namespace AccountMenuTypes {
     label: string;
     /** Лічильник чи стан справа. */
     note?: string | number;
-    disabled?: boolean;
     run: () => void;
   };
 }
@@ -52,7 +51,8 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
   const profileNote = !profile ? undefined : !profile.published ? "чернетка" : (placement?.tier ?? 1) >= 2 ? "на карті" : "не на карті";
 
   const items: (AccountMenuTypes.Item | false)[] = [
-    { id: "requests", icon: icon(ListChecks), label: "Мої запити", note: requests?.length || undefined, disabled: !requests?.length, run: showMyRequests },
+    // Без своїх запитів пункту немає: вимкнений виглядав робочим, а натискання нічого не робило.
+    Boolean(requests?.length) && { id: "requests", icon: icon(ListChecks), label: "Мої запити", note: requests?.length, run: showMyRequests },
     performer && {
       id: "feed",
       icon: icon(Inbox),

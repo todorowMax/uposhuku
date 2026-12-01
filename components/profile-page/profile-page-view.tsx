@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ProfilePageReviews } from "@/components/profile-page/parts/profile-page-reviews";
 import { ProfilePageWorks } from "@/components/profile-page/parts/profile-page-works";
-import { initialsOf } from "@/components/profile-page/utils";
+import { initialOf } from "@/lib/profile/letter-avatar";
 import { SiteShell, pageLinkClass } from "@/components/site-page/site-shell";
 import { EDIT_PROFILE_HREF, performerLinkHref } from "@/lib/map/deep-link";
 import type { PublicProfile } from "@/lib/profile/public";
@@ -29,10 +29,10 @@ export const ProfilePageView = ({ profile, mine = false }: ProfilePageViewTypes.
       <header className="flex items-start gap-4">
         {profile.photoUrl ? (
           // Лише наше сховище (/api/uploads/…); data URL у HTML не вставляємо.
-          <Image src={profile.photoUrl} alt="" width={96} height={96} unoptimized className="size-24 shrink-0 rounded-xl object-cover" />
+          <Image src={profile.photoUrl} alt="" width={96} height={96} unoptimized className="size-24 shrink-0 rounded-full object-cover" />
         ) : (
-          <div aria-hidden="true" className="grid size-24 shrink-0 place-items-center rounded-xl bg-hover-blue text-2xl font-semibold text-ink">
-            {initialsOf(profile.name)}
+          <div aria-hidden="true" className="grid size-24 shrink-0 place-items-center rounded-full bg-ocean text-4xl font-semibold text-white">
+            {initialOf(profile.name)}
           </div>
         )}
         <div className="grid min-w-0 gap-1">

@@ -71,12 +71,11 @@ export const profileTags = (profile: Pick<Profile, "tags" | "works">): string[] 
 export const provenTags = (profile: Pick<Profile, "works">): Set<string> => new Set(profile.works.flatMap((work) => work.tags));
 
 /**
- * Чого не вистачає, щоб показатися на карті. Робота не обов'язкова, але
+ * Чого не вистачає, щоб показатися на карті. Фото й робота не обов'язкові, але
  * профіль з нею вищий за довіру: на це натякаємо, а не вимагаємо.
  */
 export const missingForPublish = (profile: Profile): string[] => {
   const missing: string[] = [];
-  if (!profile.photo) missing.push("фото");
   if (!profile.name.trim()) missing.push("ім'я");
   if (!profile.cityId) missing.push("місто");
   if (!profile.specialty.trim()) missing.push("спеціальність");

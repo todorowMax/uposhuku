@@ -1,11 +1,11 @@
 "use client";
 
-// «Про вас»: фото, імʼя, місто з точкою на карті, спеціальність. Стан тримає `use-profile-editor.ts`.
+// «Про вас»: фото (необов'язкове), імʼя, місто з точкою на карті, спеціальність. Стан тримає `use-profile-editor.ts`.
 
 import { MapPinned } from "@/components/icons";
 import { PhotoField } from "@/components/profile/photo-field";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, RequiredMark } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CITIES } from "@/lib/map/cities";
 import { MIN_PAYMENT } from "@/lib/placement/pricing";
@@ -33,16 +33,17 @@ export const ProfileAboutSection = ({ values, onMap, onChange, onPickLocation }:
       <PhotoField value={photo} name={name} onChange={(next) => onChange({ photo: next })} />
 
       <div className="pe-grid">
-        <Field label="Ім'я" htmlFor="pe-name">
-          <Input id="pe-name" value={name} maxLength={PROFILE_LIMITS.name} onChange={(event) => onChange({ name: event.target.value })} autoComplete="name" placeholder="Олена Ковальчук" />
+        <Field label="Ім'я" htmlFor="pe-name" required>
+          <Input id="pe-name" aria-required value={name} maxLength={PROFILE_LIMITS.name} onChange={(event) => onChange({ name: event.target.value })} autoComplete="name" placeholder="Олена Ковальчук" />
         </Field>
         <div>
           <label htmlFor="pe-city" className="pe-label">
             Місто
+            <RequiredMark />
           </label>
           <div className="loc-field">
             <Select value={cityId} onValueChange={(next) => onChange({ cityId: next })}>
-              <SelectTrigger id="pe-city" className="w-full" data-empty={!cityId || undefined}>
+              <SelectTrigger id="pe-city" aria-required className="w-full" data-empty={!cityId || undefined}>
                 <SelectValue placeholder="Оберіть місто" />
               </SelectTrigger>
               <SelectContent>
@@ -72,8 +73,8 @@ export const ProfileAboutSection = ({ values, onMap, onChange, onPickLocation }:
         {!onMap && ` На карті ви з'явитесь після оплати розміщення, від ${MIN_PAYMENT} ₴. Відгукуватися на запити можна й без оплати.`}
       </p>
 
-      <Field label="Ким працюєте" htmlFor="pe-specialty" className="mt-3" hint="Коротко, одним рядком: це видно в картці під іменем.">
-        <Input id="pe-specialty" value={specialty} maxLength={PROFILE_LIMITS.specialty} onChange={(event) => onChange({ specialty: event.target.value })} placeholder="Наприклад: UI/UX дизайнер" />
+      <Field label="Ким працюєте" htmlFor="pe-specialty" required className="mt-3" hint="Коротко, одним рядком: це видно в картці під іменем.">
+        <Input id="pe-specialty" aria-required value={specialty} maxLength={PROFILE_LIMITS.specialty} onChange={(event) => onChange({ specialty: event.target.value })} placeholder="Наприклад: UI/UX дизайнер" />
       </Field>
 
       <p className="pe-hint mt-3">

@@ -1,17 +1,14 @@
 // lib/map/portrait.ts
 //
 // Портрети виконавців для маркерів карти. Малюємо на полотні в браузері фото
-// людини, а поки його немає чи воно не прочиталось, нейтральний силует.
-// Чужого обличчя на маркері не буває: демо-атлас тут не використовується.
+// людини, без фото аватар з першою літерою імені, а якщо картинка не прочиталась,
+// нейтральний силует.
 
+import { letterAvatarUrl } from "@/lib/profile/letter-avatar";
 import type { Performer } from "./types";
 
 /** Сторона полотна портрета, пікселі. */
 export const PORTRAIT_SIZE = 192;
-
-/** Атлас демо-облич 4×4: лише фон у DOM для людини без фото (lib/map/avatar-style.ts). */
-export const AVATAR_ATLAS = "/map/mock-avatars.webp";
-export const AVATAR_COUNT = 16;
 
 /** Номер силуету. Власні фото отримують номери після нього, див. portraitFor. */
 export const NO_PORTRAIT = 0;
@@ -51,7 +48,7 @@ export const portraitFor = (url: string): Promise<number> => {
  */
 export const withPortrait = async (person: Performer): Promise<Performer> => ({
   ...person,
-  avatarIndex: person.photo ? await portraitFor(person.photo) : NO_PORTRAIT,
+  avatarIndex: await portraitFor(person.photo || letterAvatarUrl(person.name)),
 });
 
 type Circle = { x: number; y: number; radius: number };
