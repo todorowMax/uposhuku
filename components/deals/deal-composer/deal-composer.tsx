@@ -49,9 +49,22 @@ export namespace DealComposerTypes {
   export type Props = { form: Value; offer: Pick<OfferResponse, "price" | "days"> };
 }
 
+/** Комісія прямого переказу й ескроу: стан перевірки, ставка із сумою або слова, що її немає. */
+const FeeRow = ({ form }: { form: DealComposerTypes.Value }) => {
+  const { feeCheck, retryFee, method, postpaidFee, total } = form;
+  if (feeCheck) return <FeeCheckRow state={feeCheck} onRetry={retryFee} />;
+  if (method === "direct" && postpaidFee) return <PostpaidFeeRow totalUah={total} />;
+  return (
+    <div>
+      <dt>Комісія платформи</dt>
+      <dd>{FEE_NOTE[method]}</dd>
+    </div>
+  );
+};
+
 /** Поля умов; кнопка «Зафіксувати умови» стоїть у закріпленому низу екрана (deal-composer-screen.tsx). */
 export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
-  const { postpaidFee, freeClaim, feeCheck, retryFee, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, amountNumber, daysNumber, stages, total, fee, payTotal, problem, error } = form;
+  const { postpaidFee, freeClaim, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, amountNumber, daysNumber, stages, total, fee, payTotal, problem, error } = form;
   return (
     <div className="deal">
       <div className="grid gap-1 rounded-xl bg-ink/5 p-3">
@@ -175,16 +188,7 @@ export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
               <dt>Ви платите</dt>
               <dd className="tabular-nums">{moneyIn(total, currencyOfMethod(method))}</dd>
             </div>
-            {feeCheck ? (
-              <FeeCheckRow state={feeCheck} onRetry={retryFee} />
-            ) : method === "direct" && postpaidFee ? (
-              <PostpaidFeeRow totalUah={total} />
-            ) : (
-              <div>
-                <dt>Комісія платформи</dt>
-                <dd>{FEE_NOTE[method]}</dd>
-              </div>
-            )}
+            <FeeRow form={form} />
           </>
         )}
       </dl>
