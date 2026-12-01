@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { ApiError } from "@/lib/auth/client";
-import { dealAction, performerAction, startPayment } from "@/lib/deals/client";
+import { dealAction, feeMarkAction, performerAction, startPayment } from "@/lib/deals/client";
 import { currentStage } from "@/lib/deals/machine";
 import { nextStepOf, type NextStepTypes } from "@/lib/deals/next-step";
 import { withPhoneGate } from "@/lib/phone/client";
@@ -85,6 +85,23 @@ export const useDealScreen = ({ deal, role, onChanged }: DealScreenState.Options
     }
   };
 
+  /** Скасування позначки оплати чи спір щодо неї (угоди з комісією). */
+  const feeMark = async (input: Parameters<typeof feeMarkAction>[1]) => {
+    setBusy("fee_mark");
+    setError(null);
+    try {
+      onChanged(await feeMarkAction(deal, input, role));
+      return true;
+    } catch (failure) {
+      setError(reason(failure, "Немає зв'язку. Спробуйте ще раз."));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const clearError = () => setError(null);
+
   const answer = (action: "accept" | "decline") => (role === "performer" ? act(action) : run(action));
 
   /** Закріплена кнопка внизу: виконує крок, який за мною. */
@@ -101,5 +118,5 @@ export const useDealScreen = ({ deal, role, onChanged }: DealScreenState.Options
 
   const footerStep = step && FOOTER_STEPS.has(step.action) ? step : null;
 
-  return { busy, error, stage, step, footerStep, confirmRelease, setConfirmRelease, confirmReceived, setConfirmReceived, paying, setPaying, delivering, setDelivering, escrowOpen, setEscrowOpen, run, act, answer, doStep };
+  return { busy, error, stage, step, footerStep, confirmRelease, setConfirmRelease, confirmReceived, setConfirmReceived, paying, setPaying, delivering, setDelivering, escrowOpen, setEscrowOpen, run, act, answer, doStep, feeMark, clearError };
 };

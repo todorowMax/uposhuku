@@ -165,7 +165,7 @@ export const undoPaymentMark = async (input: { userId: string; dealId: string; s
   const side = sideOfRow(row, userId);
   if (!side) return null;
   const before = parse(row);
-  const result = undoMark(before, stageId, side, now);
+  const result = undoMark(before, stageId, { side, now });
   if (typeof result === "string") return result;
   const saved = await writeGuarded(row, result, now);
   if (!saved) return DEAL_CONFLICT;

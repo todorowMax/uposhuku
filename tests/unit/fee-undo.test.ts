@@ -56,7 +56,7 @@ const accepted = async (owner = "fu-cust"): Promise<{ deal: Deal; stageId: strin
 };
 const claim = async (dealId: string, stageId: string, now = T0) => ok(await actOnDeal("fu-cust", dealId, "claim_paid", stageId, now));
 const receive = async (dealId: string, stageId: string, now = T0) => ok(await actAsPerformer("fu-perf", dealId, "confirm_paid", stageId, now));
-const undo = (userId: string, dealId: string, stageId: string, now: number) => undoPaymentMark({ userId, dealId, stageId, now });
+const undo = (userId: string, { deal, stageId }: { deal: string; stageId: string }, now: number) => undoPaymentMark({ userId, dealId: deal, stageId, now });
 const entries = (dealId: string) => getDb().select().from(feeEntries).where(and(eq(feeEntries.dealId, dealId), eq(feeEntries.kind, "accrual")));
 const stageOf = async (dealId: string) => (await getDealById(dealId))!.stages[0];
 
@@ -67,7 +67,7 @@ describe("скасування позначки", () => {
     const before = await stageOf(deal.id);
     ok(await claimDirectPayment({ userId: "fu-cust", dealId: deal.id, stageId, via: "bank", now: T0 }));
     expect(await stageOf(deal.id)).toMatchObject({ status: "claimed", paidVia: "bank", paidMark: { by: "customer", at: new Date(T0).toISOString() } });
-    const done = await undo("fu-cust", deal.id, stageId, END - 1);
+    const done = await undo("fu-cust", { deal: deal.id, stageId }, END - 1);
     expect(done).toMatchObject({ side: "customer" });
     expect(await stageOf(deal.id)).toEqual(before);
     await bookPendingFees(END + 1);
@@ -78,9 +78,9 @@ describe("скасування позначки", () => {
   it("після строку, чужою стороною й сторонньою людиною скасувати не можна", async () => {
     const { deal, stageId } = await accepted();
     await claim(deal.id, stageId);
-    expect(await undo("fu-perf", deal.id, stageId, T0 + 1)).toMatch(/лише той, хто її поставив/);
-    expect(await undo("fu-other", deal.id, stageId, T0 + 1)).toBeNull();
-    expect(await undo("fu-cust", deal.id, stageId, END)).toMatch(/Час на скасування минув/);
+    expect(await undo("fu-perf", { deal: deal.id, stageId }, T0 + 1)).toMatch(/лише той, хто її поставив/);
+    expect(await undo("fu-other", { deal: deal.id, stageId }, T0 + 1)).toBeNull();
+    expect(await undo("fu-cust", { deal: deal.id, stageId }, END)).toMatch(/Час на скасування минув/);
     expect((await stageOf(deal.id)).status).toBe("claimed");
   });
 
@@ -91,14 +91,14 @@ describe("скасування позначки", () => {
     const confirmed = await receive(deal.id, stageId, T0 + 1000);
     expect(confirmed.stages[0].feeBookedAt).toBe(new Date(T0 + 1000).toISOString());
     expect(await entries(deal.id)).toMatchObject([{ amount: 5000, round: 0, createdAt: T0 + 1000, userId: "fu-cust" }]);
-    expect(await undo("fu-cust", deal.id, stageId, T0 + 2000)).toMatch(/рушила далі/);
+    expect(await undo("fu-cust", { deal: deal.id, stageId }, T0 + 2000)).toMatch(/рушила далі/);
   });
 
   it("виконавець скасовує «Оплату отримано», але не після здачі етапу", async () => {
     const first = await accepted();
     await receive(first.deal.id, first.stageId);
-    expect(await undo("fu-cust", first.deal.id, first.stageId, T0 + 1)).toMatch(/лише той, хто/);
-    expect(await undo("fu-perf", first.deal.id, first.stageId, END - 1)).toMatchObject({ side: "performer" });
+    expect(await undo("fu-cust", { deal: first.deal.id, stageId: first.stageId }, T0 + 1)).toMatch(/лише той, хто/);
+    expect(await undo("fu-perf", { deal: first.deal.id, stageId: first.stageId }, END - 1)).toMatchObject({ side: "performer" });
     const back = await stageOf(first.deal.id);
     expect(back.status).toBe("pending");
     expect(back).not.toHaveProperty("fundedAt");
@@ -107,7 +107,7 @@ describe("скасування позначки", () => {
     const second = await accepted();
     await receive(second.deal.id, second.stageId);
     ok(await deliverStage({ performerUserId: "fu-perf", dealId: second.deal.id, stageId: second.stageId, now: T0 + 1000 }));
-    expect(await undo("fu-perf", second.deal.id, second.stageId, T0 + 2000)).toMatch(/рушила далі/);
+    expect(await undo("fu-perf", { deal: second.deal.id, stageId: second.stageId }, T0 + 2000)).toMatch(/рушила далі/);
     // Здача виконавцем не згода замовника: до кінця строку боргу немає, а приймання роботи нараховує одразу.
     expect(await entries(second.deal.id)).toEqual([]);
     ok(await actOnDeal("fu-cust", second.deal.id, "release", second.stageId, T0 + 3000));
@@ -118,7 +118,7 @@ describe("скасування позначки", () => {
     const { deal, stageId } = await accepted("fu-plain");
     const claimed = ok(await actOnDeal("fu-plain", deal.id, "claim_paid", stageId, T0));
     expect(claimed.stages[0]).not.toHaveProperty("paidMark");
-    expect(await undo("fu-plain", deal.id, stageId, T0 + 1)).toMatch(/скасувати не можна/);
+    expect(await undo("fu-plain", { deal: deal.id, stageId }, T0 + 1)).toMatch(/скасувати не можна/);
     await bookPendingFees(END + 1);
     expect(await entries(deal.id)).toEqual([]);
   });
@@ -128,7 +128,7 @@ describe("скасування позначки", () => {
     const proven = ok(await claimDirectPayment({ userId: "fu-cust", dealId: deal.id, stageId, via: "wallet", proven: true, now: T0 }));
     expect(proven.stages[0]).not.toHaveProperty("paidMark");
     expect(await entries(deal.id)).toHaveLength(1);
-    expect(await undo("fu-cust", deal.id, stageId, T0 + 1)).toMatch(/скасувати не можна/);
+    expect(await undo("fu-cust", { deal: deal.id, stageId }, T0 + 1)).toMatch(/скасувати не можна/);
   });
 
   it("гонка: скасування й підтвердження прочитали ту саму ревізію, перемагає той, хто записав першим", async () => {
@@ -136,7 +136,7 @@ describe("скасування позначки", () => {
       const { deal, stageId } = await accepted();
       await claim(deal.id, stageId);
       const confirm = () => actAsPerformer("fu-perf", deal.id, "confirm_paid", stageId, T0 + 1000);
-      const cancel = () => undo("fu-cust", deal.id, stageId, T0 + 1000);
+      const cancel = () => undo("fu-cust", { deal: deal.id, stageId }, T0 + 1000);
       const held = holdFirstWrite(ctx.db, 'update "deals"');
       // Перша дія прочитала угоду й чекає на запис, друга тим часом проходить цілком.
       const loser = winner === "confirm" ? cancel() : confirm();

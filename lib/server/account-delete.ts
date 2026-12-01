@@ -18,7 +18,7 @@
 //   conversations, messages, chat_attachments (+ R2 chat/)  з угодою: лишити; без угоди: видалити
 //   deals                      лишити; ім'я й фото виконавця в JSON замінені; ще не прийняті й прийняті без грошей скасовані
 //   deal_requisites, requisite_reads   знімок реквізитів виконавця: закрита без спорів і скарг: видалити; інакше до кінця строку (account-retention)
-//   deal_payments, crypto_proofs, moderation_actions, deal_complaints   лишити
+//   deal_payments, crypto_proofs, moderation_actions, deal_complaints, fee_disputes   лишити
 //   payments, placement_invoices   лишити (податковий облік)
 //   reviews                    лишити; свої відгуки підписані «Замовник»; відгуки про виконавця лишаються в базі, але профілю немає, тож їх ніде не видно
 //   телеметрія (окрема база): user_id → NULL
@@ -39,6 +39,7 @@ import {
   dealRequisites,
   deals,
   emailCodes,
+  feeDisputes,
   legalAcceptances,
   messages,
   notificationLog,
@@ -63,7 +64,7 @@ import {
   users,
   walletChallenges,
 } from "@/db/schema";
-import { complaintBlocker, DELETED_NAME, DELETED_REVIEW_AUTHOR, dealGrip, moneyBlocker, requisitesDeletableNow, tombstoneEmail, type DeleteBlocker, withoutPerformerIdentity } from "@/lib/account/deletion";
+import { complaintBlocker, DELETED_NAME, DELETED_REVIEW_AUTHOR, dealGrip, feeDisputeBlocker, moneyBlocker, requisitesDeletableNow, tombstoneEmail, type DeleteBlocker, withoutPerformerIdentity } from "@/lib/account/deletion";
 import { performerIdOf } from "@/lib/deals/parties";
 import type { Deal } from "@/lib/deals/types";
 import { cleanOutside, collectOutside, type Outside } from "./account-external";
@@ -90,7 +91,8 @@ const conversationIdsOf = async (userId: string): Promise<Map<string, string>> =
 export const hasDeals = async (userId: string): Promise<boolean> => (await getDb().select({ id: deals.id }).from(deals).where(or(eq(deals.ownerUserId, userId), eq(deals.performerId, performerIdOf(userId)))).limit(1)).length > 0;
 
 /**
- * Що заважає видалити: угоди з грошима в русі (за станом етапів, ескроу не закрите, рахунок у банку ще живий) і відкриті скарги.
+ * Що заважає видалити: угоди з грошима в русі (за станом етапів, ескроу не закрите, рахунок у банку ще живий), відкриті
+ * скарги й відкриті спори щодо комісії.
  * Порожній список: можна.
  */
 export const deleteBlockers = async (userId: string): Promise<DeleteBlocker[]> => {
@@ -98,13 +100,15 @@ export const deleteBlockers = async (userId: string): Promise<DeleteBlocker[]> =
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const db = getDb();
-  const [live, complaints, convs] = await Promise.all([
+  const [live, complaints, disputes, convs] = await Promise.all([
     inChunks(ids, (chunk) => db.select({ dealId: dealPayments.dealId }).from(dealPayments).where(and(inArray(dealPayments.dealId, chunk), inArray(dealPayments.status, LIVE_PAYMENT_STATUSES)))),
     inChunks(ids, (chunk) => db.select({ dealId: dealComplaints.dealId }).from(dealComplaints).where(and(inArray(dealComplaints.dealId, chunk), eq(dealComplaints.status, "open")))),
+    inChunks(ids, (chunk) => db.select({ dealId: feeDisputes.dealId }).from(feeDisputes).where(and(inArray(feeDisputes.dealId, chunk), eq(feeDisputes.status, "open")))),
     conversationIdsOf(userId),
   ]);
   const withLive = new Set(live.map((item) => item.dealId));
   const withComplaint = new Set(complaints.map((item) => item.dealId));
+  const withDispute = new Set(disputes.map((item) => item.dealId));
   const blockers: DeleteBlocker[] = [];
   for (const row of rows) {
     const deal = JSON.parse(row.data) as Deal;
@@ -112,6 +116,7 @@ export const deleteBlockers = async (userId: string): Promise<DeleteBlocker[]> =
     if (dealGrip(deal) === "money") blockers.push(moneyBlocker(deal, conversationId));
     else if (withLive.has(row.id)) blockers.push(moneyBlocker(deal, conversationId, "рахунок у банку ще не закрито"));
     if (withComplaint.has(row.id)) blockers.push(complaintBlocker(deal, conversationId));
+    if (withDispute.has(row.id)) blockers.push(feeDisputeBlocker(deal, conversationId));
   }
   return blockers;
 };

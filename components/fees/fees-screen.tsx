@@ -64,10 +64,19 @@ const EntryRow = ({ entry }: { entry: FeeTypes.EntryView }) => {
       </div>
       <div className="shrink-0 text-right">
         <p className={cn("text-sm font-semibold tabular-nums", entry.amountKop < 0 ? "text-tide" : "text-accent-ink")}>{signedKop(entry.amountKop)}</p>
-        <p className="text-xs text-ink-muted">{kindLabel(entry.kind)}</p>
+        <p className="text-xs text-ink-muted">
+          {kindLabel(entry.kind)}
+          {entry.disputed ? " · на розгляді" : ""}
+        </p>
       </div>
     </li>
   );
+};
+
+/** Скільки з боргу зараз під спором: ця сума не вважається простроченою. */
+const DisputedNote = ({ entries }: { entries: FeeTypes.EntryView[] }) => {
+  const disputedKop = entries.reduce((sum, entry) => (entry.disputed ? sum + entry.amountKop : sum), 0);
+  return disputedKop > 0 ? <p className="text-sm text-ink">З них на розгляді модератора {formatKop(disputedKop)}: простроченою ця сума не вважається.</p> : null;
 };
 
 const Entries = ({ entries }: { entries: FeeTypes.EntryView[] }) =>
@@ -141,6 +150,7 @@ export const FeesScreen = () => {
               <p className="text-xs text-ink-muted">До сплати</p>
               <p className="text-3xl font-semibold tabular-nums text-ink">{formatKop(debt)}</p>
               {payable && overview.dueAt && <p className="text-sm text-ink">Сплатити до {dueText(overview.dueAt)}</p>}
+              <DisputedNote entries={overview.entries} />
               <p className="mt-2 text-sm text-ink-muted">
                 Це комісія платформи {rateText(POSTPAID_FEE_BP)} за угоди з прямим переказом. Нараховується, коли ви позначаєте оплату етапу або виконавець позначає, що отримав її. Сплатити можна будь-коли.
               </p>

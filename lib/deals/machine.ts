@@ -142,10 +142,10 @@ export const withPaidVia = (deal: Deal, stageId: string, via: PaymentMethod): De
 export const currentStage = (deal: Deal): DealStage | undefined => deal.stages.find((stage) => stage.status !== "released");
 
 /** Нова позначка оплати в угоді з комісією: спір щодо попередньої її не стосується. Без комісії етап лишається як є. */
-const marked = (deal: Deal, stage: DealStage, by: FeeSide, now: number): DealStage => {
+const marked = (deal: Deal, stage: DealStage, mark: { by: FeeSide; now: number }): DealStage => {
   if (!hasPostpaidFee(deal)) return stage;
   const { feeDispute: _previous, ...rest } = stage;
-  return { ...rest, paidMark: { by, at: iso(now) } };
+  return { ...rest, paidMark: { by: mark.by, at: iso(mark.now) } };
 };
 
 /** Замовник щось робить з угодою. Повертає нову угоду або текст помилки. */
@@ -178,7 +178,7 @@ export const applyAction = (deal: Deal, action: DealAction, stageId: string | un
         return stage.status === "claimed" ? "Ви вже позначили оплату: виконавець підтверджує." : "Оплату за цей етап уже відмічено.";
       }
       if (deal.method !== "direct" || stage.status !== "pending") return "Позначити оплату зараз не можна.";
-      updated = { ...marked(deal, stage, "customer", now), status: "claimed", claimedAt: iso(now) };
+      updated = { ...marked(deal, stage, { by: "customer", now }), status: "claimed", claimedAt: iso(now) };
       break;
     case "release":
       if (stage.status === "releasing") return "Виплата вже виконується: банк підтвердить її найближчим часом.";
@@ -221,7 +221,7 @@ export const applyPerformerAction = (deal: Deal, action: PerformerAction, stageI
     // Пряма оплата: виконавець підтверджує гроші сам, не чекаючи «Я оплатив(ла)» замовника (pending), або після нього (claimed).
     if (deal.method !== "direct" || (stage.status !== "pending" && stage.status !== "claimed")) return "Підтвердити оплату зараз не можна.";
     // Позначкою виконавця це є лише з pending: після claimed це згода з позначкою замовника, і вона лишається його.
-    updated = { ...(stage.status === "pending" ? marked(deal, stage, "performer", now) : stage), status: "funded", fundedAt: iso(now) };
+    updated = { ...(stage.status === "pending" ? marked(deal, stage, { by: "performer", now }) : stage), status: "funded", fundedAt: iso(now) };
   } else if (action === "deliver") {
     if (stage.status !== "funded") return "Здати етап можна, коли оплату підтверджено.";
     updated = { ...stage, status: "delivered", deliveredAt: iso(now) };

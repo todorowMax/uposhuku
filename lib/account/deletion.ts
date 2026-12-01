@@ -65,7 +65,7 @@ export const withoutPerformerIdentity = (deal: Deal): Deal => ({ ...deal, perfor
 
 /** Чому не можна видалити: одна позиція зі списку для людини. */
 export interface DeleteBlocker {
-  kind: "money" | "complaint";
+  kind: "money" | "complaint" | "fee_dispute";
   dealId: string;
   number: string;
   /** Розмова, де видно угоду; null, якщо її не знайдено. */
@@ -87,6 +87,14 @@ export const complaintBlocker = (deal: Deal, conversationId: string | null): Del
   number: deal.number,
   conversationId,
   reason: `Угода ${deal.number}: є відкрита скарга, її має розглянути модератор.`,
+});
+
+export const feeDisputeBlocker = (deal: Deal, conversationId: string | null): DeleteBlocker => ({
+  kind: "fee_dispute",
+  dealId: deal.id,
+  number: deal.number,
+  conversationId,
+  reason: `Угода ${deal.number}: відкрито спір щодо оплати, його має розглянути модератор.`,
 });
 
 /** Прибирання за строком іде раз на добу: перше п'ятихвилинне вікно після 03:00 UTC (cron воркера крутиться кожні 5 хвилин). */

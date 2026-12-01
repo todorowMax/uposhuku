@@ -1,6 +1,7 @@
 // components/deals/deal-screen/parts/stage-timeline.tsx
 //
-// Етапи угоди списком; під активним етапом стоять його дії (передає екран).
+// Етапи угоди списком; під активним етапом стоять його дії, а під будь-яким те, що стосується його позначки оплати
+// (передає екран).
 
 import type { ReactNode } from "react";
 import { Check } from "@/components/icons";
@@ -10,7 +11,11 @@ import { stageText } from "@/lib/deals/summary";
 import type { NextStepTypes } from "@/lib/deals/next-step";
 import { dealCurrency, type Deal, type DealStage } from "@/lib/deals/types";
 
-export const StageTimeline = ({ deal, role, actions }: { deal: Deal; role: NextStepTypes.Role; actions: (stage: DealStage) => ReactNode }) => {
+export namespace StageTimelineTypes {
+  export type Props = { deal: Deal; role: NextStepTypes.Role; actions: (stage: DealStage) => ReactNode; marks?: (stage: DealStage) => ReactNode };
+}
+
+export const StageTimeline = ({ deal, role, actions, marks }: StageTimelineTypes.Props) => {
   const current = currentStage(deal);
   return (
     <ol className="deal-timeline" aria-label="Етапи угоди">
@@ -28,6 +33,7 @@ export const StageTimeline = ({ deal, role, actions }: { deal: Deal; role: NextS
               </p>
               <p className="text-xs text-ink-muted">{stageText(deal, item, role)}</p>
               {active && actions(item)}
+              {marks?.(item)}
             </div>
           </li>
         );

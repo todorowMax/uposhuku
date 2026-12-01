@@ -16,6 +16,11 @@ export const FEE_DISPUTE_REASON_MIN = 10;
 export const FEE_DISPUTE_REASON_MAX = 500;
 const DAY_MS = 86_400_000;
 
+export namespace FeeMarkTypes {
+  /** Хто питає і коли («зараз» у мілісекундах). */
+  export type Actor = { side: FeeSide; now: number };
+}
+
 type PaidStage = Pick<DealStage, "status" | "paidMark" | "claimedAt" | "fundedAt" | "receiptAt" | "feeBookedAt" | "feeDispute">;
 
 /** Чи діють на угоду правила позначок: прямий переказ із записаною комісією. */
@@ -41,7 +46,7 @@ export const isMarkAgreed = (stage: PaidStage): boolean => {
 };
 
 /** Чому позначку скасувати не можна (текст для людини) або null, коли можна. */
-export const undoError = (deal: Pick<Deal, "method" | "fee">, stage: PaidStage, side: FeeSide, now: number): string | null => {
+export const undoError = (deal: Pick<Deal, "method" | "fee">, stage: PaidStage, { side, now }: FeeMarkTypes.Actor): string | null => {
   const mark = stage.paidMark;
   if (!hasPostpaidFee(deal) || !mark) return "Цю позначку скасувати не можна.";
   if (mark.by !== side) return "Скасувати позначку може лише той, хто її поставив.";
@@ -55,8 +60,8 @@ export const undoError = (deal: Pick<Deal, "method" | "fee">, stage: PaidStage, 
 };
 
 /** До якого моменту (мс) триває скасування для того, хто позначив; null, коли скасувати вже не можна. */
-export const undoDeadline = (deal: Pick<Deal, "method" | "fee">, stage: PaidStage, side: FeeSide, now: number): number | null =>
-  undoError(deal, stage, side, now) === null && stage.paidMark ? Date.parse(stage.paidMark.at) + FEE_UNDO_MS : null;
+export const undoDeadline = (deal: Pick<Deal, "method" | "fee">, stage: PaidStage, actor: FeeMarkTypes.Actor): number | null =>
+  undoError(deal, stage, actor) === null && stage.paidMark ? Date.parse(stage.paidMark.at) + FEE_UNDO_MS : null;
 
 /** Етап без позначки: чекає оплати, ніби її не ставили. Чек, результат і мітки нагадувань лишаються. */
 const unmarked = (stage: DealStage): DealStage => {
@@ -67,10 +72,10 @@ const unmarked = (stage: DealStage): DealStage => {
 const withStage = (deal: Deal, next: DealStage): Deal => ({ ...deal, stages: deal.stages.map((item) => (item.id === next.id ? next : item)) });
 
 /** «Скасувати позначку»: нова угода або текст помилки. */
-export const undoMark = (deal: Deal, stageId: string | undefined, side: FeeSide, now: number): Deal | string => {
+export const undoMark = (deal: Deal, stageId: string | undefined, actor: FeeMarkTypes.Actor): Deal | string => {
   const stage = deal.stages.find((item) => item.id === stageId);
   if (!stage) return "Етапу не знайдено.";
-  return undoError(deal, stage, side, now) ?? withStage(deal, unmarked(stage));
+  return undoError(deal, stage, actor) ?? withStage(deal, unmarked(stage));
 };
 
 /**
@@ -96,13 +101,13 @@ export const dueAccruals = (deal: Deal, now: number): FeeTypes.Accrual[] => {
 };
 
 /** Чому цій стороні зараз не відкрити спір щодо комісії (текст для людини) або null, коли можна. */
-export const disputeError = (deal: Pick<Deal, "method" | "fee">, stage: DealStage, side: FeeSide, now: number): string | null => {
+export const disputeError = (deal: Pick<Deal, "method" | "fee">, stage: DealStage, { side, now }: FeeMarkTypes.Actor): string | null => {
   const mark = markOf(stage);
   if (!hasPostpaidFee(deal) || !mark || !isStagePaid(deal, stage)) return "Спір можна відкрити лише щодо позначеної оплати.";
   if (stage.feeDispute?.status === "open") return "Спір щодо цієї оплати вже на розгляді.";
   if (stage.feeDispute?.status === "paid") return "Модератор уже вирішив: платіж був.";
   if (stage.feeBookedAt && now > Date.parse(stage.feeBookedAt) + FEE_DISPUTE_DAYS * DAY_MS) return `Спір можна відкрити протягом ${FEE_DISPUTE_DAYS} днів після нарахування. Строк минув.`;
-  if (mark.by === side && undoError(deal, stage, side, now) === null) return "Поки діє час на скасування, просто скасуйте позначку.";
+  if (mark.by === side && undoError(deal, stage, { side, now }) === null) return "Поки діє час на скасування, просто скасуйте позначку.";
   return null;
 };
 
@@ -114,11 +119,11 @@ export const checkDisputeReason = (raw: unknown): { reason: string } | { error: 
 };
 
 /** Угода з відкритим спором на етапі або текст помилки. */
-export const withOpenDispute = (deal: Deal, stageId: string | undefined, dispute: { id: string; by: FeeSide }, now: number): Deal | string => {
+export const withOpenDispute = (deal: Deal, stageId: string | undefined, input: FeeMarkTypes.Actor & { id: string }): Deal | string => {
   const stage = deal.stages.find((item) => item.id === stageId);
   if (!stage) return "Етапу не знайдено.";
-  const open: StageFeeDispute = { id: dispute.id, by: dispute.by, status: "open", openedAt: new Date(now).toISOString() };
-  return disputeError(deal, stage, dispute.by, now) ?? withStage(deal, { ...stage, feeDispute: open });
+  const open: StageFeeDispute = { id: input.id, by: input.side, status: "open", openedAt: new Date(input.now).toISOString() };
+  return disputeError(deal, stage, input) ?? withStage(deal, { ...stage, feeDispute: open });
 };
 
 /**
