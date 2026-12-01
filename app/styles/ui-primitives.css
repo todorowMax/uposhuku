@@ -287,3 +287,36 @@
   outline: 2px solid var(--tide);
   outline-offset: 2px;
 }
+
+/* Суцільна смуга: вкладки ділять ширину, активна біла на сірому тлі. */
+.ui-tabs-list[data-variant="segmented"] {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--hover-blue);
+}
+
+.ui-tabs-list[data-variant="segmented"] .ui-tabs-trigger {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.ui-tabs-list[data-variant="segmented"] .ui-tabs-trigger[data-state="active"] {
+  border-color: var(--line);
+  background: var(--brand-ink);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.ui-tabs-list[data-variant="segmented"] .ui-tabs-trigger:focus-visible {
+  outline-offset: -2px;
+}

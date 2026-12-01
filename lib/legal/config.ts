@@ -43,7 +43,7 @@ export const DISPUTE_TALK_DAYS = 2;
  */
 export const LEGAL_VERSIONS = {
   terms: "2026-11-13",
-  privacy: "2026-11-13",
+  privacy: "2026-12-01",
   offer: "2026-11-13",
   safeDealOffer: "2026-11-13",
   cryptoRisk: "2026-11-13",

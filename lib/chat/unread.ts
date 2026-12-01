@@ -21,13 +21,18 @@ const WAITING: Words = { one: "розмова чекає вашої дії", few
 const counted = (count: number, words: Words): string => `${count} ${words[FORMS.select(count)] ?? words.many}`;
 
 /**
- * Підпис кнопки. Без числа, коли нічого не чекає; інакше окремо непрочитані розмови («2 непрочитані») і прочитані,
+ * Що чекає в цих розмовах, словами; порожній рядок, коли нічого. Окремо непрочитані («2 непрочитані») і прочитані,
  * де угода чекає моєї дії («1 розмова чекає вашої дії»): друге не називаємо непрочитаним. Розмова рахується один раз,
- * тож сума двох чисел дорівнює бейджу (`attentionCount`).
+ * тож сума двох чисел дорівнює бейджу (`attentionCount`). Для кнопки «Повідомлення» й вкладок ролей.
  */
-export const inboxLabel = (items: Counted[]): string => {
+export const attentionText = (items: Counted[]): string => {
   const unread = items.filter(isUnread).length;
   const waiting = items.filter((item) => !isUnread(item) && item.deal?.needsMe).length;
-  const parts = [...(unread > 0 ? [counted(unread, UNREAD)] : []), ...(waiting > 0 ? [counted(waiting, WAITING)] : [])];
-  return parts.length > 0 ? `Повідомлення: ${parts.join(", ")}` : "Повідомлення";
+  return [...(unread > 0 ? [counted(unread, UNREAD)] : []), ...(waiting > 0 ? [counted(waiting, WAITING)] : [])].join(", ");
+};
+
+/** Підпис кнопки «Повідомлення»: без числа, коли нічого не чекає. */
+export const inboxLabel = (items: Counted[]): string => {
+  const text = attentionText(items);
+  return text ? `Повідомлення: ${text}` : "Повідомлення";
 };

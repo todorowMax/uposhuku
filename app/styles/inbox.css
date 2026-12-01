@@ -298,6 +298,48 @@
   font-weight: 600;
 }
 
+/* Перемикач ролей над фільтрами: панель вибраної вкладки займає решту колонки, прокручується лише список. */
+.ui-tabs.inbox-roles {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0;
+}
+
+.inbox-roles-list {
+  flex: none;
+  margin: 0 16px 8px;
+}
+
+.inbox-role-panel[data-state="active"] {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* Рамку фокуса панелі малюємо всередину: назовні її обрізає вікно чату. */
+.inbox-roles .inbox-role-panel:focus-visible {
+  outline-offset: -2px;
+}
+
+/* «також …» у шапці розмови: посилання на профіль замовника. Відступ збільшує ціль, рамка всередині: рядок обрізає зайве. */
+.dm-also {
+  display: inline-block;
+  padding: 4px 2px;
+  margin: -4px -2px;
+  border-radius: 4px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dm-also:focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: -2px;
+}
+
 .inbox-list {
   display: flex;
   flex-direction: column;
@@ -373,7 +415,13 @@
   margin: 0 8px 8px;
 }
 
+/* Довга роль («замовник · також …») не переноситься й поступається місцем імені. */
 .inbox-name em {
+  min-width: 64px;
+  flex: 0 3 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-left: 8px;
   font-size: 11px;
   font-style: normal;

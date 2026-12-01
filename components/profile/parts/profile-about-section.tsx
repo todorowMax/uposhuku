@@ -75,6 +75,10 @@ export const ProfileAboutSection = ({ values, onMap, onChange, onPickLocation }:
       <Field label="Ким працюєте" htmlFor="pe-specialty" className="mt-3" hint="Коротко, одним рядком: це видно в картці під іменем.">
         <Input id="pe-specialty" value={specialty} maxLength={PROFILE_LIMITS.specialty} onChange={(event) => onChange({ specialty: event.target.value })} placeholder="Наприклад: UI/UX дизайнер" />
       </Field>
+
+      <p className="pe-hint mt-3">
+        Поки профіль опубліковано, його бачать і тоді, коли ви замовник: виконавець у чаті, навіть той, хто щойно відгукнувся на ваш запит, бачить це фото, імʼя, спеціальність і посилання на профіль.
+      </p>
     </section>
   );
 };

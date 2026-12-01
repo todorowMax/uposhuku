@@ -21,8 +21,16 @@ export interface ConversationDto {
   performerId: string;
   /** Моя роль у розмові. */
   role: "customer" | "performer";
-  /** Друга сторона: ім'я й фото виконавця для замовника, ім'я замовника для виконавця. */
-  other: { name: string; photo?: string; specialty?: string; /** Замовник без імені: у списку й шапці замість «Замовник» показуємо назву запиту. */ nameless?: boolean };
+  /** Друга сторона: ім'я й фото виконавця для замовника; для виконавця ім'я замовника, а коли в замовника є опублікований профіль виконавця, ім'я й фото з нього. */
+  other: {
+    name: string;
+    photo?: string;
+    specialty?: string;
+    /** Замовник без імені: у списку й шапці замість «Замовник» показуємо назву запиту. */
+    nameless?: boolean;
+    /** Замовник сам виконавець з опублікованим профілем: id профілю (`me-<userId>`) і спеціальність. */
+    alsoPerformer?: { id: string; specialty: string };
+  };
   lastMessage: ChatMessageDto | null;
   /** Остання репліка людини (не службовий рядок): з неї береться превʼю в списку. */
   lastHumanMessage: ChatMessageDto | null;

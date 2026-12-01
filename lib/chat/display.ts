@@ -10,7 +10,14 @@ type Shown = Pick<ConversationDto, "other" | "offer" | "role">;
 /** Замовник без імені підписується назвою запиту, з якого почалась розмова; без запиту лишається загальне слово. */
 export const conversationTitle = (conversation: Shown): string => (conversation.other.nameless && conversation.offer ? conversation.offer.title : conversation.other.name);
 
-export const roleLabel = (conversation: Shown): string => (conversation.role === "performer" ? "замовник" : (conversation.other.specialty ?? "виконавець"));
+/** Приписка до «замовник», коли в нього є опублікований профіль виконавця: «також UI/UX дизайнер». */
+export const alsoLabel = (also: NonNullable<ConversationDto["other"]["alsoPerformer"]>): string => `також ${also.specialty || "виконавець"}`;
+
+export const roleLabel = (conversation: Shown): string => {
+  if (conversation.role === "customer") return conversation.other.specialty ?? "виконавець";
+  const also = conversation.other.alsoPerformer;
+  return also ? `замовник · ${alsoLabel(also)}` : "замовник";
+};
 
 /** Співрозмовник видалив акаунт: писати йому не можна. */
 export const isOtherGone = (conversation: Pick<ConversationDto, "other">): boolean => conversation.other.name === DELETED_NAME;

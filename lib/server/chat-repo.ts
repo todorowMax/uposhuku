@@ -13,7 +13,7 @@ import type { MessageCursor } from "@/lib/chat/cursor";
 import type { ChatMessageDto, ConversationDto } from "@/lib/chat/types";
 import { newId } from "@/lib/ids";
 import { getDb, inChunks } from "./db";
-import { getProfile, getProfileCards } from "./profile-repo";
+import { getProfile, getProfileCards, type ProfileCard } from "./profile-repo";
 import { pushUser } from "./realtime";
 import { CHAT_PHOTOS_PER_CONVERSATION, CHAT_PHOTO_BYTES_PER_CONVERSATION, getBucket, putChatPhoto } from "./uploads";
 
@@ -234,6 +234,16 @@ const latestOffers = async (condition: (chunk: string[]) => ReturnType<typeof an
       .where(and(condition(chunk), sql`${responses.id} = (select r2.id from responses r2 join requests q2 on q2.id = r2.request_id where q2.user_id = ${requests.userId} and r2.performer_user_id = ${responses.performerUserId} order by r2.created_at desc, r2.id desc limit 1)`)),
   );
 
+/**
+ * Замовник очима виконавця. Є опублікований профіль виконавця: ім'я, фото й спеціальність з нього (про це каже
+ * політика конфіденційності, lib/legal/privacy.ts). Інакше ім'я акаунта, а без нього «Замовник» з ознакою nameless.
+ */
+const customerSide = (userId: string, user: { displayName: string | null; deletedAt: number | null } | undefined, card: ProfileCard | undefined): ConversationDto["other"] => {
+  if (user && user.deletedAt !== null) return { name: DELETED_NAME };
+  if (card?.isPublic && card.name.trim()) return { name: card.name.trim(), photo: card.photo || undefined, alsoPerformer: { id: `me-${userId}`, specialty: card.specialty.trim() } };
+  return user?.displayName?.trim() ? { name: user.displayName } : { name: "Замовник", nameless: true };
+};
+
 /** Мої розмови в обох ролях, свіжі першими. Кількість запитів не залежить від числа розмов (порціями по 90 id). */
 export const listConversations = async (userId: string): Promise<ConversationDto[]> => {
   const db = getDb();
@@ -250,7 +260,7 @@ export const listConversations = async (userId: string): Promise<ConversationDto
     unreadIn(rows.map((row) => row.id), userId),
     db.select().from(deals).where(or(eq(deals.ownerUserId, userId), eq(deals.performerId, `me-${userId}`))).orderBy(desc(deals.createdAt)).limit(200),
     inChunks([...customerIds, ...performerUserIds], (chunk) => db.select({ id: users.id, displayName: users.displayName, deletedAt: users.deletedAt }).from(users).where(inArray(users.id, chunk))),
-    getProfileCards(performerUserIds),
+    getProfileCards([...performerUserIds, ...customerIds]),
     latestOffers((chunk) => and(eq(requests.userId, userId), inArray(responses.performerUserId, chunk)), performerUserIds),
     latestOffers((chunk) => and(eq(responses.performerUserId, userId), inArray(requests.userId, chunk)), customerIds),
   ]);
@@ -268,8 +278,7 @@ export const listConversations = async (userId: string): Promise<ConversationDto
       other = gone ? { name: DELETED_NAME } : { name: profile?.name ?? "Виконавець", photo: profile?.photo || undefined, specialty: profile?.specialty };
     } else {
       const customer = people.find((user) => user.id === row.customerUserId);
-      const named = customer?.deletedAt == null && Boolean(customer?.displayName?.trim());
-      other = { name: customer?.deletedAt != null ? DELETED_NAME : named ? (customer?.displayName as string) : "Замовник", ...(customer?.deletedAt == null && !named ? { nameless: true } : {}) };
+      other = customerSide(row.customerUserId, customer, cards.get(row.customerUserId));
     }
     const pairDeals = liveDeals.filter((item) => (role === "customer" ? item.ownerUserId === userId && item.performerId === row.performerId : item.performerId === `me-${userId}` && item.ownerUserId === row.customerUserId));
     let deal: ConversationDto["deal"];

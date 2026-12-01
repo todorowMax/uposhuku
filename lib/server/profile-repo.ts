@@ -83,6 +83,9 @@ export const getProfile = async (userId: string): Promise<Profile | null> => {
   return (await load([row])).get(userId) ?? null;
 };
 
+/** Чи бачать профіль інші: опублікований і з відомим містом. Чернетку, прихований і видалений не показуємо ніде. */
+export const isPublicProfile = (profile: { published: boolean; cityId: string }): boolean => profile.published && CITIES.some((city) => city.id === profile.cityId);
+
 /**
  * Публічний профіль для сторінки /p/<id> (id виду me-<userId>): лише опублікований, з відгуками й цифрами, без пошти
  * та службових полів (lib/profile/public.ts). Не опублікований, невідомий і з невідомим містом дають null.
@@ -91,7 +94,7 @@ export const getPublicProfile = async (id: string): Promise<PublicProfile | null
   if (!id.startsWith("me-")) return null;
   const userId = id.slice(3);
   const profile = userId ? await getProfile(userId) : null;
-  if (!profile?.published || !CITIES.some((city) => city.id === profile.cityId)) return null;
+  if (!profile || !isPublicProfile(profile)) return null;
   const [reviews, stats] = await Promise.all([reviewsFor(id), performerStatsOf(userId)]);
   return toPublicProfile({ profile, userId, reviews, stats });
 };
@@ -104,13 +107,18 @@ export const getProfiles = async (userIds: string[]): Promise<Map<string, Profil
   return load(rows);
 };
 
-/** Лише те, що потрібне картці розмови: імʼя, фото, спеціальність. Без тегів і робіт, одним запитом на порцію. */
-export const getProfileCards = async (userIds: string[]): Promise<Map<string, { name: string; photo: string; specialty: string }>> => {
+export type ProfileCard = { name: string; photo: string; specialty: string; /** Бачать інші (`isPublicProfile`). */ isPublic: boolean };
+
+/** Лише те, що потрібне картці розмови: імʼя, фото, спеціальність і чи профіль видно іншим. Без тегів і робіт, одним запитом на порцію. */
+export const getProfileCards = async (userIds: string[]): Promise<Map<string, ProfileCard>> => {
   const unique = [...new Set(userIds)];
   const rows = await inChunks(unique, (chunk) =>
-    getDb().select({ userId: profiles.userId, name: profiles.name, photo: profiles.photo, specialty: profiles.specialty }).from(profiles).where(inArray(profiles.userId, chunk)),
+    getDb()
+      .select({ userId: profiles.userId, name: profiles.name, photo: profiles.photo, specialty: profiles.specialty, published: profiles.published, cityId: profiles.cityId })
+      .from(profiles)
+      .where(inArray(profiles.userId, chunk)),
   );
-  return new Map(rows.map((row) => [row.userId, { name: row.name, photo: row.photo, specialty: row.specialty }]));
+  return new Map(rows.map((row) => [row.userId, { name: row.name, photo: row.photo, specialty: row.specialty, isPublic: isPublicProfile(row) }]));
 };
 
 /** Усі опубліковані профілі: карта, підбір, стрічка. */
