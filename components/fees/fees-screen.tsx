@@ -80,6 +80,14 @@ const DisputedNote = ({ entries }: { entries: FeeTypes.EntryView[] }) => {
   return disputedKop > 0 ? <p className="text-sm text-ink">З них на розгляді модератора {formatKop(disputedKop)}: простроченою ця сума не вважається.</p> : null;
 };
 
+/** Що зараз обмежено через прострочення. */
+const RestrictedNotice = ({ overdueKop }: { overdueKop: number }) => (
+  <p className="rounded-xl bg-hover-blue p-3 text-sm text-ink">
+    <strong className="block font-semibold">Прострочено {formatKop(overdueKop)}</strong>
+    Поки цю суму не сплачено, не можна публікувати й відновлювати запити, створювати й приймати угоди та починати нові розмови. Прийняті угоди, наявні розмови, оплата, виписка даних і видалення акаунта працюють.
+  </p>
+);
+
 const Entries = ({ entries }: { entries: FeeTypes.EntryView[] }) =>
   entries.length === 0 ? (
     <p className="text-sm text-ink-muted">Поки нічого не нараховано.</p>
@@ -148,6 +156,7 @@ export const FeesScreen = () => {
         )}
         {overview && (
           <>
+            {overview.restriction && <RestrictedNotice overdueKop={overview.restriction.overdueKop} />}
             <section className="grid gap-1" aria-label="До сплати">
               <p className="text-xs text-ink-muted">До сплати</p>
               <p className="text-3xl font-semibold tabular-nums text-ink">{formatKop(debt)}</p>

@@ -14,6 +14,7 @@ import { EVENTS } from "@/lib/telemetry/events";
 import { serverEvent } from "@/lib/telemetry/log";
 import { notifyLater } from "@/lib/server/notify";
 import { addSystemMessage } from "@/lib/server/chat-repo";
+import { feeNewTalkGate } from "@/lib/server/fee-gate";
 import { offerNotice } from "@/lib/telegram/notices";
 import { route } from "@/lib/server/route";
 
@@ -32,12 +33,18 @@ const authorize = async (id: string) => {
   return { user };
 };
 
+/** Перший відгук цьому замовнику відкриває нову розмову, тож боржник його не надсилає; де розмова вже є, відгук проходить. */
+const newTalkGate = async (user: { id: string; email: string }, requestId: string): Promise<Response | null> => {
+  const owner = await requestOwner(requestId);
+  return owner ? feeNewTalkGate(user, { customerUserId: owner.userId, performerUserId: user.id }) : null;
+};
+
 export const PUT = route<"none", undefined, { id: string }>({}, async ({ request, params }) => {
   const { id } = params;
   const auth = await authorize(id);
   if (auth.error) return auth.error;
-  const limited = await rateLimited("responseCreate", auth.user.id);
-  if (limited) return limited;
+  const refused = (await rateLimited("responseCreate", auth.user.id)) ?? (await newTalkGate(auth.user, id));
+  if (refused) return refused;
   const value = parseResponse(await readJson(request));
   if (typeof value === "string") return problem(400, "Відгук не надіслано", value);
   const { response, newResponseId } = await saveResponseWithCreation(auth.user.id, id, value);

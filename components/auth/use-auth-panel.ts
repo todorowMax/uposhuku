@@ -10,6 +10,7 @@ import { gsap } from "gsap";
 import { useTermsConsent } from "@/components/auth/use-terms-consent";
 import { useTurnstile } from "@/components/auth/use-turnstile";
 import { askPhone } from "@/lib/phone/client";
+import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
 import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
 import { ApiError, addPublishedRequest, authFlowStore, publishRequest, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
 import { profileEditorStore } from "@/lib/profile/client";
@@ -90,6 +91,11 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
         // і після підтвердження телефона запит публікується вже без вікна входу.
         authFlowStore.set(null);
         void publishAfterPhone(draft, finishPublish);
+        return;
+      }
+      // Так само з боргом: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
+      if (reason instanceof ApiError && reason.code === FEE_OVERDUE_CODE) {
+        authFlowStore.set(null);
         return;
       }
       setError(reason instanceof ApiError ? reason.message : "Не вдалося опублікувати запит.");

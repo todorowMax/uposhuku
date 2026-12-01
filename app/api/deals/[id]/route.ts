@@ -9,6 +9,7 @@ import { releaseNeedsCode } from "@/lib/deals/limits";
 import { currentStage } from "@/lib/deals/machine";
 import { legalGate, riskGate } from "@/lib/server/legal-gate";
 import { phoneGate } from "@/lib/server/phone-gate";
+import { feeAcceptGate } from "@/lib/server/fee-gate";
 import { verifyReleaseCode } from "@/lib/server/release-code";
 import { settleMessage, settleStage } from "@/lib/server/deal-money";
 import { actAsPerformer, actOnDeal, claimDirectPayment, deliverStage, getDealForOwner, ownerOfDeal } from "@/lib/server/deal-repo";
@@ -81,10 +82,10 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
   if (body?.as === "performer") {
     const performerAction = PERFORMER_ACTIONS.find((item) => item === body?.action);
     if (!performerAction) return problem(400, "Невідома дія");
-    // Угоду приймають лише з чинними умовами.
+    // Угоду приймають лише з чинними умовами й коли жодна сторона не прострочила комісію.
     if (performerAction === "accept") {
-      const legal = await legalGate(user.id);
-      if (legal) return legal;
+      const refused = (await legalGate(user.id)) ?? (await feeAcceptGate(user, params.id, "performer"));
+      if (refused) return refused;
     }
     const stageId = typeof body?.stageId === "string" ? body.stageId : undefined;
     const dealId = params.id;
@@ -113,10 +114,10 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
     const legal = await legalGate(user.id);
     if (legal) return legal;
   }
-  // Замовник приймає умови угоди, лише підтвердивши телефон.
+  // Замовник приймає умови угоди, лише підтвердивши телефон і коли жодна сторона не прострочила комісію.
   if (action === "accept") {
-    const phone = await phoneGate(user);
-    if (phone) return phone;
+    const refused = (await feeAcceptGate(user, dealId, "customer")) ?? (await phoneGate(user));
+    if (refused) return refused;
   }
   if (action === "claim_paid" && CRYPTO_VIA.some((item) => item === body?.via)) {
     const risk = await riskGate(user.id);

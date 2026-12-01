@@ -5,6 +5,7 @@
 import { problem, readJson } from "@/lib/api/problem";
 import { cryptoGate, legalGate } from "@/lib/server/legal-gate";
 import { phoneGate } from "@/lib/server/phone-gate";
+import { feeGate } from "@/lib/server/fee-gate";
 import { escrowGate } from "@/lib/server/escrow-gate";
 import { performerUserId } from "@/lib/deals/parties";
 import { safeDealEnabledFor } from "@/lib/server/safe-deal";
@@ -46,8 +47,8 @@ export const GET = route({ auth: "user" }, async ({ request, user }) => {
 export const POST = route({ auth: "user", rate: "dealCreate" }, async ({ request, user }) => {
   const legal = await legalGate(user.id);
   if (legal) return legal;
-  const phone = await phoneGate(user);
-  if (phone) return phone;
+  const refused = (await feeGate(user)) ?? (await phoneGate(user));
+  if (refused) return refused;
   const body = await readJson(request);
   const requestId = text(body?.requestId, 40);
   if (!(await findRequest(user.id, requestId))) return problem(404, "Запит не знайдено");

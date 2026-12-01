@@ -6,6 +6,7 @@ import { problem, readJson } from "@/lib/api/problem";
 import { createRequest, listRequests, responseCounts } from "@/lib/server/request-repo";
 import { parseDraft } from "@/lib/requests/parse-draft";
 import { checkDraftFiles } from "@/lib/server/request-files";
+import { feeGate } from "@/lib/server/fee-gate";
 import { phoneGate } from "@/lib/server/phone-gate";
 import { pushGlobal } from "@/lib/server/realtime";
 import { EVENTS } from "@/lib/telemetry/events";
@@ -16,8 +17,8 @@ import { notifyMatchingPerformers } from "@/lib/server/notify-matching";
 import { route } from "@/lib/server/route";
 
 export const POST = route({ auth: "user", rate: "requestCreate", unauthorized: () => problem(401, "Потрібен вхід", "Підтвердьте пошту, щоб опублікувати запит.") }, async ({ request, user }) => {
-  const phone = await phoneGate(user);
-  if (phone) return phone;
+  const refused = (await feeGate(user)) ?? (await phoneGate(user));
+  if (refused) return refused;
   const draft = parseDraft(await readJson(request), { now: new Date() });
   if (typeof draft === "string") return problem(400, "Запит не заповнено", draft);
   const filesError = await checkDraftFiles(user.id, null, draft.files);

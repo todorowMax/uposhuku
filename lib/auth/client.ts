@@ -4,6 +4,8 @@
 // поля запиту, виклики /api/auth/* і /api/requests. Помилки API приходять
 // як problem+json, показуємо їхній detail.
 
+import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
+import { askFeePayment } from "@/lib/fees/gate";
 import { createStore } from "@/lib/store";
 import type { EmailStartResult, SessionUser } from "./types";
 import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
@@ -54,9 +56,10 @@ export class ApiError extends Error {
 /** Подія, після якої шторка «Ми оновили умови» перечитує статус (components/legal/use-terms-update). */
 export const LEGAL_RECHECK_EVENT = "legal:recheck";
 
-/** Помилка з тіла problem+json: текст для людини й код. Відмова через умови одразу просить показати шторку. */
+/** Помилка з тіла problem+json: текст для людини й код. Відмова через умови чи борг комісії одразу просить показати шторку. */
 export const problemError = (data: { detail?: string; title?: string; code?: string } | null): ApiError => {
   if (data?.code === "legal_reaccept_required" && typeof window !== "undefined") window.dispatchEvent(new Event(LEGAL_RECHECK_EVENT));
+  if (data?.code === FEE_OVERDUE_CODE) askFeePayment();
   return new ApiError(data?.detail ?? data?.title ?? "Щось пішло не так. Спробуйте ще раз.", data?.code);
 };
 

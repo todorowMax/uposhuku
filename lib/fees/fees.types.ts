@@ -62,6 +62,8 @@ export namespace FeeTypes {
     dueAt: string | null;
     entries: EntryView[];
     pendingInvoice: PendingInvoice | null;
+    /** Є, коли через прострочення зараз обмежено нові запити, угоди й розмови. */
+    restriction?: { overdueKop: number } | null;
   }
 
   /** Рахунок комісії, який банк ще обробляє: поки він є, платити вдруге не даємо. */

@@ -8,6 +8,7 @@
 import { useEffect } from "react";
 import { callApi } from "@/lib/deals/client";
 import { createStore, useStore } from "@/lib/store";
+import { feeSheetStore } from "./gate";
 import type { FeeTypes } from "./fees.types";
 
 /** Рахунок людини; null, поки не завантажили або людина вийшла. */
@@ -50,6 +51,7 @@ export const forgetFees = () => {
   feesStore.set(null);
   feesFailedStore.set(false);
   feesOpenStore.set(false);
+  feeSheetStore.set(null);
 };
 
 /**

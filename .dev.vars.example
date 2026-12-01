@@ -62,6 +62,10 @@ FOREIGN_LINKS_USERS=
 # вписувати через /admin/features чи змінну середовища.
 POSTPAID_FEE_MODE=off
 POSTPAID_FEE_USERS=
+# Обмеження за прострочену комісію (нові запити, угоди й розмови): off | allowlist | on. Грошовий прапорець, не залежить
+# від POSTPAID_FEE_MODE. Без MONOBANK_TOKEN нікого не обмежує.
+FEE_RESTRICT_MODE=off
+FEE_RESTRICT_USERS=
 # Телефон замовника через Telegram-бота (off | allowlist | on). Не грошовий. Пошти для allowlist не комітимо.
 PHONE_VERIFY_MODE=off
 PHONE_VERIFY_USERS=
