@@ -156,11 +156,11 @@ const LegendBody = ({ mode, allPerformers, title, close }: { mode: string; allPe
             <li>
               <span className="legend-icon legend-icon-wide">
                 <span className="legend-pin" data-variant="own">
-                  $$
+                  ₴₴
                 </span>
               </span>
               <span>
-                <b>Пін із доларами: ваш відкритий запит.</b> Наведіть,
+                <b>Пін із гривнями: ваш відкритий запит.</b> Наведіть,
                 щоб побачити бюджет, або натисніть, щоб відкрити запит.
               </span>
             </li>

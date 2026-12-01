@@ -272,7 +272,7 @@ const budgetSymbols = (budget: string | null) => {
   const values = budgetNumbers(budget);
   if (!values.length) return "?";
   const upper = Math.max(...values);
-  return upper <= 10_000 ? "$" : upper <= 25_000 ? "$$" : "$$$";
+  return upper <= 10_000 ? "₴" : upper <= 25_000 ? "₴₴" : "₴₴₴";
 };
 
 /** Повна ціна з'являється лише під час наведення. */
@@ -329,7 +329,7 @@ const pinWidth = (label: string) => {
 /**
  * Компактний пін запиту з ціновою категорією. Не схожий на фото
  * виконавця, тож на карті видно різницю з першого погляду. Плашки білі;
- * колір блоку з доларами показує збіг тегів, власний запит або відгук.
+ * колір блоку з гривнями показує збіг тегів, власний запит або відгук.
  */
 const createRequestPin = (variant: PinVariant, label: string, fresh: boolean) => {
   const style = PIN_STYLE[variant];
