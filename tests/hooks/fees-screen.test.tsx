@@ -126,3 +126,19 @@ describe("«Рахунок»: оплата в обробці", () => {
     expect(payButton()).toBeNull();
   });
 });
+
+describe("«Рахунок»: переплата", () => {
+  it("баланс нижче нуля показано як зачет у наступні нарахування, платити нічого", async () => {
+    api.loadFees.mockResolvedValue({ ...base, balanceKop: -50_000, dueAt: null });
+    render(<FeesScreen />);
+    await waitFor(() => expect((document.body.textContent ?? "").replace(NBSP_RE, " ")).toContain("Переплата 500 ₴, зарахуємо в наступні нарахування"));
+    expect(payButton()).toBeNull();
+  });
+
+  it("без переплати рядка немає", async () => {
+    api.loadFees.mockResolvedValue(base);
+    render(<FeesScreen />);
+    await waitFor(() => expect(payButton()).not.toBeNull());
+    expect(document.body.textContent).not.toContain("Переплата");
+  });
+});

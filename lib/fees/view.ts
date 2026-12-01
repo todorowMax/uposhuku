@@ -39,6 +39,9 @@ export const entryDateText = (iso: string): string => dayText(SHORT_DAY, iso);
 /** Борг людини: перевищення нарахувань над оплатами, не менше нуля (переплата боргом не є). */
 export const debtKop = (balanceKop: number): number => Math.max(0, balanceKop);
 
+/** Переплата людини: оплати понад нарахування, не менше нуля. Вона гасить наступні нарахування. */
+export const creditKop = (balanceKop: number): number => Math.max(0, -balanceKop);
+
 /** Сума запису зі знаком: нарахування «+1 100 ₴», оплата «−1 100 ₴». */
 export const signedKop = (amountKop: number): string => {
   if (amountKop === 0) return formatKop(0);

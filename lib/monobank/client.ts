@@ -155,6 +155,14 @@ export const cancelInvoice = (input: { invoiceId: string; extRef?: string; amoun
   return request("/api/merchant/invoice/cancel", cancelResult, { method: "POST", body: JSON.stringify(body), terminal });
 };
 
+/**
+ * Інвалідація рахунку, за яким ще не платили: після неї оплатити його не можна. Успіх це 200 з порожнім тілом
+ * (https://monobank.ua/api-docs/acquiring/methods/ia/post--api--merchant--invoice--remove).
+ */
+export const removeInvoice = async (invoiceId: string): Promise<void> => {
+  await request("/api/merchant/invoice/remove", z.object({}), { method: "POST", body: JSON.stringify({ invoiceId }) });
+};
+
 /** Сабмерчанти, яких банк додав нам для розщеплення. У тестовому середовищі id змінюються при кожному запиті. */
 export const listSplitReceivers = async (): Promise<SplitReceiver[]> =>
   (await request("/api/merchant/split-receiver/list", receiverList, { method: "GET", terminal: "split" })).list;

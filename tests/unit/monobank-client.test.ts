@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBasket } from "@/lib/deals/basket";
 import { quoteStage } from "@/lib/deals/price";
-import { cancelInvoice, createInvoice, finalizeInvoice, getInvoiceStatus, listSplitReceivers, MonobankError } from "@/lib/monobank/client";
+import { cancelInvoice, createInvoice, finalizeInvoice, getInvoiceStatus, listSplitReceivers, MonobankError, removeInvoice } from "@/lib/monobank/client";
 
 const basket = buildBasket(quoteStage(10_000, "ua"), { performer: "recv-p", platform: "recv-f" });
 
@@ -51,6 +51,16 @@ describe("клієнт Monobank", () => {
     fetchMock.mockImplementation(() => respond(200, { invoiceId: "inv3", pageUrl: "p" }));
     await createInvoice({ amount: 10_000, reference: "pin_1", destination: "d", webHookUrl: "w", hold: false, basketOrder: [{ name: "Розміщення", qty: 1, sum: 10_000, code: "placement" }] });
     expect(lastCall().body.merchantPaymInfo.basketOrder).toEqual([{ name: "Розміщення", qty: 1, sum: 10_000, code: "placement" }]);
+  });
+
+  it("скасування неоплаченого рахунку: invoice/remove з id, порожня відповідь це успіх", async () => {
+    fetchMock.mockImplementation(() => respond(200, ""));
+    await removeInvoice("inv1");
+    const { url, init, body, headers } = lastCall();
+    expect(url).toBe("https://api.monobank.ua/api/merchant/invoice/remove");
+    expect(init.method).toBe("POST");
+    expect(body).toEqual({ invoiceId: "inv1" });
+    expect(headers["X-Token"]).toBe("test-token");
   });
 
   it("статус: розбирає відповідь банку, ігнорує зайві поля", async () => {
