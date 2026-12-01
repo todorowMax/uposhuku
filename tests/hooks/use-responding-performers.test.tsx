@@ -1,7 +1,8 @@
-import { renderHook, waitFor } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { useRespondingPerformers } from "@/components/maplibre/use-responding-performers";
 import { NO_PORTRAIT, drawPortrait } from "@/lib/map/portrait";
+import type { Performer } from "@/lib/map/types";
 import type { OfferResponse } from "@/lib/requests/types";
 
 class FakeImage {
@@ -13,6 +14,8 @@ class FakeImage {
   }
 }
 beforeAll(() => vi.stubGlobal("Image", FakeImage));
+// Без розмонтування хук дорендерюється вже після закриття jsdom («window is not defined»).
+afterEach(cleanup);
 
 /** Як віддає `/api/requests/<id>/responses`: номер 0 і своє фото. */
 const response = (user: string, patch: Partial<OfferResponse> = {}): OfferResponse => ({
@@ -42,11 +45,13 @@ const drawn = (index: number) => {
 };
 
 const open = { id: "r1", status: "open" as const };
+// Один і той самий масив, як зі стору карти: новий на кожен рендер ганяв би ефект хука без кінця.
+const performers: Performer[] = [];
 
 describe("useRespondingPerformers", () => {
   it("маркер того, хто відгукнувся без розміщення, малюється з його фото, а не з демо-атласу", async () => {
     const offers = { requestId: "r1", responses: [response("bohdan")] };
-    const { result } = renderHook(() => useRespondingPerformers({ performers: [], activeRequest: open, offers }));
+    const { result } = renderHook(() => useRespondingPerformers({ performers, activeRequest: open, offers }));
     await waitFor(() => expect(result.current).toHaveLength(1));
     const [person] = result.current;
     expect(person.avatarIndex).not.toBe(NO_PORTRAIT);
@@ -55,14 +60,14 @@ describe("useRespondingPerformers", () => {
 
   it("у двох різних людей різні портрети", async () => {
     const offers = { requestId: "r1", responses: [response("olha"), response("taras")] };
-    const { result } = renderHook(() => useRespondingPerformers({ performers: [], activeRequest: open, offers }));
+    const { result } = renderHook(() => useRespondingPerformers({ performers, activeRequest: open, offers }));
     await waitFor(() => expect(result.current).toHaveLength(2));
     expect(new Set(result.current.map((person) => person.avatarIndex)).size).toBe(2);
   });
 
   it("запит закрито або відгуки іншого запиту: нікого", async () => {
     const offers = { requestId: "r1", responses: [response("ira")] };
-    const { result, rerender } = renderHook((activeRequest: { id: string; status: "open" | "closed" }) => useRespondingPerformers({ performers: [], activeRequest, offers }), { initialProps: open as { id: string; status: "open" | "closed" } });
+    const { result, rerender } = renderHook((activeRequest: { id: string; status: "open" | "closed" }) => useRespondingPerformers({ performers, activeRequest, offers }), { initialProps: open as { id: string; status: "open" | "closed" } });
     await waitFor(() => expect(result.current).toHaveLength(1));
     rerender({ id: "r1", status: "closed" });
     expect(result.current).toEqual([]);
