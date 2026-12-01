@@ -93,7 +93,14 @@
         // Вимкнення POSTPAID_FEE_MODE не зупиняє нарахування по вже створених угодах. Разом із увімкненням піднята
         // LEGAL_VERSIONS.terms (lib/legal/config.ts): без розділу в умовах комісію не вмикати.
         "POSTPAID_FEE_MODE": "on",
-        "FEE_RESTRICT_MODE": "on"
+        "FEE_RESTRICT_MODE": "on",
+        // Увімкнені 01.12.2026 для перевірки до релізу. Безпечна угода чекає розщеплення від банку; гаманець і ескроу
+        // потребують CRYPTO_* адрес, яких на проді немає. Рядок у feature_flags (/admin/features) сильніший за ці змінні.
+        // Перед релізом підняти LEGAL_VERSIONS: розділи про крипту й телефон з'явилися без нової редакції.
+        "NBU_QR_MODE": "on",
+        "FOREIGN_LINKS_MODE": "on",
+        "PHONE_VERIFY_MODE": "on",
+        "CRYPTO_PROOF_MODE": "on"
       },
       // Прод: окрема база й бакет. На проді вхід вимкнений, доки немає RESEND_API_KEY
       // (див. lib/server/mail.ts), а MAIL_MODE=dev тут не діє. Перед першим деплоєм:
