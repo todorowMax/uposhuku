@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RETENTION_YEARS } from "@/lib/account/deletion";
 import { MIN_FEE_PAYMENT_KOP, POSTPAID_FEE_BP } from "@/lib/fees/fees";
 import { DUE_GRACE_DAYS } from "@/lib/fees/period";
+import { FEE_UNDO_MINUTES } from "@/lib/fees/marks";
 import { CONTACT_EMAIL, FEE_DISPUTE_DAYS, fill } from "@/lib/legal/config";
 import { privacySections } from "@/lib/legal/privacy";
 import { termsSections } from "@/lib/legal/terms";
@@ -33,7 +34,10 @@ describe("комісія платформи в умовах і політиці"
       `Ставка становить ${POSTPAID_FEE_BP / 100}% від суми кожного етапу`,
       `Найменший платіж ${MIN_FEE_PAYMENT_KOP / 100} ₴`,
       `Строк оплати: ${DUE_GRACE_DAYS} днів після кінця календарного кварталу`,
-      `оскаржити протягом ${FEE_DISPUTE_DAYS} днів: напишіть на ${CONTACT_EMAIL}`,
+      `через ${FEE_UNDO_MINUTES} хвилин після позначки`,
+      `скасувати її кнопкою «Скасувати позначку» протягом ${FEE_UNDO_MINUTES} хвилин`,
+      `Строк для обох: ${FEE_DISPUTE_DAYS} днів після нарахування`,
+      `напишіть на ${CONTACT_EMAIL} протягом ${FEE_DISPUTE_DAYS} днів після нарахування`,
       `щонайменше ${RETENTION_YEARS} роки після видалення акаунта`,
     ])
       expect(text).toContain(part);
@@ -45,7 +49,10 @@ describe("комісія платформи в умовах і політиці"
     for (const part of [
       /лише з угод із прямим переказом/,
       /Комісію платить замовник/,
-      /«Я оплатив\(ла\)».*«Оплату отримано», залежно від того, що сталося раніше/,
+      /«Я оплатив\(ла\)».*«Оплату отримано».*або раніше, щойно друга сторона її підтвердить/,
+      /«Я не платив\(ла\)», виконавець кнопкою «Грошей не отримано»/,
+      /не нараховуємо, а нараховану не вважаємо простроченою/,
+      /Спір вирішує модератор/,
       /Автоматичних списань немає/,
       /найстаріші нарахування/,
       /створення запитів, створення й прийняття угод і початок нових розмов/,
@@ -55,6 +62,11 @@ describe("комісія платформи в умовах і політиці"
       /Видалення акаунта не скасовує борг/,
     ])
       expect(text).toMatch(part);
+  });
+
+  it("про оплату гаманцем чи хешем кажемо лише з увімкненою криптою", () => {
+    expect(feeSection(ON)).not.toMatch(/гаманцем|хешем/);
+    expect(feeSection({ ...ON, crypto: true })).toContain("Оплату, підтверджену гаманцем або хешем транзакції, нараховуємо одразу");
   });
 
   it("про безпечну угоду й ескроу кажемо лише коли вони публічно ввімкнені", () => {

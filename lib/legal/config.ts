@@ -12,6 +12,7 @@ import { RELEASE_CODE_FROM } from "@/lib/deals/limits";
 import { HOLD_WARN_MS } from "@/lib/deals/sweep-plan";
 import { HOLD_DAYS, MAX_DEAL, MAX_STAGE_AMOUNT, MAX_STAGES, MIN_DEAL, REVIEW_DAYS } from "@/lib/deals/types";
 import { MIN_FEE_PAYMENT_KOP, POSTPAID_FEE_BP } from "@/lib/fees/fees";
+import { FEE_DISPUTE_DAYS, FEE_UNDO_MINUTES } from "@/lib/fees/marks";
 import { DUE_GRACE_DAYS } from "@/lib/fees/period";
 import { MAX_PAYMENT, MIN_PAYMENT } from "@/lib/placement/pricing";
 
@@ -39,8 +40,8 @@ export const CONTACT_PHONE = "+34 656 940 473";
 /** Скільки робочих днів сторони домовляються самі, перш ніж відкрити спір. */
 export const DISPUTE_TALK_DAYS = 2;
 
-/** Скільки днів після нарахування замовник може оскаржити комісію за фактом листом (лише текст умов, коду немає). */
-export const FEE_DISPUTE_DAYS = 14;
+/** Строк на спір щодо комісії за фактом: той самий, що перевіряє сервер (lib/fees/marks.ts). */
+export { FEE_DISPUTE_DAYS };
 
 /**
  * Версії документів, дата зміни змісту (РРРР-ММ-ДД). Піднімаємо вручну, коли змінюється сенс тексту: тоді кожен
@@ -104,6 +105,7 @@ export const LEGAL_VALUES: Record<string, string> = {
   postpaidMin: money(MIN_FEE_PAYMENT_KOP / 100),
   postpaidDueDays: String(DUE_GRACE_DAYS),
   postpaidDisputeDays: String(FEE_DISPUTE_DAYS),
+  postpaidUndoMin: String(FEE_UNDO_MINUTES),
   retentionYears: String(RETENTION_YEARS),
 };
 

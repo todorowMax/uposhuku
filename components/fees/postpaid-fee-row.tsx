@@ -9,6 +9,7 @@
 import { Button } from "@/components/ui/button";
 import { ResponsiveHint } from "@/components/ui/responsive-hint";
 import { POSTPAID_FEE_BP } from "@/lib/fees/fees";
+import { FEE_UNDO_MINUTES } from "@/lib/fees/marks";
 import { formFeeAmount, formFeeLabel } from "@/lib/fees/view";
 
 export namespace PostpaidFeeRowTypes {
@@ -27,7 +28,7 @@ export const PostpaidFeeRow = ({ totalUah, rateBp = POSTPAID_FEE_BP }: PostpaidF
           </Button>
         }
       >
-        Нараховується на ваш рахунок, коли ви позначаєте оплату етапу або виконавець позначає, що отримав її. Сплатити можна будь-коли, до кінця кварталу плюс 14 днів. Гарантії платформи в прямому переказі немає.
+        Нараховується на ваш рахунок через {FEE_UNDO_MINUTES} хвилин після позначки оплати етапу («Я оплатив(ла)» чи «Оплату отримано») або раніше, коли оплату підтверджено. Помилкову позначку можна скасувати, а незгоду оскаржити прямо в угоді. Сплатити можна будь-коли, до кінця кварталу плюс 14 днів. Гарантії платформи в прямому переказі немає.
       </ResponsiveHint>
     </dt>
     <dd className="tabular-nums">{formFeeAmount(totalUah, rateBp)}</dd>

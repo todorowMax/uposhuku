@@ -8,8 +8,9 @@ import type { Deal, DealStage, FeeDecision, FeeSide, StageFeeDispute } from "@/l
 import { feeFor, isStagePaid, stageBaseKop } from "./fees";
 import type { FeeTypes } from "./fees.types";
 
-/** Скільки після позначки її можна скасувати. Комісію записуємо, коли цей час минув (або раніше, за згодою другої сторони). */
-export const FEE_UNDO_MS = 30 * 60 * 1000;
+/** Скільки хвилин після позначки її можна скасувати. Комісію записуємо, коли цей час минув (або раніше, за згодою другої сторони). */
+export const FEE_UNDO_MINUTES = 30;
+export const FEE_UNDO_MS = FEE_UNDO_MINUTES * 60 * 1000;
 /** Скільки днів після запису комісії можна відкрити спір. */
 export const FEE_DISPUTE_DAYS = 14;
 export const FEE_DISPUTE_REASON_MIN = 10;
