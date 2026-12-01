@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const session = vi.hoisted(() => ({ user: null as { id: string; email: string } | null }));
 const bank = vi.hoisted(() => ({ create: vi.fn(), status: vi.fn(), verify: vi.fn() }));
 vi.mock("@/lib/server/auth", () => ({ getSessionUser: async () => session.user }));
-vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getInvoiceStatus: bank.status }));
+vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getFeeInvoiceStatus: bank.status }));
 vi.mock("@/lib/monobank/webhook", () => ({ verifyWebhookSignature: bank.verify }));
 vi.mock("@/lib/server/placement-paid", () => ({ announcePlacementPaid: vi.fn() }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), logServerError: vi.fn(), serverEvent: vi.fn() }));

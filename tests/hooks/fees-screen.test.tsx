@@ -15,6 +15,7 @@ vi.mock("@/lib/fees/client", async () => {
 
 import { FeesScreen } from "@/components/fees/fees-screen";
 import { feesReturnStore } from "@/components/fees/use-fees-return";
+import { ApiError } from "@/lib/auth/client";
 import { feesStore } from "@/lib/fees/client";
 
 const NBSP_RE = /\s/g;
@@ -109,6 +110,33 @@ describe("«Комісія платформи»: оплата в обробці"
     fireEvent.click(payButton() as HTMLElement);
     await waitFor(() => expect(checkButton()).not.toBeNull());
     expect(payButton()).toBeNull();
+  });
+
+  it.each([
+    ["борг лишився", base, true],
+    ["борг погашено", { ...base, balanceKop: 0, dueAt: null }, false],
+  ])("попередню оплату вже зараховано (%s): екран перечитує рахунок і показує успішну оплату", async (_name, fresh, payable) => {
+    api.loadFees.mockResolvedValueOnce(base).mockResolvedValue(fresh);
+    api.startFeePayment.mockRejectedValue(new ApiError("Попередню оплату зараховано.", "fee_already_paid"));
+    render(<FeesScreen />);
+    await waitFor(() => expect(payButton()).not.toBeNull());
+    fireEvent.click(payButton() as HTMLElement);
+    await waitFor(() => expect(statusText()).toContain("Оплату отримано"));
+    expect(api.loadFees).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(payButton() !== null).toBe(payable);
+    if (payable) expect((payButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("сервер відмовив, бо боргу вже немає: екран перечитує рахунок і прибирає «Сплатити»", async () => {
+    api.loadFees.mockResolvedValueOnce(base).mockResolvedValue({ ...base, balanceKop: 0, dueAt: null });
+    api.startFeePayment.mockRejectedValue(new ApiError("Боргу немає: платити нічого."));
+    render(<FeesScreen />);
+    await waitFor(() => expect(payButton()).not.toBeNull());
+    fireEvent.click(payButton() as HTMLElement);
+    await waitFor(() => expect(payButton()).toBeNull());
+    expect(api.loadFees).toHaveBeenCalledTimes(2);
+    expect(statusText()).not.toContain("Оплату отримано");
   });
 
   it("повернення зі сторінки банку кнопкою «назад» (bfcache) перечитує рахунок", async () => {

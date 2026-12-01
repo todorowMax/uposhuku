@@ -6,7 +6,7 @@
 
 import { and, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { feeInvoices } from "@/db/schema";
-import { getInvoiceStatus, MonobankError } from "@/lib/monobank/client";
+import { getFeeInvoiceStatus, MonobankError } from "@/lib/monobank/client";
 import { logServer } from "@/lib/telemetry/log";
 import { getDb } from "./db";
 import { readVar } from "./env";
@@ -39,7 +39,7 @@ export namespace FeeReconcileTypes {
  * (не знайдено), закриваємо: оплатити його вже не можна, а без цього він замикав би оплату назавжди.
  */
 export const syncFeeInvoice = async (row: FeeReconcileTypes.Row, now = Date.now()): Promise<FeeReconcileTypes.Sync> => {
-  const answer = await getInvoiceStatus(row.invoiceId).then(
+  const answer = await getFeeInvoiceStatus(row.invoiceId).then(
     (status) => ({ status }),
     (failed: unknown) => ({ failed }),
   );

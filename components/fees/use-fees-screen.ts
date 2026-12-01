@@ -3,10 +3,12 @@
 // components/fees/use-fees-screen.ts
 //
 // Логіка екрана «Комісія платформи»: свіжі дані за відкриттям, стан завантаження, оплата (рахунок у банку й перехід на його
-// сторінку), рахунок в обробці з повторною звіркою, результат повернення з банку.
+// сторінку), рахунок в обробці з повторною звіркою, результат повернення з банку чи вже зарахованої оплати.
 
 import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "@/lib/auth/client";
 import { checkFeeInvoice, feesOpenStore, feesStore, loadFees, startFeePayment } from "@/lib/fees/client";
+import { FEE_ALREADY_PAID_CODE } from "@/lib/fees/codes";
 import { debtKop, invoiceOutcome } from "@/lib/fees/view";
 import { useStore } from "@/lib/store";
 import { feesReturnStore } from "./use-fees-return";
@@ -53,9 +55,12 @@ export const useFeesScreen = () => {
       const { pageUrl } = await startFeePayment();
       window.location.assign(pageUrl);
     } catch (reason) {
-      setPayError(reason instanceof Error ? reason.message : "Не вдалося створити рахунок. Спробуйте ще раз.");
-      // Відмова могла бути через рахунок, який уже в обробці: перечитуємо, щоб його показати.
+      const alreadyPaid = reason instanceof ApiError && reason.code === FEE_ALREADY_PAID_CODE;
+      if (!alreadyPaid) setPayError(reason instanceof Error ? reason.message : "Не вдалося створити рахунок. Спробуйте ще раз.");
+      // Відмова могла бути через рахунок в обробці, уже зараховану оплату чи погашений борг: перечитуємо рахунок.
       await fetchFresh();
+      // Те саме, що після повернення з банку з оплаченим рахунком.
+      if (alreadyPaid) feesReturnStore.set("paid");
       setPaying(false);
     }
   };

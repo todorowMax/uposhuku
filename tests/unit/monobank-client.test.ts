@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBasket } from "@/lib/deals/basket";
 import { quoteStage } from "@/lib/deals/price";
-import { cancelInvoice, createInvoice, finalizeInvoice, getInvoiceStatus, listSplitReceivers, MonobankError, removeInvoice } from "@/lib/monobank/client";
+import { cancelInvoice, createInvoice, FEE_BANK_TIMEOUT_MS, finalizeInvoice, getFeeInvoiceStatus, getInvoiceStatus, listSplitReceivers, MonobankError, removeInvoice } from "@/lib/monobank/client";
+import { FEE_INVOICE_LOCK_MS } from "@/lib/server/fee-invoice-open";
 
 const basket = buildBasket(quoteStage(10_000, "ua"), { performer: "recv-p", platform: "recv-f" });
 
@@ -132,5 +133,53 @@ describe("клієнт Monobank", () => {
     delete process.env.MONOBANK_TOKEN;
     await expect(getInvoiceStatus("x")).rejects.toThrow(/MONOBANK_TOKEN/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("запити потоку комісії", () => {
+  const invoice = { amount: 100, reference: "fin_1", destination: "d", webHookUrl: "w", hold: false, basketOrder: [] };
+  /** Банк мовчить: запит завершує лише сигнал. */
+  const silent = (_url: string, init: RequestInit) =>
+    new Promise((_, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("статус комісії приймається без modifiedDate, а суворий статус (угода, розміщення) ні", async () => {
+    fetchMock.mockImplementation(() => respond(200, { invoiceId: "inv1", status: "success", amount: 100 }));
+    expect(await getFeeInvoiceStatus("inv1")).toEqual({ invoiceId: "inv1", status: "success", amount: 100 });
+    expect(lastCall().url).toContain("invoiceId=inv1");
+    expect(lastCall().headers["X-Token"]).toBe("test-token");
+    await expect(getInvoiceStatus("inv1")).rejects.toThrow();
+  });
+
+  it.each([
+    ["статус", () => getFeeInvoiceStatus("inv1")],
+    ["скасування", () => removeInvoice("inv1")],
+    ["новий рахунок", () => createInvoice({ ...invoice, timeoutMs: FEE_BANK_TIMEOUT_MS })],
+  ])("%s: чекаємо не довше 15 секунд", async (_name, call) => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => real(5));
+    fetchMock.mockImplementation(silent);
+    await expect(call()).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(timeout).toHaveBeenCalledWith(15_000);
+  });
+
+  it("заблокований прохід (статус, скасування, статус, новий рахунок) коротший за замок", () => {
+    expect(FEE_BANK_TIMEOUT_MS * 4).toBeLessThan(FEE_INVOICE_LOCK_MS);
+  });
+
+  it("безпечна угода й розміщення лишаються без обмеження часу", async () => {
+    process.env.MONOBANK_SPLIT_TOKEN = "split-token";
+    fetchMock.mockImplementation(() => respond(200, { invoiceId: "i", pageUrl: "p", status: "success", amount: 1, modifiedDate: "d", list: [] }));
+    await createInvoice(invoice);
+    await getInvoiceStatus("i");
+    await finalizeInvoice({ invoiceId: "i" });
+    await cancelInvoice({ invoiceId: "i" });
+    await listSplitReceivers();
+    expect(fetchMock.mock.calls).toHaveLength(5);
+    for (const [, init] of fetchMock.mock.calls as [string, RequestInit][]) expect(init.signal).toBeUndefined();
+    delete process.env.MONOBANK_SPLIT_TOKEN;
   });
 });

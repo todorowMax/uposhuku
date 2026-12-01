@@ -13,6 +13,8 @@ import { readVar } from "@/lib/server/env";
 const API_BASE = "https://api.monobank.ua";
 /** Назву мають передавати в кожному рахунку (вимога банку). */
 const CMS = "findlyfy";
+/** Скільки чекаємо банк у потоці комісії: статус, скасування, статус і новий рахунок разом коротші за замок (lib/server/fee-invoice-open.ts). */
+export const FEE_BANK_TIMEOUT_MS = 15_000;
 
 export class MonobankError extends Error {
   readonly status: number;
@@ -73,6 +75,13 @@ export const invoiceStatusResponse = z.object({
 });
 export type InvoiceStatusResponse = z.infer<typeof invoiceStatusResponse>;
 
+/**
+ * Статус рахунку комісії: банк інколи відповідає без `modifiedDate`, і така відповідь не має читатися як «банк
+ * недоступний». Вебхук, безпечна угода й розміщення лишаються на суворій схемі.
+ */
+const feeInvoiceStatusResponse = invoiceStatusResponse.extend({ modifiedDate: z.string().optional() });
+export type FeeInvoiceStatusResponse = z.infer<typeof feeInvoiceStatusResponse>;
+
 const created = z.object({ invoiceId: z.string(), pageUrl: z.string() });
 const receiverList = z.object({ list: z.array(z.object({ id: z.string(), edrpou: z.string(), name: z.string() })) });
 /** Отримувач розщеплення (сабмерчант), як його знає банк. ІПН (edrpou) зіставляємо з виконавцем. */
@@ -116,12 +125,15 @@ export interface CreateInvoiceInput {
   /** Термінал; без значення plain. Безпечна угода йде через split. */
   terminal?: Terminal;
   basketOrder: InvoiceItem[];
+  /** Скільки чекати банк; без значення запит без обмеження. Задає лише потік комісії. */
+  timeoutMs?: number;
 }
 
 export const createInvoice = (input: CreateInvoiceInput): Promise<{ invoiceId: string; pageUrl: string }> =>
   request("/api/merchant/invoice/create", created, {
     terminal: input.terminal,
     method: "POST",
+    ...(input.timeoutMs ? { signal: AbortSignal.timeout(input.timeoutMs) } : {}),
     body: JSON.stringify({
       amount: input.amount,
       ccy: 980,
@@ -134,6 +146,10 @@ export const createInvoice = (input: CreateInvoiceInput): Promise<{ invoiceId: s
 
 export const getInvoiceStatus = (invoiceId: string, terminal: Terminal = "plain"): Promise<InvoiceStatusResponse> =>
   request(`/api/merchant/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`, invoiceStatusResponse, { method: "GET", terminal });
+
+/** Статус рахунку комісії (звичайний термінал): `modifiedDate` може не прийти, чекаємо не довше `FEE_BANK_TIMEOUT_MS`. */
+export const getFeeInvoiceStatus = (invoiceId: string): Promise<FeeInvoiceStatusResponse> =>
+  request(`/api/merchant/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`, feeInvoiceStatusResponse, { method: "GET", signal: AbortSignal.timeout(FEE_BANK_TIMEOUT_MS) });
 
 /**
  * Фіналізація холду. Без `amount` і `items` списується вся сума. Для частини
@@ -160,7 +176,7 @@ export const cancelInvoice = (input: { invoiceId: string; extRef?: string; amoun
  * (https://monobank.ua/api-docs/acquiring/methods/ia/post--api--merchant--invoice--remove).
  */
 export const removeInvoice = async (invoiceId: string): Promise<void> => {
-  await request("/api/merchant/invoice/remove", z.object({}), { method: "POST", body: JSON.stringify({ invoiceId }) });
+  await request("/api/merchant/invoice/remove", z.object({}), { method: "POST", body: JSON.stringify({ invoiceId }), signal: AbortSignal.timeout(FEE_BANK_TIMEOUT_MS) });
 };
 
 /** Сабмерчанти, яких банк додав нам для розщеплення. У тестовому середовищі id змінюються при кожному запиті. */

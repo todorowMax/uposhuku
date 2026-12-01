@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const session = vi.hoisted(() => ({ user: null as { id: string; email: string } | null }));
 const bank = vi.hoisted(() => ({ create: vi.fn(), status: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/server/auth", () => ({ getSessionUser: async () => session.user }));
-vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getInvoiceStatus: bank.status, removeInvoice: bank.remove }));
+vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getFeeInvoiceStatus: bank.status, removeInvoice: bank.remove }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), logServerError: vi.fn(), serverEvent: vi.fn() }));
 
 import { GET as CHECK } from "@/app/api/fees/invoices/[id]/route";
@@ -68,6 +68,11 @@ const debtor = async (): Promise<string> => {
   session.user = { id: userId, email: `${userId}@example.com` };
   return userId;
 };
+/** Ще одне нарахування на `AMOUNT`: борг лишається й після оплати одного рахунку. */
+const addDebt = async (userId: string) => {
+  counter += 1;
+  await getDb().insert(feeEntries).values({ id: `fee_more_${counter}`, userId, kind: "accrual", amount: AMOUNT, dealId: `deal-more-${counter}`, stageId: "s1", rateBp: 500, baseAmount: AMOUNT * 20, createdBy: "system", createdAt: Date.now() - 60_000 });
+};
 const open = async (userId: string, age = 60_000) => {
   counter += 1;
   return createFeeInvoice({ id: `fin_open_${counter}`, userId, amountKop: AMOUNT, invoiceId: `old-${counter}` }, Date.now() - age);
@@ -103,10 +108,65 @@ describe("A. перед новим рахунком розбираємо нез�
     const old = await open(userId);
     states.set(old.invoiceId, answer(old.invoiceId, "success"));
     const response = await pay();
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "fee_already_paid" });
     expect((await feeAccount(userId)).balanceKop).toBe(0);
     expect(bank.create).not.toHaveBeenCalled();
     expect(bank.remove).not.toHaveBeenCalled();
+  });
+
+  it("старий рахунок оплачено, а борг лишився: 409 fee_already_paid, нового рахунку немає; далі можна платити решту", async () => {
+    const userId = await debtor();
+    await addDebt(userId);
+    const old = await open(userId);
+    states.set(old.invoiceId, answer(old.invoiceId, "success"));
+    const response = await pay();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "fee_already_paid", detail: expect.stringContaining("зараховано") });
+    expect((await feeAccount(userId)).balanceKop).toBe(AMOUNT);
+    expect(bank.create).not.toHaveBeenCalled();
+    expect((await pay()).status).toBe(201);
+  });
+
+  it.each([
+    ["скасування не вдалося", () => Promise.reject(new MonobankError("Monobank → 400", 400, null))],
+    ["скасування пройшло", () => Promise.resolve({})],
+  ])("вебхук зарахував рахунок, поки ми його закривали (%s): 409 fee_already_paid", async (_name, removal) => {
+    const userId = await debtor();
+    await addDebt(userId);
+    const old = await open(userId);
+    bank.remove.mockImplementation(async () => {
+      states.set(old.invoiceId, answer(old.invoiceId, "success", T2));
+      await applyFeeInvoiceStatus(answer(old.invoiceId, "success", T2));
+      return removal();
+    });
+    const response = await pay();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "fee_already_paid" });
+    expect(bank.create).not.toHaveBeenCalled();
+  });
+
+  it("вебхук зарахував уже закритий рахунок, поки розбирали наступний: 409 fee_already_paid", async () => {
+    const userId = await debtor();
+    await addDebt(userId);
+    const first = await open(userId, 120_000);
+    const second = await open(userId);
+    bank.remove.mockImplementation(async (invoiceId: string) => {
+      if (invoiceId === second.invoiceId) await applyFeeInvoiceStatus(answer(first.invoiceId, "success", T2));
+      return {};
+    });
+    const response = await pay();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "fee_already_paid" });
+    expect(bank.create).not.toHaveBeenCalled();
+  });
+
+  it("success з чужою сумою не зараховано, тож і не називаємо оплаченим", async () => {
+    const userId = await debtor();
+    const old = await open(userId);
+    states.set(old.invoiceId, { ...answer(old.invoiceId, "success"), amount: AMOUNT - 1 });
+    expect((await pay()).status).toBe(201);
+    expect((await feeAccount(userId)).balanceKop).toBe(AMOUNT);
   });
 
   it("банк уже обробляє рахунок, який у нас ще created: 409, нічого не чіпаємо", async () => {

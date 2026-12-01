@@ -8,7 +8,7 @@ const session = vi.hoisted(() => ({ user: null as { id: string; email: string } 
 const bank = vi.hoisted(() => ({ create: vi.fn(), status: vi.fn(), remove: vi.fn(async () => ({})) }));
 const log = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/auth", () => ({ getSessionUser: async () => session.user }));
-vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getInvoiceStatus: bank.status, removeInvoice: bank.remove }));
+vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getFeeInvoiceStatus: bank.status, removeInvoice: bank.remove }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: log, logServerError: vi.fn(), serverEvent: vi.fn() }));
 
 import { GET as FEES } from "@/app/api/fees/route";

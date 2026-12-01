@@ -1,12 +1,14 @@
 // POST /api/fees/invoice {amountKop?} — рахунок Monobank на оплату комісії за фактом. Без суми беремо весь борг;
 // з сумою: від 100 ₴ і не більше за борг. Платіжний рахунок у людини один: попередні незавершені спершу розбираємо
 // з банком (lib/server/fee-invoice-open.ts). Поки банк обробляє попередній, новий не створюємо (409
-// `fee_invoice_pending`), банк не відповів: 502. Оплату в журнал пише лише вебхук з підписом (/api/monobank/webhook)
+// `fee_invoice_pending`), попередній виявився оплаченим: теж без нового (409 `fee_already_paid`), банк не відповів
+// (зокрема за `FEE_BANK_TIMEOUT_MS`): 502. Оплату в журнал пише лише вебхук з підписом (/api/monobank/webhook)
 // або звірка після success.
 
 import { problem, readJson } from "@/lib/api/problem";
+import { FEE_ALREADY_PAID_CODE } from "@/lib/fees/codes";
 import { MIN_FEE_PAYMENT_KOP } from "@/lib/fees/fees";
-import { createInvoice, MonobankError } from "@/lib/monobank/client";
+import { createInvoice, FEE_BANK_TIMEOUT_MS, MonobankError } from "@/lib/monobank/client";
 import { getSessionUser } from "@/lib/server/auth";
 import { readVar } from "@/lib/server/env";
 import { clearFeeBankFailure, noteFeeBankFailure } from "@/lib/server/fee-bank-down";
@@ -36,15 +38,21 @@ const bankSilent = async (userId: string) => {
 };
 const conflict = (title: string, detail: string, code: string) => problem(409, title, detail, "about:blank", code);
 
+/** Розбирає попередні незавершені рахунки: відповідь, коли новий створювати не можна, інакше null. */
+const refusedByPrevious = async (userId: string): Promise<Response | null> => {
+  const unfinished = await listUnfinishedFeeInvoices(userId);
+  if (unfinished.length === 0) return null;
+  if (!readVar("MONOBANK_TOKEN")) return noToken();
+  const outcome = await closeFeeInvoices(unfinished);
+  if (outcome === "pending") return conflict("Оплата в обробці", "Банк ще не підтвердив попередню оплату. Перевірте її статус, перш ніж платити повторно.", "fee_invoice_pending");
+  if (outcome === "paid") return conflict("Оплату зараховано", "Попередню оплату зараховано. Новий рахунок не створено.", FEE_ALREADY_PAID_CODE);
+  return outcome === "unavailable" ? bankSilent(userId) : null;
+};
+
 /** Новий рахунок; викликається під замком, тож паралельний запит сюди не зайде. */
 const openInvoice = async (request: Request, userId: string): Promise<Response> => {
-  const unfinished = await listUnfinishedFeeInvoices(userId);
-  if (unfinished.length > 0) {
-    if (!readVar("MONOBANK_TOKEN")) return noToken();
-    const outcome = await closeFeeInvoices(unfinished);
-    if (outcome === "pending") return conflict("Оплата в обробці", "Банк ще не підтвердив попередню оплату. Перевірте її статус, перш ніж платити повторно.", "fee_invoice_pending");
-    if (outcome === "unavailable") return bankSilent(userId);
-  }
+  const refused = await refusedByPrevious(userId);
+  if (refused) return refused;
   // Борг читаємо після звірки: попередній рахунок міг щойно виявитися оплаченим.
   const body = await readJson(request);
   const amountKop = pickAmount(body?.amountKop, (await feeAccount(userId)).balanceKop);
@@ -59,6 +67,7 @@ const openInvoice = async (request: Request, userId: string): Promise<Response> 
     invoice = await createInvoice({
       amount: amountKop,
       hold: false,
+      timeoutMs: FEE_BANK_TIMEOUT_MS,
       reference: id,
       destination: "Комісія платформи Findlyfy",
       webHookUrl: `${origin}/api/monobank/webhook`,

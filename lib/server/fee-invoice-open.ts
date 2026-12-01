@@ -15,8 +15,8 @@ import { expireFeeInvoice, getFeeInvoice, PENDING_STATUSES, UNFINISHED_STATUSES,
 export const FEE_INVOICE_LOCK_MS = 2 * 60_000;
 
 export namespace FeeInvoiceOpenTypes {
-  /** `clear`: старий рахунок платежу вже не прийме; `pending`: банк обробляє гроші; `unavailable`: банк не відповів. */
-  export type Outcome = "clear" | "pending" | "unavailable";
+  /** `clear`: старий рахунок платежу вже не прийме; `paid`: його оплачено й зараховано; `pending`: банк обробляє гроші; `unavailable`: банк не відповів. */
+  export type Outcome = "clear" | "paid" | "pending" | "unavailable";
   export type Locked<T> = { busy: true } | { busy: false; value: T };
 }
 
@@ -41,11 +41,15 @@ const unavailable = (invoice: FeeInvoice, error: unknown): "unavailable" => {
   return "unavailable";
 };
 
+/** `success` без зарахування (банк назвав іншу суму) оплаченим не вважаємо. */
+const isPaid = (invoice: FeeInvoice | null): boolean => invoice?.status === "success" && invoice.paidAt !== null;
+
 /** Що з рахунком у нас після звірки: null, коли він ще `created`. */
-const settled = async (invoice: FeeInvoice): Promise<"clear" | "pending" | null> => {
-  const status = (await getFeeInvoice(invoice.id, invoice.userId))?.status;
-  if (!status || !UNFINISHED_STATUSES.includes(status)) return "clear";
-  return PENDING_STATUSES.includes(status) ? "pending" : null;
+const settled = async (invoice: FeeInvoice): Promise<"clear" | "paid" | "pending" | null> => {
+  const current = await getFeeInvoice(invoice.id, invoice.userId);
+  if (isPaid(current)) return "paid";
+  if (!current || !UNFINISHED_STATUSES.includes(current.status)) return "clear";
+  return PENDING_STATUSES.includes(current.status) ? "pending" : null;
 };
 
 const closeInvoice = async (invoice: FeeInvoice, now: number): Promise<FeeInvoiceOpenTypes.Outcome> => {
@@ -70,11 +74,15 @@ const closeInvoice = async (invoice: FeeInvoice, now: number): Promise<FeeInvoic
   return (await settled(invoice)) ?? "unavailable";
 };
 
-/** Розбирає всі незавершені рахунки людини; зупиняється на першому, через який новий створювати не можна. */
+/**
+ * Розбирає всі незавершені рахунки людини; зупиняється на першому, через який новий створювати не можна. Наприкінці
+ * перечитує всі: вебхук міг зарахувати вже закритий рахунок, поки розбирали наступні.
+ */
 export const closeFeeInvoices = async (invoices: FeeInvoice[], now = Date.now()): Promise<FeeInvoiceOpenTypes.Outcome> => {
   for (const invoice of invoices) {
     const outcome = await closeInvoice(invoice, now);
     if (outcome !== "clear") return outcome;
   }
-  return "clear";
+  const current = await Promise.all(invoices.map((invoice) => getFeeInvoice(invoice.id, invoice.userId)));
+  return current.some(isPaid) ? "paid" : "clear";
 };

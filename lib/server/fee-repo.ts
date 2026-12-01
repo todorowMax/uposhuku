@@ -6,13 +6,13 @@
 // Записи ідемпотентні: унікальні індекси для нарахування й оплати, виведений з рахунку id для повернення.
 // Цей файл не імпортує deal-repo: той імпортує його.
 
-import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { deals, feeDisputes, feeEntries, feeInvoices, users } from "@/db/schema";
 import { balanceOf, POSTPAID_FEE_BP } from "@/lib/fees/fees";
 import type { FeeTypes } from "@/lib/fees/fees.types";
 import { accrualKey, dueDateOf, VOID_ENTRY_PREFIX, type DueEntry } from "@/lib/fees/due";
 import type { Deal, DealDraft } from "@/lib/deals/types";
-import type { InvoiceStatusResponse } from "@/lib/monobank/client";
+import type { FeeInvoiceStatusResponse, InvoiceStatusResponse } from "@/lib/monobank/client";
 import { logServer } from "@/lib/telemetry/log";
 import { getDb } from "./db";
 import { featureEnabledFor } from "./features";
@@ -121,10 +121,12 @@ export interface FeeInvoice {
   /** Копійки. */
   amount: number;
   status: string;
+  /** Коли оплату зараховано; null, поки банк її не підтвердив. */
+  paidAt: number | null;
   createdAt: number;
 }
 
-const toInvoice = (row: typeof feeInvoices.$inferSelect): FeeInvoice => ({ id: row.id, userId: row.userId, invoiceId: row.invoiceId, amount: row.amount, status: row.status, createdAt: row.createdAt });
+const toInvoice = (row: typeof feeInvoices.$inferSelect): FeeInvoice => ({ id: row.id, userId: row.userId, invoiceId: row.invoiceId, amount: row.amount, status: row.status, paidAt: row.paidAt, createdAt: row.createdAt });
 
 /** Наш id рахунку відомий до виклику банку: він іде в `reference` і в `redirectUrl`. */
 export const newFeeInvoiceId = () => `fin_${crypto.randomUUID().slice(0, 8)}`;
@@ -183,29 +185,57 @@ export interface AppliedFeeInvoice {
 }
 
 /**
+ * Рядки, які може змінити відповідь без `modifiedDate`: порядок подій за нею не визначити, тож вирішує наш статус.
+ * `success` із нашою сумою зараховує будь-який рахунок, крім уже оплаченого чи повернутого; `failure` й `expired`
+ * закривають лише незавершений; `processing` і `hold` рухають лише `created`; `reversed` повторювати безпечно, бо
+ * коригування має сталий id. null: така відповідь нічого не міняє.
+ */
+const undatedTarget = (status: FeeInvoiceStatusResponse["status"], confirmsPayment: boolean, id: string) => {
+  const own = eq(feeInvoices.id, id);
+  if (status === "reversed") return own;
+  if (confirmsPayment) return and(own, notInArray(feeInvoices.status, ["success", "reversed"]));
+  if (status === "failure" || status === "expired") return and(own, inArray(feeInvoices.status, UNFINISHED_STATUSES));
+  if (PENDING_STATUSES.includes(status)) return and(own, eq(feeInvoices.status, "created"));
+  return null;
+};
+
+/**
+ * Рядки, які може змінити подія з `modifiedDate`: новіша за збережену, а за однакової лише кінець незавершеного.
+ * Підсумки назад не повертаються, хай яка дата: повернутий рахунок не стає оплаченим, а `success` і `reversed` не
+ * змінює жодна проміжна подія чи відмова. Дата не рятує, бо відповідь без неї збережену дату не посуває.
+ */
+const datedTarget = ({ status, modifiedDate }: InvoiceStatusResponse, confirmsPayment: boolean, id: string) => {
+  const closes = confirmsPayment || status === "failure" || status === "expired";
+  const sameSecondClose = closes ? and(eq(feeInvoices.modifiedDate, modifiedDate), inArray(feeInvoices.status, UNFINISHED_STATUSES)) : undefined;
+  const kept = status === "reversed" ? [] : status === "success" ? ["reversed"] : ["success", "reversed"];
+  const newer = or(isNull(feeInvoices.modifiedDate), lt(feeInvoices.modifiedDate, modifiedDate), sameSecondClose);
+  return and(eq(feeInvoices.id, id), notInArray(feeInvoices.status, kept), newer);
+};
+
+/**
  * Застосовує статус від банку (вебхук чи звірка). null, якщо рахунок не комісійний. Подія, старіша за збережену,
  * нічого не міняє; за однакової `modifiedDate` приймаємо лише кінець незавершеного рахунку: оплату з сумою банку,
  * що збігається з нашою, або `failure` чи `expired`, інакше такий рахунок замикав би оплату. Оплату в журнал пише лише `success` із такою сумою, на фактичну суму (`finalAmount`,
  * інакше `amount`). `reversed` зарахованого рахунку пише коригування на ту саму суму, а оплату в журналі лишає.
  * Інші статуси лише оновлюють рахунок. Запис у журнал і оновлення статусу йдуть одним batch, а повтор спиняють
- * унікальний індекс оплати по `invoice_id` та id повернення, виведений з рахунку.
+ * унікальний індекс оплати по `invoice_id` та id повернення, виведений з рахунку. Відповідь без `modifiedDate` (лише
+ * зі звірки) застосовується за правилами `undatedTarget`, `success` із чужою сумою нічого не міняє, збережена дата
+ * лишається.
  */
-export const applyFeeInvoiceStatus = async (status: InvoiceStatusResponse, now = Date.now()): Promise<AppliedFeeInvoice | null> => {
+export const applyFeeInvoiceStatus = async (status: FeeInvoiceStatusResponse, now = Date.now()): Promise<AppliedFeeInvoice | null> => {
   const db = getDb();
   const [row] = await db.select().from(feeInvoices).where(eq(feeInvoices.invoiceId, status.invoiceId)).limit(1);
   if (!row) return null;
   const idle = { credited: false, userId: row.userId, amountKop: 0 };
   const confirmsPayment = status.status === "success" && status.amount === row.amount;
-  const closes = confirmsPayment || status.status === "failure" || status.status === "expired";
-  const sameSecondClose = closes ? and(eq(feeInvoices.modifiedDate, status.modifiedDate), inArray(feeInvoices.status, UNFINISHED_STATUSES)) : undefined;
   // Перевіряємо рядок під час запису: після читання його міг оновити вебхук або звірка.
-  const canApply = and(
-    eq(feeInvoices.id, row.id),
-    or(isNull(feeInvoices.modifiedDate), lt(feeInvoices.modifiedDate, status.modifiedDate), sameSecondClose),
-  );
+  const { modifiedDate } = status;
+  const canApply = modifiedDate === undefined ? undatedTarget(status.status, confirmsPayment, row.id) : datedTarget({ ...status, modifiedDate }, confirmsPayment, row.id);
+  if (!canApply) return idle;
+  // `modifiedDate: undefined` drizzle у запит не бере, тож відповідь без дати не стирає збережену.
   const update = db
     .update(feeInvoices)
-    .set({ status: status.status, modifiedDate: status.modifiedDate, ...(confirmsPayment ? { paidAt: now } : {}) })
+    .set({ status: status.status, modifiedDate, ...(confirmsPayment ? { paidAt: now } : {}) })
     .where(canApply);
   if (status.status === "reversed") {
     // Ненульовий залишок означає, що повернули не все, а точну суму повернення ми з відповіді банку не перевіряли:
