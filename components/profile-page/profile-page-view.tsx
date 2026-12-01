@@ -4,12 +4,16 @@ import { ProfilePageReviews } from "@/components/profile-page/parts/profile-page
 import { ProfilePageWorks } from "@/components/profile-page/parts/profile-page-works";
 import { initialsOf } from "@/components/profile-page/utils";
 import { SiteShell, pageLinkClass } from "@/components/site-page/site-shell";
-import { performerLinkHref } from "@/lib/map/deep-link";
+import { EDIT_PROFILE_HREF, performerLinkHref } from "@/lib/map/deep-link";
 import type { PublicProfile } from "@/lib/profile/public";
 import { catalogPath } from "@/lib/seo/catalog";
 
 export namespace ProfilePageViewTypes {
-  export type Props = { profile: PublicProfile };
+  export type Props = {
+    profile: PublicProfile;
+    /** Сторінку відкрив власник профілю: замість «Описати задачу» (собі) кнопка редагування. */
+    mine?: boolean;
+  };
 }
 
 const MONTHS = (count: number) => (count < 1 ? "менше місяця" : `${count} міс.`);
@@ -19,7 +23,7 @@ const MONTHS = (count: number) => (count < 1 ? "менше місяця" : `${co
  * каталог), роботи й відгуки. Рендериться на сервері без карти й MapLibre. Із самої карти профіль відкривається
  * вікном поверх неї (app/(map)/@modal/(.)p/[id]).
  */
-export const ProfilePageView = ({ profile }: ProfilePageViewTypes.Props) => (
+export const ProfilePageView = ({ profile, mine = false }: ProfilePageViewTypes.Props) => (
   <SiteShell skipLabel="Перейти до профілю">
     <article className="grid gap-6">
       <header className="flex items-start gap-4">
@@ -54,8 +58,13 @@ export const ProfilePageView = ({ profile }: ProfilePageViewTypes.Props) => (
       </dl>
 
       <p>
-        <Link href={performerLinkHref(profile.id)} className="auth-primary w-full px-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto">
-          Описати задачу на карті
+        <Link
+          href={mine ? EDIT_PROFILE_HREF : performerLinkHref(profile.id)}
+          // Параметр читає карта один раз під час завантаження; наперед її не вантажимо.
+          prefetch={mine ? false : undefined}
+          className="auth-primary w-full px-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto"
+        >
+          {mine ? "Редагувати профіль" : "Описати задачу на карті"}
         </Link>
       </p>
 

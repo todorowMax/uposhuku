@@ -16,7 +16,9 @@ import type { TouchSheetsTypes } from "@/components/maplibre/use-touch-sheets";
 import { useTouchSheets } from "@/components/maplibre/use-touch-sheets";
 import { usePinHover } from "@/components/maplibre/use-pin-hover";
 import { PerformerAbout } from "@/components/maplibre/performer-about";
-import { AVATAR_ATLAS, AVATAR_COUNT, PORTRAIT_SIZE, createPortraitCanvas, drawPortrait } from "@/lib/map/portrait";
+import { PORTRAIT_SIZE, createPortraitCanvas, drawPortrait } from "@/lib/map/portrait";
+import { CLUSTER_IMAGE_ID, clusterFaces, personFace } from "@/lib/map/cluster-faces";
+import { useRespondingPerformers } from "@/components/maplibre/use-responding-performers";
 import { FONT_BOLD, UKRAINE_TRACE_RING, buildMapStyle } from "@/lib/maplibre/style";
 import { DETAIL_ZOOM } from "@/lib/maplibre/static";
 import { CITIES } from "@/lib/map/cities";
@@ -152,31 +154,13 @@ function ProfileStats({ performer, compact = false }: { performer: Performer; co
 }
 
 /**
- * Хто в групі, одним рядком: кожна людина — три символи, рівень і номер
- * обличчя («30a»; від 16 — власні фото профілів). Рядок складає сама кластеризація MapLibre
- * (clusterProperties), тож у групі видно саме тих, хто в ній є, а не
- * випадкові обличчя: розкрив групу — побачив тих самих людей.
- */
-const personFace = (performer: Performer) => `${performer.tier}${performer.avatarIndex.toString(16).padStart(2, "0")}`;
-
-/** Обличчя для картинки групи: спершу вищий рівень розміщення, без повторів. */
-const clusterFaces = (faces: string) => {
-  const people: { tier: number; avatar: number }[] = [];
-  for (let index = 0; index + 2 < faces.length; index += 3) {
-    people.push({ tier: Number(faces[index]), avatar: parseInt(faces.slice(index + 1, index + 3), 16) });
-  }
-  const unique = [...new Set(people.sort((a, b) => b.tier - a.tier).map((person) => person.avatar))];
-  return { count: people.length, avatars: unique.slice(0, 5) };
-};
-
-/**
  * Група без підкладки: до трьох портретів упритул і кілька маленьких облич
  * та крапок довкола, ніби компанія розходиться. Число людей — у білому
  * кружечку збоку. Найбільший портрет — у того, хто вище в розміщенні.
  * Малюємо на вимогу, бо картинка залежить від складу групи.
  */
-const createClusterImage = (source: HTMLImageElement, faces: string, resolution = 1, requestCount = 0) => {
-  const { count, avatars } = clusterFaces(faces);
+const createClusterImage = (faces: string, resolution = 1, requestCount = 0) => {
+  const { count, portraits } = clusterFaces(faces);
   const width = CLUSTER_W;
   const height = CLUSTER_H;
   const canvas = document.createElement("canvas");
@@ -193,7 +177,7 @@ const createClusterImage = (source: HTMLImageElement, faces: string, resolution 
     context.arc(x, y, radius + ring, 0, Math.PI * 2);
     context.fill();
     context.restore();
-    drawPortrait(context, source, index, x, y, radius);
+    drawPortrait(context, index, { x, y, radius });
   };
   const dot = (x: number, y: number, radius: number) => {
     context.fillStyle = "rgba(255, 255, 255, .92)";
@@ -205,7 +189,7 @@ const createClusterImage = (source: HTMLImageElement, faces: string, resolution 
     context.stroke();
   };
 
-  if (!avatars.length && requestCount) {
+  if (!portraits.length && requestCount) {
     context.fillStyle = "#ffffff";
     context.beginPath();
     context.arc(80, 70, 31, 0, Math.PI * 2);
@@ -226,20 +210,20 @@ const createClusterImage = (source: HTMLImageElement, faces: string, resolution 
   }
 
   // Облич не більше, ніж людей: двоє — це два портрети, а не три.
-  const main = Math.min(avatars.length, 3);
-  const small = Math.min(avatars.length - main, count >= 5 ? 2 : count === 4 ? 1 : 0);
+  const main = Math.min(portraits.length, 3);
+  const small = Math.min(portraits.length - main, count >= 5 ? 2 : count === 4 ? 1 : 0);
   // Крапки й маленькі обличчя — ті, хто «відходить» від групи.
   if (count >= 6) {
     dot(18, 58, 4);
     dot(142, 34, 3.5);
     dot(50, 126, 3);
   }
-  if (small >= 1) face(avatars[3], 26, 94, 10, 2.5);
-  if (small >= 2) face(avatars[4], 136, 88, 9, 2.5);
+  if (small >= 1) face(portraits[3], 26, 94, 10, 2.5);
+  if (small >= 2) face(portraits[4], 136, 88, 9, 2.5);
   // Головні портрети: перший у списку — найбільший і спереду.
-  if (main >= 2) face(avatars[1], 58, 56, 24, 3.5);
-  if (main >= 3) face(avatars[2], 104, 50, 20, 3.5);
-  face(avatars[0], 84, 94, 27, 3.5);
+  if (main >= 2) face(portraits[1], 58, 56, 24, 3.5);
+  if (main >= 3) face(portraits[2], 104, 50, 20, 3.5);
+  face(portraits[0], 84, 94, 27, 3.5);
 
   // Число — лише коли людей більше, ніж облич на картинці.
   if (count > main + small) {
@@ -461,7 +445,7 @@ const toPeople = (performers: Performer[], requests: MapRequest[] = []): Feature
       avatar: `avatar-${performer.avatarIndex}`,
       size: tierPx(performer) / PORTRAIT_LOGICAL,
       rank: performer.tier,
-      face: personFace(performer),
+      face: personFace(performer.tier, performer.avatarIndex),
     },
   })), ...requestFeatures(requests).features],
 });
@@ -489,7 +473,6 @@ export default function MapLibreScene() {
   const openProfile = useOpenProfile();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const avatarAtlasRef = useRef<HTMLImageElement | null>(null);
   const farZoomRef = useRef(5);
   const minZoomRef = useRef(MIN_ZOOM);
   /** Стартовий кадр: від нього рахуються межі руху. До завантаження — центр України. */
@@ -535,30 +518,7 @@ export default function MapLibreScene() {
   const activeRequest = useActiveRequest();
   const mapOffers = useStore(offersMapStore);
   const hoveredOffer = useStore(hoveredOfferStore);
-  const respondingPerformers = useMemo(() => {
-    if (activeRequest?.status !== "open" || mapOffers.requestId !== activeRequest.id) return [];
-    const existing = new Set(performers.map((performer) => performer.id));
-    return mapOffers.responses.flatMap((response): Performer[] => {
-      if (existing.has(response.performerId)) return [];
-      const city = CITIES.find((item) => item.name === response.cityName);
-      if (!city) return [];
-      return [{
-        id: response.performerId,
-        cityId: city.id,
-        lat: city.lat,
-        lng: city.lng,
-        online: false,
-        tier: Math.max(1, Math.min(6, response.tier)) as PlacementTier,
-        tags: [],
-        bio: "",
-        works: [],
-        photo: response.photo,
-        avatarIndex: response.avatarIndex,
-        name: response.name,
-        specialty: response.specialty,
-      }];
-    });
-  }, [activeRequest?.id, activeRequest?.status, mapOffers, performers]);
+  const respondingPerformers = useRespondingPerformers({ performers, activeRequest, offers: mapOffers });
   const mapPeople = useMemo(() => [...performers, ...respondingPerformers], [performers, respondingPerformers]);
   const mapPeopleRef = useRef(mapPeople);
   mapPeopleRef.current = mapPeople;
@@ -727,25 +687,13 @@ export default function MapLibreScene() {
       homeRef.current = { lng: home.lng, lat: home.lat, zoom: farZoomRef.current };
       map.setMinZoom(minZoomRef.current);
 
-      const source = new Image();
-      source.src = AVATAR_ATLAS;
-      await source.decode();
       await document.fonts.ready;
-      avatarAtlasRef.current = source;
-      for (let index = 0; index < AVATAR_COUNT; index++) {
-        const canvas = createPortraitCanvas(source, index);
-        const context = canvas.getContext("2d");
-        if (!context) continue;
-        map.addImage(`avatar-${index}`, context.getImageData(0, 0, canvas.width, canvas.height), {
-          pixelRatio: PORTRAIT_RATIO,
-        });
-      }
-      // Картинка групи залежить від складу, а власні фото профілів з'являються
-      // вже після старту, тож малюємо їх, коли MapLibre попросить.
+      // Картинка групи залежить від складу, а фото профілів з'являються вже
+      // після старту, тож портрети й групи малюємо, коли MapLibre попросить.
       map.setMissingStyleImageResolver((id) => {
         const portrait = /^avatar-(\d+)$/.exec(id);
         if (portrait && !map.hasImage(id)) {
-          const canvas = createPortraitCanvas(source, Number(portrait[1]));
+          const canvas = createPortraitCanvas(Number(portrait[1]));
           const context = canvas.getContext("2d");
           if (context) map.addImage(id, context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: PORTRAIT_RATIO });
           return;
@@ -758,9 +706,9 @@ export default function MapLibreScene() {
           if (context) map.addImage(id, context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: PIN_RATIO });
           return;
         }
-        const match = /^cluster-((?:[1-6][0-9a-f]{2})*)-(\d+)$/.exec(id);
+        const match = CLUSTER_IMAGE_ID.exec(id);
         if (!match || map.hasImage(id)) return;
-        const canvas = createClusterImage(source, match[1], 1, Number(match[2]));
+        const canvas = createClusterImage(match[1], 1, Number(match[2]));
         const context = canvas.getContext("2d");
         if (context) map.addImage(id, context.getImageData(0, 0, CLUSTER_W, CLUSTER_H), { pixelRatio: CLUSTER_RATIO });
       });
@@ -1269,11 +1217,11 @@ export default function MapLibreScene() {
           height = (CLUSTER_H / CLUSTER_RATIO) * scale;
           const faces = String(feature.properties?.faces ?? "");
           const requests = Number(feature.properties?.requests ?? 0);
-          lensImage.src = lensUrl(`cluster-${faces}-${requests}`, () => createClusterImage(source, faces, 2, requests));
+          lensImage.src = lensUrl(`cluster-${faces}-${requests}`, () => createClusterImage(faces, 2, requests));
         } else {
           width = height = Number(feature.properties?.size ?? 1) * PORTRAIT_LOGICAL * scale;
           const avatar = String(feature.properties?.avatar ?? "avatar-0");
-          lensImage.src = lensUrl(avatar, () => createPortraitCanvas(source, Number(avatar.slice(7))));
+          lensImage.src = lensUrl(avatar, () => createPortraitCanvas(Number(avatar.slice(7))));
         }
         Object.assign(lens.style, {
           width: `${width}px`,
@@ -1448,7 +1396,6 @@ export default function MapLibreScene() {
       setMapReady(false);
       map.remove();
       mapRef.current = null;
-      avatarAtlasRef.current = null;
     };
   }, []);
 
@@ -1637,12 +1584,13 @@ export default function MapLibreScene() {
     });
   }, [ready, mode, allPerformers, activeRequest?.id, activeRequest?.status, hoveredOffer]);
 
+  // Фото відгуку читається не миттєво: коли воно готове, копію маркера малюємо наново.
+  const highlightedPortrait = mapPeople.find((person) => person.id === highlightedId)?.avatarIndex;
   useEffect(() => {
     const map = mapRef.current;
-    const atlas = avatarAtlasRef.current;
     const marker = selectedMarkerRef.current;
     const image = marker?.querySelector("img");
-    if (!ready || !map || !atlas || !marker || !image) return;
+    if (!ready || !map || !marker || !image) return;
     let frame = 0;
     gsap.killTweensOf(marker);
     if (highlightedId) {
@@ -1651,7 +1599,7 @@ export default function MapLibreScene() {
         marker.hidden = true;
         return;
       }
-      image.src = createPortraitCanvas(atlas, performer.avatarIndex, true).toDataURL();
+      image.src = createPortraitCanvas(performer.avatarIndex, true).toDataURL();
       const place = () => {
         frame = 0;
         const point = map.project([performer.lng, performer.lat]);
@@ -1680,7 +1628,7 @@ export default function MapLibreScene() {
     } else {
       marker.hidden = true;
     }
-  }, [ready, highlightedId]);
+  }, [ready, highlightedId, highlightedPortrait]);
 
   /*
    * Картка відкривається біля маркера, а не в куті: з того боку, де є
@@ -1904,7 +1852,8 @@ export default function MapLibreScene() {
   useEffect(() => {
     if (!selectedId && !selectedRequestId) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // Escape, яким щойно закрили шар над картою (Radix гасить таку подію), картку під ним не чіпає.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       closeSelectedPerson();
       mapSelectedRequest.set(null);
     };
@@ -2017,6 +1966,7 @@ export default function MapLibreScene() {
           {selected.mine ? (
             <div className="mt-4 flex flex-col gap-2">
               <button type="button" onClick={() => placementOpenStore.set(true)} className="min-h-10 w-full rounded-2xl bg-[var(--brand-solid)] px-4 text-[12px] font-medium text-white transition-colors hover:bg-[var(--brand-solid-hover)]">{selected.tier >= 6 ? "Ваше розміщення" : "Підняти на карті"}</button>
+              <Button variant="quiet" className="w-full" onClick={() => openProfile(selected.id)}>Переглянути профіль</Button>
               <button type="button" onClick={() => profileEditorStore.set(true)} className="min-h-10 w-full rounded-2xl border border-[#b8c4c7] bg-white/75 px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(42,53,57,.05)] transition-colors hover:border-[#87999e] hover:bg-white">Редагувати профіль</button>
             </div>
           ) : (

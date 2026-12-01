@@ -10,6 +10,7 @@ import { useStore } from "@/lib/store";
 import { placementOpenStore, placementStore } from "@/lib/placement/client";
 import { isPromoted } from "@/lib/placement/tiers";
 import { profileEditorStore, profileStore } from "@/lib/profile/client";
+import { openMyProfile } from "@/lib/profile/my-profile";
 import { EVENTS, track } from "@/lib/telemetry/track";
 
 /**
@@ -27,13 +28,13 @@ export const AccountButton = () => {
     void loadSession();
   }, []);
 
-  // Повернулися з Google, куди йшли створювати профіль виконавця: відкриваємо редактор.
+  // Повернулися з Google, куди йшли по профіль виконавця: відкриваємо його (чернетку редактором).
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("auth") !== "performer") return;
     url.searchParams.delete("auth");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    profileEditorStore.set(true);
+    openMyProfile();
   }, []);
 
   if (session.status === "loading") {

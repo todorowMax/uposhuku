@@ -64,6 +64,7 @@ const openOwnRequestLink = (kind: "offers" | "renew", id: string, requests: { id
  *
  *   compose         поле нового запиту, доступне гостю
  *   work            стрічка запитів або редактор профілю виконавця
+ *   edit-profile    редактор свого профілю виконавця (кнопка на власній сторінці /p/<id>)
  *   settings        налаштування сповіщень
  *   fees            «Рахунок» (сюди ведуть нагадування про комісію)
  *   inbox           «Повідомлення»
@@ -131,6 +132,10 @@ export const DeepLinkSync = () => {
         break;
       case "performer":
         if (!openPerformerLink(id, requests)) return;
+        break;
+      case "edit-profile":
+        // Редактор сам чекає, поки профіль завантажиться (ProfileEditorHost).
+        profileEditorStore.set(true);
         break;
       case "work":
         if (open === "work" && !openFeedLink(null, { status: profile.status, published }, editorAsked)) return;

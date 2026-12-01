@@ -58,6 +58,11 @@ export const ProfileView = ({ id, initial, initialLabels = {} }: ProfileViewScre
         <div className="grid place-items-center py-24 text-sm text-ink-muted">{view.failed ? <p>Профіль не знайдено. Можливо, виконавець зняв його з карти.</p> : <Loader2 className="size-6 animate-spin" />}</div>
       ) : (
         <div className="pv-layout">
+          {view.hidden && (
+            <p role="status" className="pe-notice">
+              Профіль приховано: замовники його не бачать. Опублікуйте його через «Редагувати профіль».
+            </p>
+          )}
           <ProfileViewBody performer={performer} reviews={view.reviews} stats={view.stats} city={view.city} labels={view.labels} tags={view.tags} proven={view.proven} />
           <ProfileViewReviews reviews={view.reviews} stats={view.stats} />
         </div>

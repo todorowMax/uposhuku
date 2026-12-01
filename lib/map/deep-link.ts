@@ -27,6 +27,9 @@ const PERFORMER_ID = /^me-[A-Za-z0-9_-]{1,64}$/;
 
 export const performerLinkHref = (id: string): string => `/?open=${encodeURIComponent(`performer:${id}`)}`;
 
+/** «Редагувати профіль» зі сторінки свого профілю /p/<id>: карта з відкритим редактором. */
+export const EDIT_PROFILE_HREF = "/?open=edit-profile";
+
 /** id виконавця з `performer:<id>`; усе, що не схоже на id акаунта, відкидаємо. */
 export const parsePerformerLink = (raw: string): string | null => (PERFORMER_ID.test(raw) ? raw : null);
 

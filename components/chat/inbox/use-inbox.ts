@@ -13,9 +13,10 @@ import type { ConversationDto } from "@/lib/chat/types";
 import { attentionCount } from "@/lib/chat/unread";
 import { startPolling } from "@/lib/realtime/client";
 import { useStore } from "@/lib/store";
-import { chatOpenStore, panelCountStore } from "@/lib/ui/chat-window";
+import { chatOpenStore, chatWideStore, DOCK_QUERY, panelCountStore } from "@/lib/ui/chat-window";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { useLayerHistory } from "@/lib/ui/use-layer-history";
+import { useMediaQuery } from "@/lib/ui/use-media-query";
 import { inboxOpenStore } from "./inbox-store";
 import { useInboxMotion } from "./use-inbox-motion";
 
@@ -42,8 +43,7 @@ export const useInbox = () => {
   // Системне «назад» закриває чат і лишає на карті.
   useLayerHistory(open, motion.close);
 
-  // Панель угоди стає поруч із чатом (lib/ui/chat-window.ts): їй треба знати, що чат відкритий, а розгорнутий чат
-  // стискається, поки панель відкрита, бо поруч із вікном на 1040px для неї місця немає.
+  // Панель угоди стає поруч із чатом (lib/ui/chat-window.ts): їй треба знати, що чат відкритий і чи розгорнутий.
   useEffect(() => {
     chatOpenStore.set(open);
     return () => chatOpenStore.set(false);
@@ -51,8 +51,15 @@ export const useInbox = () => {
   const panelOpen = useStore(panelCountStore) > 0;
   const { size, toggleSize } = motion;
   useEffect(() => {
-    if (open && panelOpen && size === "wide") toggleSize();
-  }, [open, panelOpen, size, toggleSize]);
+    chatWideStore.set(open && size === "wide");
+    return () => chatWideStore.set(false);
+  }, [open, size]);
+  // Вужче 1100px панель лягає на чат, тож розгорнутий чат стискається, поки вона відкрита; ширше стоять поруч.
+  const roomy = useMediaQuery(DOCK_QUERY);
+  useEffect(() => {
+    // Медіазапит читаємо й тут: на першому кадрі `roomy` ще false, а лише його зміна запускає перевірку знову.
+    if (open && panelOpen && size === "wide" && !roomy && !window.matchMedia(DOCK_QUERY).matches) toggleSize();
+  }, [open, panelOpen, size, toggleSize, roomy]);
 
   // Вихід з акаунта: чистимо список, відкриту розмову й закриваємо вікно. Змінюємо стан під час відтворення
   // (за зміною входу), а не в ефекті: так немає зайвого проходу з застарілим списком.

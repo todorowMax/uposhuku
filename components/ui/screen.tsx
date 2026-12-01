@@ -27,7 +27,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
-import { bumpPanels, CHAT_SELECTOR, chatOpenStore, DOCK_QUERY, holdInert, screenDock } from "@/lib/ui/chat-window";
+import { bumpPanels, CHAT_SELECTOR, chatOpenStore, chatWideStore, DOCK_QUERY, holdInert, screenDock } from "@/lib/ui/chat-window";
 import { useDockTabFlow } from "@/lib/ui/use-dock-tab-flow";
 import { useFocusIntoView } from "@/lib/ui/use-focus-into-view";
 import { useKeepFocus } from "@/lib/ui/use-keep-focus";
@@ -66,6 +66,7 @@ const Screen = ({ open, onOpenChange, title, description, desktop = "dialog", wi
   const wide = useMediaQuery(DESKTOP);
   const roomy = useMediaQuery(DOCK_QUERY);
   const chatOpen = useStore(chatOpenStore);
+  const chatWide = useStore(chatWideStore);
   const dock = screenDock({ desktop, wide, roomy, chatOpen });
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
   useLayerHistory(open, close);
@@ -73,7 +74,7 @@ const Screen = ({ open, onOpenChange, title, description, desktop = "dialog", wi
   useFocusIntoView(body, open);
   useKeepFocus(content, open);
   useDockTabFlow(content, open && dock === "docked");
-  // Відкрита панель каже чату (use-inbox), що розгорнутому вікну треба стиснутись, щоб панель стала поруч.
+  // Лічильник каже чату (use-inbox), що поруч панель: з нього форма вікна, а вужче 1100px і стискання чату.
   const counted = open && dock !== "full";
   React.useEffect(() => {
     if (!counted) return;
@@ -101,6 +102,7 @@ const Screen = ({ open, onOpenChange, title, description, desktop = "dialog", wi
           data-desktop={desktop}
           data-width={width}
           data-chat={chatOpen ? "open" : "closed"}
+          data-chat-wide={chatWide || undefined}
           {...(description ? {} : { "aria-describedby": undefined })}
           onInteractOutside={(event) => event.preventDefault()}
         >

@@ -13,7 +13,9 @@ import { usePerformers } from "@/lib/map/performers";
 import { performerStats } from "@/lib/map/stats";
 import type { Performer } from "@/lib/map/types";
 import type { ContactBarTypes } from "@/components/profile/use-contact-bar";
+import { profileStore } from "@/lib/profile/client";
 import { useCloseProfile, useCloseProfileThen } from "@/lib/profile/navigation";
+import { ownPerformer } from "@/lib/profile/own-performer";
 import { profileToPerformer } from "@/lib/profile/to-performer";
 import type { Profile } from "@/lib/profile/types";
 import { savePending, sendFirstMessage, useDialog, useDialogSync } from "@/lib/requests/direct-chat";
@@ -62,21 +64,31 @@ const useViewedPerformer = (id: string | null, initial: Performer | null) => {
 export const useProfileView = (id: string, initial: Performer | null, initialLabels: Record<string, string>) => {
   const closeRoute = useCloseProfile();
   const session = useStore(sessionStore);
+  const profileState = useStore(profileStore);
   const { performer: found, failed } = useViewedPerformer(id, initial);
-  const mineId = session.status === "user" ? `me-${session.user.id}` : null;
-  const mine = Boolean(found && (found.mine || found.id === mineId));
-  const performer = useMemo(() => (found ? { ...found, mine } : null), [found, mine]);
+  const userId = session.status === "user" ? session.user.id : null;
+  const mine = Boolean(found && (found.mine || found.id === `me-${userId}`));
+  const saved = mine && profileState.status === "ready" ? profileState.profile : null;
+  const performer = useMemo(() => {
+    if (!found) return null;
+    if (!saved || !userId) return { ...found, mine };
+    return ownPerformer({ shown: found, profile: saved, userId, stats: initial?.stats });
+  }, [found, mine, saved, userId, initial]);
   // Екран закривається анімацією, а перехід на іншу адресу йде за ним, коли історія шарів улеглась.
   const [open, setOpen] = useState(true);
   const dialog = useDialog(id);
-  // Чи є вже розмова з цим виконавцем-акаунтом: від цього залежить напис кнопки.
-  useDialogSync(id, true);
+  // Чи є вже розмова з цим виконавцем-акаунтом: від цього залежить напис кнопки. Із собою розмов немає.
+  const own = userId !== null && id === `me-${userId}`;
+  useDialogSync(id, !own);
   const [labels, setLabels] = useState<Record<string, string>>(initialLabels);
   const [reviews, setReviews] = useState<ProfileViewTypes.Reviews | null>(null);
 
   useEffect(() => {
+    // Перегляд власного профілю не рахуємо: подія про те, що профіль виконавця побачив хтось інший.
+    const viewer = sessionStore.get();
+    if (viewer.status === "user" && id === `me-${viewer.user.id}`) return;
     track(EVENTS.performerProfileOpened, { from: "profile_page" });
-  }, []);
+  }, [id]);
 
   const close = () => {
     setOpen(false);
@@ -144,7 +156,10 @@ export const useProfileView = (id: string, initial: Performer | null, initialLab
   const city = performer ? CITIES.find((item) => item.id === performer.cityId)?.name : undefined;
   const proven = useMemo(() => new Set(performer?.works.flatMap((work) => work.tags ?? []) ?? []), [performer]);
 
-  return { open, close, performer, failed, dialog: Boolean(dialog), openChat, startTask, sendTask, labels, reviews, tags, stats, city, proven };
+  /** Свій профіль щойно приховали з редактора поверх цього екрана: замовники його вже не бачать. */
+  const hidden = Boolean(saved && !saved.published);
+
+  return { open, close, performer, hidden, failed, dialog: Boolean(dialog), openChat, startTask, sendTask, labels, reviews, tags, stats, city, proven };
 };
 
 export type ProfileViewState = ReturnType<typeof useProfileView>;

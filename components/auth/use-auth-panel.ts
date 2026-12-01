@@ -13,7 +13,7 @@ import { askPhone } from "@/lib/phone/client";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
 import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
 import { ApiError, addPublishedRequest, authFlowStore, publishRequest, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
-import { profileEditorStore } from "@/lib/profile/client";
+import { openMyProfile } from "@/lib/profile/my-profile";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/requests/draft";
 import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
@@ -112,7 +112,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
     if (mode === "publish") queueMicrotask(() => void publish());
     else {
       authFlowStore.set(null);
-      if (mode === "performer") profileEditorStore.set(true);
+      if (mode === "performer") openMyProfile();
     }
   }, [session.status]);
 
@@ -163,7 +163,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
       if (mode === "publish") await publish();
       else {
         authFlowStore.set(null);
-        if (mode === "performer") profileEditorStore.set(true);
+        if (mode === "performer") openMyProfile();
       }
     } catch (reason) {
       track(EVENTS.authFailed, { method: "email", reason: "code" });

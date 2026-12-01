@@ -19,7 +19,8 @@ import { openPhoneSheet, phoneStatusStore } from "@/lib/phone/client";
 import { phoneMenuNote, showPhoneItem } from "@/lib/phone/view";
 import { placementOpenStore, placementStore } from "@/lib/placement/client";
 import { TIER_NAMES } from "@/lib/placement/tiers";
-import { profileEditorStore, profileStore } from "@/lib/profile/client";
+import { profileStore } from "@/lib/profile/client";
+import { openMyProfile } from "@/lib/profile/my-profile";
 import { feedCollapsedStore, useIsPerformer } from "@/lib/requests/side-panel";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
@@ -70,7 +71,7 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
       note: profileNote,
       run: () => {
         track(EVENTS.performerCtaClicked, { from: "menu" });
-        profileEditorStore.set(true);
+        openMyProfile();
       },
     },
     showFeesItem(fees) && { id: "fees", icon: icon(Wallet), label: "Рахунок", note: debt > 0 ? formatKop(debt) : undefined, run: () => feesOpenStore.set(true) },

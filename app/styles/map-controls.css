@@ -31,7 +31,8 @@
   z-index: var(--z-controls);
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 7rem);
+  /* На телефоні знизу кнопки (5rem), згори поле запиту й фільтри (8rem): під них не заходимо, інакше «×» недосяжний. */
+  max-height: calc(100dvh - 13rem);
   overflow: hidden;
   padding: 20px;
   border-radius: 22px;

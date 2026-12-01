@@ -5,7 +5,7 @@
 // фільтри й картки читають звідси: свій профіль з'являється без перезавантаження.
 
 import { createStore, useStore } from "@/lib/store";
-import { registerCustomAvatar } from "./portrait";
+import { withPortrait } from "./portrait";
 import type { Performer } from "./types";
 
 let real: Performer[] = [];
@@ -45,23 +45,12 @@ export const updateMyPerformer = (patch: Partial<Performer>) => {
   performersStore.set(merged());
 };
 
-/** Фото → індекс портрета на карті. Адреси стабільні (UUID у ключі), тож кожне фото реєструємо раз. */
-const photoIndexes = new Map<string, Promise<number>>();
-const portraitFor = (photo: string) => {
-  let index = photoIndexes.get(photo);
-  if (!index) {
-    index = registerCustomAvatar(photo).catch(() => 0);
-    photoIndexes.set(photo, index);
-  }
-  return index;
-};
-
 export const loadRealPerformers = async () => {
   try {
     const response = await fetch("/api/map/performers", { cache: "no-store" });
     if (!response.ok) return;
     const { performers } = (await response.json()) as { performers: Performer[] };
-    setRealPerformers(await Promise.all(performers.map(async (person) => (person.photo ? { ...person, avatarIndex: await portraitFor(person.photo) } : person))));
+    setRealPerformers(await Promise.all(performers.map(withPortrait)));
   } catch {
     // Без мережі лишаються демо.
   }

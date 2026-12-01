@@ -34,6 +34,10 @@
   --mask-solid: #000;
   --chat-width: 420px;
   --chat-height: min(640px, calc(100dvh - 32px));
+  /* Розгорнутий чат: сам і поруч із панеллю угоди, де він займає те, що лишила панель. */
+  --chat-wide-width: 1040px;
+  --chat-wide-height: calc(100dvh - 32px);
+  --chat-docked-wide-width: min(var(--chat-wide-width), calc(100vw - 32px - var(--chat-width)));
   /* Плаваюче вікно (чат, екран-панель): заокруглення й тінь у одному місці, щоб панель угоди й чат складались в одне вікно. */
   --radius-window: 24px;
   --shadow-window: 0 24px 60px -12px rgb(16 45 55 / 28%);
