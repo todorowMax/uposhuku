@@ -11,3 +11,4 @@ Feature doc: `docs/features/deals-payments.md` (safe-deal mode, Monobank tokens,
 - The escrow cap `CRYPTO_MAX_DEAL_USDT` is never above the factory limit read from the contract; production is 10000 until an audit.
 - A transfer to IBAN, Binance, PayPal or Wise never makes a review "verified" (`lib/deals/verified.ts`).
 - A new money action goes through `legalGate` (and `cryptoGate` for USDT): see `legal-consents`.
+- A new route that publishes a request, creates or accepts a deal, or starts a conversation asks the fee gate (`lib/server/fee-gate.ts`); paying, export, deletion, existing chats and accepted deals never do.
