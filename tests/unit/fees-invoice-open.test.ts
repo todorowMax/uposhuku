@@ -238,3 +238,19 @@ describe("A. перед новим рахунком розбираємо нез�
     expect(await statusOf(userId, processing.id)).toBe("failure");
   });
 });
+
+describe("D. адреси рахунку", () => {
+  it("беруться з SITE_URL, коли він заданий", async () => {
+    await debtor();
+    process.env.SITE_URL = "https://findlyfy.example/";
+    await pay("https://other-host.test/api/fees/invoice");
+    expect(bank.create).toHaveBeenCalledWith(expect.objectContaining({ webHookUrl: "https://findlyfy.example/api/monobank/webhook", redirectUrl: expect.stringMatching(/^https:\/\/findlyfy\.example\/\?fees=paid&invoice=fin_/) }));
+    delete process.env.SITE_URL;
+  });
+
+  it("без SITE_URL з адреси запиту", async () => {
+    await debtor();
+    await pay("https://other-host.test/api/fees/invoice");
+    expect(bank.create).toHaveBeenCalledWith(expect.objectContaining({ webHookUrl: "https://other-host.test/api/monobank/webhook", redirectUrl: expect.stringMatching(/^https:\/\/other-host\.test\/\?fees=paid/) }));
+  });
+});

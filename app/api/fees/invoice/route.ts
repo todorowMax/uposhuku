@@ -46,7 +46,8 @@ const openInvoice = async (request: Request, userId: string): Promise<Response> 
   if (typeof amountKop === "string") return problem(400, "Сума не підходить", amountKop);
   if (!readVar("MONOBANK_TOKEN")) return noToken();
 
-  const origin = new URL(request.url).origin;
+  // Адреси повернення й вебхука з SITE_URL, щоб їх не задавав заголовок запиту; без нього (локально) з запиту.
+  const origin = readVar("SITE_URL")?.trim().replace(/\/$/, "") || new URL(request.url).origin;
   const id = newFeeInvoiceId();
   let invoice: { invoiceId: string; pageUrl: string };
   try {
