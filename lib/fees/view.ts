@@ -73,6 +73,9 @@ export const showFeesItem = (overview: FeeTypes.Overview | null): boolean =>
 /** Що казати про рахунок за його статусом у банку. */
 export const invoiceOutcome = (status: string): FeeTypes.InvoiceOutcome => (status === "success" ? "paid" : FAILED.has(status) ? "failed" : "pending");
 
+/** Що показати замість рядка комісії там, де вона може бути (`applies`), але стан ще невідомий; null, коли відомий. */
+export const feeCheckOf = (status: FeeTypes.Status, applies: boolean): FeeTypes.Check | null => (applies && (status === "loading" || status === "error") ? status : null);
+
 /** Комісія для рядка у формі умов: від загальної суми угоди в гривнях, у копійках. Нуль для нульової чи від'ємної суми. */
 export const formFeeKop = (totalUah: number, rateBp: number = POSTPAID_FEE_BP): number => (totalUah > 0 ? feeFor(Math.round(totalUah * 100), rateBp) : 0);
 

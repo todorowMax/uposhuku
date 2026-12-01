@@ -27,7 +27,7 @@ export const DealComposerScreen = ({ open, response, onOpenChange, onDone }: { o
               {form.error}
             </p>
           )}
-          <Button variant="offer" disabled={form.busy || !form.agree || Boolean(form.problem && !form.error && form.stages.length === 0)} onClick={() => void form.submit()} className="w-full">
+          <Button variant="offer" disabled={form.busy || !form.agree || form.feeCheck !== null || Boolean(form.problem && !form.error && form.stages.length === 0)} onClick={() => void form.submit()} className="w-full">
             {form.busy && <Loader2 className="size-4 animate-spin" />}
             Зафіксувати умови
           </Button>

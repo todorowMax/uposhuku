@@ -26,7 +26,7 @@ export const TermsScreen = ({ open, conversation, onOpenChange, onDone }: { open
               {form.error}
             </p>
           )}
-          <Button variant="offer" disabled={form.busy} onClick={() => void form.submit()} className="w-full">
+          <Button variant="offer" disabled={form.busy || (form.feeCheck !== null && form.stages.length > 0)} onClick={() => void form.submit()} className="w-full">
             {form.busy && <Loader2 className="size-4 animate-spin" />}
             Надіслати умови
           </Button>

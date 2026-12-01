@@ -13,6 +13,7 @@ import { CommissionRow } from "@/components/deals/commission-row";
 import { CriteriaField } from "@/components/deals/criteria-field";
 import { DisputeTips } from "@/components/deals/dispute-tips";
 import { EscrowMethodOption } from "@/components/deals/escrow-method-option";
+import { FeeCheckRow } from "@/components/fees/fee-check-row";
 import { PaymentModesHint } from "@/components/fees/payment-modes-hint";
 import { PostpaidFeeRow } from "@/components/fees/postpaid-fee-row";
 import { StagesEditor } from "@/components/deals/stages-editor";
@@ -41,7 +42,7 @@ export namespace TermsFormTypes {
 
 /** Поля умов; кнопка «Надіслати» стоїть у закріпленому низу екрана (terms-screen.tsx). */
 export const TermsForm = ({ form }: { form: TermsFormTypes.Value }) => {
-  const { postpaidFee, freeClaim, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal } = form;
+  const { postpaidFee, freeClaim, feeCheck, retryFee, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal } = form;
   return (
     <div className="deal terms-form">
       <p className="auth-lead">
@@ -141,6 +142,7 @@ export const TermsForm = ({ form }: { form: TermsFormTypes.Value }) => {
             <dt>Вартість роботи (отримає виконавець)</dt>
             <dd className="tabular-nums">{moneyIn(total, currencyOfMethod(method))}</dd>
           </div>
+          {feeCheck && <FeeCheckRow state={feeCheck} onRetry={retryFee} />}
           {method === "direct" && postpaidFee && <PostpaidFeeRow totalUah={total} />}
           {method === "safe" && (
             <>

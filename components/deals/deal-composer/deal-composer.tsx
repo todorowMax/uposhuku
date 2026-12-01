@@ -13,6 +13,7 @@ import { AcceptedMethods } from "@/components/deals/accepted-methods";
 import { CommissionRow } from "@/components/deals/commission-row";
 import { CriteriaField } from "@/components/deals/criteria-field";
 import { EscrowMethodOption } from "@/components/deals/escrow-method-option";
+import { FeeCheckRow } from "@/components/fees/fee-check-row";
 import { PaymentModesHint } from "@/components/fees/payment-modes-hint";
 import { PostpaidFeeRow } from "@/components/fees/postpaid-fee-row";
 import { StagesEditor } from "@/components/deals/stages-editor";
@@ -30,6 +31,19 @@ const AGREE_TEXT: Record<DealMethod, string> = {
   escrow: "Розумію: кошти лягають у контракт у блокчейні, платформа ними не володіє, а спір вирішує арбітр у мережі.",
 };
 
+/** Підказка способу «Прямий переказ»: «без комісії» лише коли вона напевно вимкнена. */
+const directHint = (postpaidFee: boolean, freeClaim: boolean): string => {
+  if (postpaidFee) return "Переказ на рахунок виконавця: одним платежем або за етапами. Комісія платформи нараховується на ваш рахунок. Без гарантії платформи: у спорі гроші ми не повертаємо.";
+  const start = freeClaim ? "Без комісії, переказ" : "Переказ";
+  return `${start} на рахунок виконавця: одним платежем або за етапами. Без гарантії платформи: у спорі гроші ми не повертаємо.`;
+};
+
+/** Пояснення, коли інших способів немає й вибір сховано. */
+const onlyDirectNote = (postpaidFee: boolean, freeClaim: boolean): string => {
+  if (postpaidFee) return "Оплата прямим переказом виконавцю: без гарантії платформи, у спорі гроші ми не повертаємо. Комісія платформи нараховується на ваш рахунок.";
+  return freeClaim ? "Оплата прямим переказом виконавцю: без комісії платформи й без її гарантії, у спорі гроші ми не повертаємо." : "Оплата прямим переказом виконавцю: без гарантії платформи, у спорі гроші ми не повертаємо.";
+};
+
 export namespace DealComposerTypes {
   export type Value = ReturnType<typeof useDealComposer>;
   export type Props = { form: Value; offer: Pick<OfferResponse, "price" | "days"> };
@@ -37,7 +51,7 @@ export namespace DealComposerTypes {
 
 /** Поля умов; кнопка «Зафіксувати умови» стоїть у закріпленому низу екрана (deal-composer-screen.tsx). */
 export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
-  const { postpaidFee, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, amountNumber, daysNumber, stages, total, fee, payTotal, problem, error } = form;
+  const { postpaidFee, freeClaim, feeCheck, retryFee, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, amountNumber, daysNumber, stages, total, fee, payTotal, problem, error } = form;
   return (
     <div className="deal">
       <div className="grid gap-1 rounded-xl bg-ink/5 p-3">
@@ -118,7 +132,7 @@ export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
                 Прямий переказ
               </span>
             }
-            hint={postpaidFee ? "Переказ на рахунок виконавця: одним платежем або за етапами. Комісія платформи нараховується на ваш рахунок. Без гарантії платформи: у спорі гроші ми не повертаємо." : "Без комісії, переказ на рахунок виконавця: одним платежем або за етапами. Без гарантії платформи: у спорі гроші ми не повертаємо."}
+            hint={directHint(postpaidFee, freeClaim)}
           />
         </RadioGroup>
         {escrowAvailable && <EscrowMethodOption id="deal-escrow" selected={method === "escrow"} onChange={(on) => setMethod(on ? "escrow" : null)} />}
@@ -126,11 +140,7 @@ export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
       {postpaidFee && <PaymentModesHint />}
       {method === "direct" && <AcceptedMethods methods={methods} />}
       {!safeEnabled && !escrowAvailable && (
-        <p className="pe-hint">
-          {postpaidFee
-            ? "Оплата прямим переказом виконавцю: без гарантії платформи, у спорі гроші ми не повертаємо. Комісія платформи нараховується на ваш рахунок."
-            : "Оплата прямим переказом виконавцю: без комісії платформи й без її гарантії, у спорі гроші ми не повертаємо."}
-        </p>
+        <p className="pe-hint">{onlyDirectNote(postpaidFee, freeClaim)}</p>
       )}
 
       {stages.length > 0 && (
@@ -165,7 +175,9 @@ export const DealComposer = ({ form, offer }: DealComposerTypes.Props) => {
               <dt>Ви платите</dt>
               <dd className="tabular-nums">{moneyIn(total, currencyOfMethod(method))}</dd>
             </div>
-            {method === "direct" && postpaidFee ? (
+            {feeCheck ? (
+              <FeeCheckRow state={feeCheck} onRetry={retryFee} />
+            ) : method === "direct" && postpaidFee ? (
               <PostpaidFeeRow totalUah={total} />
             ) : (
               <div>
