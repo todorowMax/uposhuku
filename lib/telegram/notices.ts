@@ -5,6 +5,9 @@
 // Усе від людей проходить escapeHtml; контакти з тексту запиту вирізаємо.
 
 import type { NotificationKind } from "@/lib/notification-prefs";
+import { formatKop } from "@/lib/deals/price";
+import type { FeeReminderTypes } from "@/lib/fees/reminders";
+import { dueText } from "@/lib/fees/view";
 import { stripContacts } from "@/lib/chat/contacts";
 import { escapeHtml, excerpt } from "./texts";
 
@@ -16,7 +19,8 @@ export type EmailEvent =
   | { type: "message"; fromName: string; open: string }
   | { type: "offer"; title: string; open: string }
   | { type: "deal"; action: string; open: string; stageTitle?: string }
-  | { type: "renew"; title: string; open: string };
+  | { type: "renew"; title: string; open: string }
+  | { type: "fee"; lead: string; open: string };
 
 export interface Notice {
   kind: NotificationKind;
@@ -159,3 +163,26 @@ export const matchNotice = (input: { requestId: string; userId: string; text: st
   html: `Новий запит під ваші теги: «${escapeHtml(excerpt(stripContacts(input.text), 60))}».${input.budget ? ` ${escapeHtml(input.budget)} ·` : ""} ${escapeHtml(input.place)}`,
   button: { text: "Подивитися", path: requestLink(input.requestId) },
 });
+
+const FEE_RESTRICT_BEFORE = " Після строку, доки борг не сплачено, не можна буде публікувати запити, створювати й приймати угоди та починати нові розмови.";
+const FEE_RESTRICT_AFTER = " Поки борг не сплачено, не можна публікувати запити, створювати й приймати угоди та починати нові розмови.";
+
+const FEE_REMINDER_LEADS: Record<FeeReminderTypes.Stage, (amount: string, day: string) => string> = {
+  d14: (amount, day) => `Нагадуємо: комісію платформи ${amount} треба сплатити до ${day}.`,
+  d3: (amount, day) => `Строк уже близько: сплатіть комісію платформи ${amount} до ${day}.`,
+  due: (amount, day) => `Сьогодні, ${day}, останній день, щоб сплатити комісію платформи ${amount}.`,
+  late7: (amount, day) => `Строк оплати комісії платформи минув ${day}. Прострочено ${amount}.`,
+};
+
+/** Нагадування про строк оплати комісії. `restricts`: прапорець `fee_restrict` увімкнений для людини, лише тоді згадуємо обмеження. */
+export const feeNotice = (input: { userId: string; dueAt: string; stage: FeeReminderTypes.Stage; amountKop: number; restricts: boolean }): Notice => {
+  const restriction = input.stage === "late7" ? FEE_RESTRICT_AFTER : FEE_RESTRICT_BEFORE;
+  const lead = `${FEE_REMINDER_LEADS[input.stage](formatKop(input.amountKop), dueText(input.dueAt))}${input.restricts ? restriction : ""}`;
+  return {
+    kind: "deals",
+    key: `fee:${input.userId}:${input.dueAt}:${input.stage}`,
+    html: escapeHtml(lead),
+    button: { text: "Відкрити «Рахунок»", path: deepLink("fees") },
+    email: { type: "fee", lead, open: "fees" },
+  };
+};

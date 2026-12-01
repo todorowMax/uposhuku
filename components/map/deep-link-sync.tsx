@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { notificationSettingsStore } from "@/components/account/notification-settings";
 import { inboxOpenStore } from "@/components/chat/inbox/inbox-store";
+import { feesOpenStore } from "@/lib/fees/client";
 import { authFlowStore, activeRequestStore, composingStore, requestsStore, sessionStore, showRequestsListStore } from "@/lib/auth/client";
 import { mapSelectedRequest, setMapMode } from "@/lib/feed/map-requests";
 import { deepLinkNext, parsePerformerLink, performerLinkStep, requestLinkStep } from "@/lib/map/deep-link";
@@ -64,6 +65,7 @@ const openOwnRequestLink = (kind: "offers" | "renew", id: string, requests: { id
  *   compose         поле нового запиту, доступне гостю
  *   work            стрічка запитів або редактор профілю виконавця
  *   settings        налаштування сповіщень
+ *   fees            «Рахунок» (сюди ведуть нагадування про комісію)
  *   inbox           «Повідомлення»
  *   chat:<id>       розмова
  *   offers:<id>     пропозиції на мій запит
@@ -111,6 +113,9 @@ export const DeepLinkSync = () => {
     switch (kind) {
       case "settings":
         notificationSettingsStore.set(true);
+        break;
+      case "fees":
+        feesOpenStore.set(true);
         break;
       case "inbox":
         inboxOpenStore.set({ conversationId: null });

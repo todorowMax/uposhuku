@@ -6,7 +6,7 @@
 // Посилання на users і deals ліниві (стрілки), тому цикл імпортів безпечний.
 
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { deals, users } from "./schema";
 
 /**
@@ -353,4 +353,23 @@ export const feeDisputes = sqliteTable(
     index("fee_disputes_customer_idx").on(table.customerUserId, table.status),
     uniqueIndex("fee_disputes_open_idx").on(table.dealId, table.stageId).where(sql`${table.status} = 'open'`),
   ],
+);
+
+/**
+ * Позначки надісланих нагадувань про строк оплати комісії (lib/server/fee-reminders.ts): людина, строк і котре
+ * нагадування. Первинний ключ робить кожне разовим.
+ */
+export const feeReminders = sqliteTable(
+  "fee_reminders",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** ISO строку, про який нагадували. */
+    dueAt: text("due_at").notNull(),
+    /** d14 | d3 | due | late7 */
+    stage: text("stage").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.dueAt, table.stage] })],
 );
