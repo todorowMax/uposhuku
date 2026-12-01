@@ -15,6 +15,8 @@
 #
 # Кожен можна пропустити: Enter на питання «Оновити?» без «y» лишає секрет як є.
 # Тестовий токен впізнаємо за merchantId, що починається з «test_» (так само, як scripts/mono-split-probe.ts).
+# Для тестового токена створюємо й одразу скасовуємо пробний рахунок на 1 ₴: термінал розщеплення відхиляє рахунок
+# без splitReceiverId, тож у MONOBANK_TOKEN (комісія, розміщення) він не годиться.
 
 set -euo pipefail
 
@@ -29,6 +31,7 @@ cd "$(dirname "$0")/.."
 
 TOKEN=""
 KIND=""
+PLAIN=""
 CODE=""
 BODY=""
 
@@ -52,11 +55,13 @@ read_token() {
   fi
 }
 
-# GET до банку з токеном. Заголовок з токеном іде через stdin, а не аргументом curl.
-mono_get() {
+# Запит до банку з токеном: $1 шлях, $2 тіло JSON (тоді POST). Заголовок з токеном іде через stdin, а не аргументом curl.
+mono_call() {
   local raw
+  local -a body=()
+  [[ -z "${2:-}" ]] || body=(-H 'content-type: application/json' -d "$2")
   raw="$(printf 'header = "X-Token: %s"\n' "$TOKEN" |
-    curl -sS -m 20 -K - -H 'X-Cms: findlyfy' -w $'\n%{http_code}' "https://api.monobank.ua$1")" || return 1
+    curl -sS -m 20 -K - -H 'X-Cms: findlyfy' ${body[@]+"${body[@]}"} -w $'\n%{http_code}' "https://api.monobank.ua$1")" || return 1
   CODE="${raw##*$'\n'}"
   BODY="${raw%$'\n'*}"
 }
@@ -72,10 +77,30 @@ from_body() {
     });' "$1"
 }
 
+# Лише для тестового токена. Ставить PLAIN=yes|no|unknown: чи приймає термінал рахунок без отримувача розщеплення.
+check_plain() {
+  local invoice_id
+  PLAIN="unknown"
+  mono_call /api/merchant/invoice/create '{"amount":100,"ccy":980,"merchantPaymInfo":{"reference":"token-check","destination":"token check","basketOrder":[{"name":"token check","qty":1,"sum":100,"code":"check"}]}}' ||
+    { echo "  Звичайні оплати: не перевірено, банк не відповів." >&2; return 0; }
+  if [[ "$CODE" == "200" ]]; then
+    PLAIN="yes"
+    invoice_id="$(from_body 'r.invoiceId')"
+    echo "  Звичайні оплати (комісія, розміщення): так."
+    mono_call /api/merchant/invoice/remove "{\"invoiceId\":\"$invoice_id\"}" || true
+  elif [[ "$BODY" == *splitReceiverId* ]]; then
+    PLAIN="no"
+    echo "  Звичайні оплати (комісія, розміщення): НІ, це термінал розщеплення (банк вимагає splitReceiverId)."
+  else
+    echo "  Звичайні оплати: не перевірено, HTTP $CODE $(from_body 'r.errText ?? r.errorDescription')"
+  fi
+}
+
 # Питає банк, чий це токен і які отримувачі розщеплення на ньому є. Ставить KIND=test|live.
 check_token() {
   local merchant_id
-  mono_get /api/merchant/details || { echo "Не вдалося з'єднатися з банком." >&2; return 1; }
+  PLAIN="unknown"
+  mono_call /api/merchant/details || { echo "Не вдалося з'єднатися з банком." >&2; return 1; }
   if [[ "$CODE" != "200" ]]; then
     echo "Банк НЕ прийняв токен: HTTP $CODE $(from_body 'r.errText ?? r.errorDescription')" >&2
     return 1
@@ -91,13 +116,15 @@ check_token() {
   echo "  Мерчант: $(from_body 'r.merchantName') ($merchant_id), код $(from_body 'r.edrpou')"
   if [[ "$KIND" == "test" ]]; then echo "  Це ТЕСТОВИЙ токен."; else echo "  Це БОЙОВИЙ токен."; fi
 
-  mono_get /api/merchant/split-receiver/list || { echo "  Розщеплення: банк не відповів." >&2; return 0; }
-  if [[ "$CODE" == "200" ]]; then
+  if ! mono_call /api/merchant/split-receiver/list; then
+    echo "  Розщеплення: банк не відповів." >&2
+  elif [[ "$CODE" == "200" ]]; then
     echo "  Отримувачів розщеплення: $(from_body '(r.list ?? []).length')"
     from_body '(r.list ?? []).map((x) => `    ${x.id}  ${x.edrpou}  ${x.name}\n`).join("")'
   else
     echo "  Розщеплення: HTTP $CODE $(from_body 'r.errText ?? r.errorDescription')"
   fi
+  [[ "$KIND" != "test" ]] || check_plain
 }
 
 if [[ "$MODE" == "check" ]]; then
@@ -135,6 +162,10 @@ check_and_put() {
   fi
   if [[ "$MODE" == "production" && "$KIND" != "live" ]]; then
     echo "На прод тестовий токен не кладемо. $1 не змінено." >&2
+    return 0
+  fi
+  if [[ "$1" == "MONOBANK_TOKEN" && "$KIND" == "test" && "$PLAIN" != "yes" ]]; then
+    echo "Цей токен не пройшов пробний звичайний рахунок. $1 не змінено." >&2
     return 0
   fi
   put_secret "$1" "$TOKEN"
