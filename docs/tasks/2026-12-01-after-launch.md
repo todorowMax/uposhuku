@@ -3,7 +3,7 @@
 - Created: 2026-12-01
 - Project / repo: uposhuku
 - Final status: partly done
-- Next step / owner: Макс отвечает по пунктам 1, 2, 4, 5, 6 и проверяет прод (пункт 3).
+- Next step / owner: Макс записывает на dev обычный тестовый токен (пункт 2), отвечает по пунктам 1, 4, 5, 6 и проверяет прод (пункт 3).
 
 ## Goal
 
@@ -27,12 +27,16 @@
 | # | Item | Files | Check | Risk | Status | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Новая редакция `terms` и `privacy` (крипта и телефон появились на проде без неё) | `lib/legal/config.ts`, `tests/unit/legal.test.ts`, `tests/unit/chat-customer-profile.test.ts` | тесты дат, выкладка | все пользователи принимают документы заново | blocked: 01.12 редакция 2026-12-01 уже занята, честная новая дата не раньше 02.12 | см. «Предложения» |
-| 2 | Dev: `'splitReceiverId' is required` при оплате комиссии и размещения | секрет dev; при выборе кода `lib/monobank/client.ts`, оба маршрута счёта | оплата тестовой картой на dev | платёжный код (CORE-7) | blocked: ждёт выбора Макса | |
+| 2 | Dev: `'splitReceiverId' is required` при оплате комиссии и размещения | секрет dev; при выборе кода `lib/monobank/client.ts`, оба маршрута счёта | оплата тестовой картой на dev | платёжный код (CORE-7) | blocked: ждёт токен от Макса | 01.12 Макс выбрал обычный тестовый токен, код оплаты не меняется |
 | 3 | Живая проверка прода: оплата комиссии, телефон через бота, спор с TOTP, QR, USDT по хешу | не меняются | строки `fee_entries` и логи прода чтением | настоящие деньги платит только Макс | blocked: ждёт Макса | базовые числа выше |
 | 4 | Фраза в `/offer` о бесплатных базовых функциях | `lib/legal/offer.ts`, `app/offer/page.tsx` | тесты `legal`, оба режима флага | смысл договора, версия `offer` | blocked: ждёт согласия на текст | см. «Предложения» |
 | 5 | Остатки после пункта 7 запуска | `lib/monobank/client.ts`, `lib/server/fee-*`, `app/api/fees/invoice/route.ts`, `components/fees` | тесты, падающие без правки | платёжный код | done оценка; правки ждут Макса | см. «Предложения» |
 | 6 | Снимок карты и FAQ на `/pro-servis` (копия `/private/tmp/findlyfy-map-faq`, не закоммичено) | `app/(site)/pro-servis/page.tsx`, `scripts/build-landing-map.ts`, `public/map`, `docs/features/seo.md` | build, budget, тесты; экраны смотрит Макс | ответ FAQ о цене не знает про комиссию 5% | blocked: ждёт «доделывать?» | `git diff --stat`: 6 файлов и 2 новые картинки; после базы копии `pro-servis`/`seo.md`/картинки в `development` менял один коммит (`8fda3db`) |
 | 7 | Устаревшие статусы задач и состояние релиза | `docs/tasks/*.md`, `docs/release`, `docs/README.md` | коммиты из документов есть в `development`; миграции и версии сред | статус «на проде» говорит только о коде, не о проверке | done | 26 документов обновлены; [состояние на 01.12](../release/2026-12-01-state.md) |
+
+## Decisions
+
+- 01.12 (Макс): для dev берём обычный тестовый токен Monobank; повтор счёта с `splitReceiverId` в коде не делаем. -> stays here
 
 ## Предложения
 
