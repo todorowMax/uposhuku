@@ -17,7 +17,7 @@ import { MapRequestsSync } from "@/lib/feed/map-requests";
 import { RealPerformersSync } from "@/lib/map/performers-sync";
 import { RealtimeSync } from "@/lib/realtime/client";
 import { RequestComposer } from "@/components/composer/request-composer";
-import { FeedPanelGate, OffersPanelGate, PanelPreload } from "@/components/map/lazy-panels";
+import { FeedPanelGate, OffersPanelGate, PanelPreload, TelegramHintGate } from "@/components/map/lazy-panels";
 import { FeesHost } from "@/components/fees/fees-host";
 import { PlacementPanel } from "@/components/placement/placement-host";
 import { InboxPanel } from "@/components/chat/inbox/inbox-panel";
@@ -51,6 +51,7 @@ export default function MapLayout({ children, modal }: Readonly<{ children: Reac
       <RealtimeSync />
       <TabBadge />
       <NotificationSettings />
+      <TelegramHintGate />
       <ExportDataScreen />
       <DeleteAccountScreen />
       <OffersPanelGate />

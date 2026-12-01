@@ -23,6 +23,7 @@ import { profileStore } from "@/lib/profile/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
 import { feedCollapsedStore, useIsPerformer } from "@/lib/requests/side-panel";
 import { useStore } from "@/lib/store";
+import { useTelegramDot } from "@/lib/telegram/use-telegram";
 import { EVENTS, track } from "@/lib/telemetry/track";
 
 export namespace AccountMenuTypes {
@@ -32,6 +33,8 @@ export namespace AccountMenuTypes {
     label: string;
     /** Лічильник чи стан справа. */
     note?: string | number;
+    /** Червона точка з поясненням для скрінрідера. */
+    dot?: string;
     run: () => void;
   };
 }
@@ -47,6 +50,7 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
   const placement = useStore(placementStore);
   const fees = useStore(feesStore);
   const phone = useStore(phoneStatusStore);
+  const telegramDot = useTelegramDot();
   const debt = debtKop(fees?.balanceKop ?? 0);
   const profileNote = !profile ? undefined : !profile.published ? "чернетка" : (placement?.tier ?? 1) >= 2 ? "на карті" : "не на карті";
 
@@ -76,7 +80,7 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
     },
     showFeesItem(fees) && { id: "fees", icon: icon(Wallet), label: "Комісія платформи", note: debt > 0 ? formatKop(debt) : undefined, run: () => feesOpenStore.set(true) },
     phone !== null && showPhoneItem(phone) && { id: "phone", icon: icon(ShieldCheck), label: "Телефон", note: phoneMenuNote(phone), run: openPhoneSheet },
-    { id: "notifications", icon: icon(Bell), label: "Сповіщення", run: () => notificationSettingsStore.set(true) },
+    { id: "notifications", icon: icon(Bell), label: "Сповіщення", dot: telegramDot, run: () => notificationSettingsStore.set(true) },
     { id: "export", icon: icon(FileText), label: "Завантажити мої дані", run: () => exportScreenStore.set(true) },
     { id: "delete", icon: icon(Trash2), label: "Видалити акаунт", run: () => deleteScreenStore.set(true) },
     { id: "logout", icon: icon(LogOut), label: "Вийти", run: () => void logout() },

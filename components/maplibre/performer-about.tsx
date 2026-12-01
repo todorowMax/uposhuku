@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "@/components/icons";
 import { gsap } from "gsap";
 import type { Performer, PortfolioWork } from "@/lib/map/types";
+import { wheelStripRef } from "@/lib/ui/wheel-strip";
 
 /**
  * «Про себе» і роботи в картці виконавця. Опис — три рядки, далі
@@ -13,7 +14,6 @@ import type { Performer, PortfolioWork } from "@/lib/map/types";
 export function PerformerAbout({ performer, onOpenWork, full = false }: { performer: Performer; onOpenWork: (work: PortfolioWork) => void; full?: boolean }) {
   const bioRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
-  const stripRef = useRef<HTMLUListElement>(null);
   const [expanded, setExpanded] = useState(false);
   /** Відкрита робота: її опис і посилання під стрічкою. */
   const [openId, setOpenId] = useState<string | null>(null);
@@ -39,24 +39,6 @@ export function PerformerAbout({ performer, onOpenWork, full = false }: { perfor
       tween.kill();
     };
   }, [expanded]);
-
-  // Коліщатко миші гортає стрічку вбік: інакше без тачпада до останніх робіт не дістатися.
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const onWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      const max = strip.scrollWidth - strip.clientWidth;
-      if (max <= 0) return;
-      const next = strip.scrollLeft + event.deltaY;
-      // На краю стрічки віддаємо прокрутку картці.
-      if ((next <= 0 && strip.scrollLeft <= 0) || (next >= max && strip.scrollLeft >= max)) return;
-      event.preventDefault();
-      strip.scrollLeft = next;
-    };
-    strip.addEventListener("wheel", onWheel, { passive: false });
-    return () => strip.removeEventListener("wheel", onWheel);
-  }, []);
 
   // Назви тегів роботи беремо зі словника, коли він підвантажився.
   useEffect(() => {
@@ -101,7 +83,7 @@ export function PerformerAbout({ performer, onOpenWork, full = false }: { perfor
           <p className="text-[12px] font-semibold text-ink">
             Роботи <span className="font-normal text-ink-muted">· {performer.works.length}</span>
           </p>
-          <ul ref={stripRef} className={full ? "works-grid" : "works-strip"} aria-label={`Роботи: ${performer.works.length}`}>
+          <ul ref={wheelStripRef} className={full ? "works-grid" : "works-strip"} aria-label={`Роботи: ${performer.works.length}`}>
             {performer.works.map((work) => (
               <li key={work.id}>
                 <button type="button" className="work-tile" aria-pressed={work.id === openId} onClick={() => pickWork(work)}>

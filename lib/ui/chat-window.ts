@@ -13,6 +13,11 @@ export const DOCK_QUERY = "(min-width: 1100px)";
 /** Вікно чату (`components/chat/inbox/inbox-panel.tsx`): за ним Tab переходить з панелі і назад. */
 export const CHAT_SELECTOR = ".inbox-panel";
 
+/** Панелі, що стоять біля відкритого чату чи на ньому (`Screen desktop="panel"`): виходять разом із ним. */
+export const DOCKED_PANEL_SELECTOR = '.ui-screen[data-desktop="panel"][data-chat="open"]';
+
+export const dockedPanels = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(DOCKED_PANEL_SELECTOR));
+
 /** Вікно чату відкрите (ставить `useInbox`). */
 export const chatOpenStore = createStore(false);
 

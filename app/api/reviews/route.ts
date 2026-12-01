@@ -1,6 +1,6 @@
 // /api/reviews — відгуки про роботу.
-// GET ?performerId= — відгуки виконавця (відкрито всім); GET ?dealId= — мій
-// відгук по угоді; POST {dealId, stars, text} — лишити відгук після
+// GET ?performerId= — відгуки виконавця (відкрито всім); GET ?dealId= — відгук
+// по угоді, лише її замовнику й виконавцю (решті 404); POST {dealId, stars, text} — лишити відгук після
 // завершеної угоди, один на угоду. verified ставить сервер (lib/deals/verified.ts).
 
 import { legalGate } from "@/lib/server/legal-gate";
@@ -9,7 +9,10 @@ import { problem, readJson } from "@/lib/api/problem";
 import { getSessionUser } from "@/lib/server/auth";
 import { isVerifiedDeal } from "@/lib/deals/verified";
 import { listDealProofs } from "@/lib/server/crypto-proof-repo";
-import { listDeals } from "@/lib/server/deal-repo";
+import { reviewNotice } from "@/lib/reviews/notice";
+import { addSystemMessage } from "@/lib/server/chat-repo";
+import { getDealById, listDeals, ownerOfDeal } from "@/lib/server/deal-repo";
+import { userOfPerformer } from "@/lib/server/realtime";
 import { addReview, reviewOfDeal, reviewsFor } from "@/lib/server/review-repo";
 import { reviewAuthor } from "@/lib/reviews/author";
 import { REVIEW_TEXT_MAX, averageStars } from "@/lib/reviews/types";
@@ -22,6 +25,8 @@ export async function GET(request: Request) {
   if (dealId) {
     const user = await getSessionUser();
     if (!user) return problem(401, "Потрібен вхід");
+    const [owner, deal] = await Promise.all([ownerOfDeal(dealId), getDealById(dealId)]);
+    if (!deal || (owner !== user.id && userOfPerformer(deal.performer.id) !== user.id)) return problem(404, "Угоду не знайдено");
     return Response.json({ review: (await reviewOfDeal(dealId)) ?? null }, { headers: { "cache-control": "no-store" } });
   }
   const performerId = params.get("performerId");
@@ -56,5 +61,8 @@ export async function POST(request: Request) {
   });
   if (!review) return problem(409, "Ви вже лишили відгук по цій угоді");
   serverEvent(EVENTS.reviewLeft, { deal_id: dealId, stars }, user.id, "/api/reviews");
+  // Помилку запису в чат addSystemMessage гасить сам: відгук уже збережений.
+  const performerUser = userOfPerformer(deal.performer.id);
+  if (performerUser) await addSystemMessage(user.id, performerUser, reviewNotice(deal.number, stars), deal.id);
   return Response.json({ review }, { status: 201 });
 }

@@ -11,9 +11,12 @@ import { quote, tierFor } from "@/lib/placement/pricing";
 import type { Payment, Placement } from "@/lib/placement/types";
 import { getDb } from "./db";
 
-/** Сумарні оплати кожного платника: userId → сума. */
+/**
+ * Сумарні оплати кожного платника: userId → сума. Хто після повернень на нулі (чи нижче) в мапі не з'являється:
+ * він як неплатник і не впливає на ціни інших.
+ */
 export const totalsByUser = async (): Promise<Map<string, number>> => {
-  const rows = await getDb().select({ userId: payments.userId, total: sql<number>`sum(${payments.amount})` }).from(payments).groupBy(payments.userId);
+  const rows = await getDb().select({ userId: payments.userId, total: sql<number>`sum(${payments.amount})` }).from(payments).groupBy(payments.userId).having(sql`sum(${payments.amount}) > 0`);
   return new Map(rows.map((row) => [row.userId, Number(row.total)]));
 };
 

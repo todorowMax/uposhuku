@@ -216,6 +216,8 @@ export interface RespondGate {
   label: string;
   note: string;
   onClick: () => void;
+  /** Друга дія під головною («Закрити запит» на власному запиті). */
+  secondary?: { label: string; busy: boolean; error: string | null; onClick: () => void };
 }
 
 /**
@@ -337,6 +339,19 @@ export function FeedCard({
           <button type="button" onClick={gate.onClick} className="offer-primary w-full">
             {gate.label}
           </button>
+          {gate.secondary && (
+            <>
+              <Button variant="secondary" disabled={gate.secondary.busy} onClick={gate.secondary.onClick} className="mt-2 w-full">
+                {gate.secondary.busy && <Loader2 className="size-4 animate-spin" />}
+                {gate.secondary.label}
+              </Button>
+              {gate.secondary.error && (
+                <p role="alert" className="auth-error mt-1.5">
+                  {gate.secondary.error}
+                </p>
+              )}
+            </>
+          )}
           <p className="pe-hint mt-1.5 text-center">{gate.note}</p>
         </div>
       ) : item.response ? (
@@ -475,7 +490,7 @@ function ResponseForm({
         maxLength={RESPONSE_LIMITS.message}
         onChange={(event) => setMessage(event.target.value)}
         rows={4}
-        className="auth-input w-full resize-y py-2.5 leading-snug"
+        className="auth-input w-full resize-y pb-3 pt-4 leading-snug"
       />
       <p className="pe-hint">
         {tier <= 1 ? (

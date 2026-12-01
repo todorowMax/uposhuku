@@ -6,7 +6,8 @@ vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), logServerError: vi.f
 
 import { eq } from "drizzle-orm";
 import { GET, POST } from "@/app/api/reviews/route";
-import { reviews } from "@/db/schema";
+import { messages, reviews } from "@/db/schema";
+import { dealNumberOf } from "@/lib/chat/feed";
 import type { Deal } from "@/lib/deals/types";
 import { getDb } from "@/lib/server/db";
 import { saveProof } from "@/lib/server/crypto-proof-repo";
@@ -56,6 +57,15 @@ describe("POST /api/reviews", () => {
     expect(review.performerId).toBe("me-rv-perf");
     expect(JSON.stringify(review)).not.toContain("rv-cust@example.com");
     expect(await rowsFor(dealId)).toHaveLength(1);
+  });
+
+  it("новий відгук лишає в розмові пари подію угоди з її номером", async () => {
+    const dealId = await makeDeal("rv-cust", "rv-perf", "completed");
+    const { number } = (await listDeals("rv-cust")).find((deal) => deal.id === dealId)!;
+    await POST(jsonRequest("POST", { dealId, ...GOOD }));
+    const rows = await getDb().select().from(messages).where(eq(messages.contextId, dealId));
+    expect(rows.map((row) => [row.kind, row.text])).toEqual([["system", `Угоду ${number} оцінено: замовник залишив відгук, ★ 5`]]);
+    expect(dealNumberOf(rows[0].text)).toBe(number);
   });
 
   it("підписується іменем з профілю, але не повним імʼям і не поштою", async () => {
@@ -193,5 +203,21 @@ describe("GET /api/reviews", () => {
   it("відгук по угоді без входу 401", async () => {
     as(null);
     expect((await GET(new Request("https://findlyfy.test/api/reviews?dealId=deal_x"))).status).toBe(401);
+  });
+
+  it("відгук по угоді бачать лише її замовник і виконавець, решті й на вигаданий id 404", async () => {
+    as("rv-cust");
+    const dealId = await makeDeal("rv-cust", "rv-perf", "completed");
+    await POST(jsonRequest("POST", { dealId, ...GOOD }));
+    const read = (id = dealId) => GET(new Request(`https://findlyfy.test/api/reviews?dealId=${id}`));
+    for (const id of ["rv-cust", "rv-perf"]) {
+      as(id);
+      const response = await read();
+      expect(response.status, id).toBe(200);
+      expect(((await body(response)).review as { text: string }).text, id).toBe(GOOD.text);
+    }
+    as("rv-other");
+    expect((await read()).status).toBe(404);
+    expect((await read("deal_nope")).status).toBe(404);
   });
 });

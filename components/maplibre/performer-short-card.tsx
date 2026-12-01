@@ -8,6 +8,7 @@ import { useTagLabels } from "@/components/maplibre/use-tag-labels";
 import { avatarBackground } from "@/lib/map/avatar-style";
 import { shortStats } from "@/lib/map/short-card";
 import type { Performer } from "@/lib/map/types";
+import { wheelStripRef } from "@/lib/ui/wheel-strip";
 import { cn } from "@/lib/utils";
 
 const MAX_TAGS = 3;
@@ -54,7 +55,7 @@ export const PerformerShortCard = ({ performer, cityName, actions, className, ..
       </dl>
       {verified > 0 && <p className="short-card-verified text-xs">✓ Перевірених відгуків: {verified}</p>}
       {tags.length > 0 && (
-        <div className="short-card-tags flex flex-wrap gap-1.5 text-xs text-ink-muted">
+        <div ref={wheelStripRef} className="short-card-tags flex flex-wrap gap-1.5 text-xs text-ink-muted">
           {tags.map((tag) => (
             <span key={tag} className="short-card-tag">
               {tagLabel(tag)}

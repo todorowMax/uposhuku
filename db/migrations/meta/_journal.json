@@ -232,6 +232,13 @@
       "when": 1796087547262,
       "tag": "0032_foamy_prowler",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796152913543,
+      "tag": "0033_chunky_ego",
+      "breakpoints": true
     }
   ]
 }

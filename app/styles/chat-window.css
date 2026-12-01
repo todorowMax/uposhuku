@@ -112,13 +112,25 @@
   }
 }
 
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .ui-screen[data-desktop="panel"][data-state="closed"] {
+    animation: ui-screen-out var(--dur-exit) var(--ease-exit) forwards;
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .ui-screen[data-desktop="panel"][data-state="closed"] {
+    animation: ui-screen-sink var(--dur-exit) var(--ease-exit) forwards;
+  }
+}
+
 @media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
   .ui-screen[data-desktop="panel"][data-chat="open"][data-state="open"] {
-    animation: ui-screen-dock 220ms var(--ease-out-quint);
+    animation: ui-screen-dock var(--dur-enter) var(--ease-enter);
   }
 
   .ui-screen[data-desktop="panel"][data-chat="open"][data-state="closed"] {
-    animation: ui-screen-dock 160ms ease-in reverse;
+    animation: ui-screen-undock var(--dur-exit) var(--ease-exit) forwards;
   }
 }
 
@@ -135,6 +147,26 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
+/*
+  Вихід панелі. Ім'я анімації виходу мусить відрізнятися від входу: з тим самим ім'ям (і `reverse`) Radix знімає
+  вміст одразу, і руху не видно.
+*/
+@keyframes ui-screen-out {
+  to { transform: translateX(100%); }
+}
+
+@keyframes ui-screen-undock {
+  to { opacity: 0; transform: translateX(24px); }
+}
+
+@keyframes ui-screen-sink {
+  to { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes ui-screen-fade-out {
+  to { opacity: 0; }
+}
+
 /* Без руху: екран проявляється замість того, щоб заїжджати. */
 @media (prefers-reduced-motion: reduce) {
   .ui-screen[data-state="open"] {
@@ -143,6 +175,10 @@
 
   .ui-screen[data-state="closed"] {
     animation: ui-sheet-fade 100ms ease-in reverse;
+  }
+
+  .ui-screen[data-desktop="panel"][data-state="closed"] {
+    animation: ui-screen-fade-out var(--dur-instant) var(--ease-exit) forwards;
   }
 }
 

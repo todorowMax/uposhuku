@@ -292,6 +292,28 @@ export const moderationActions = sqliteTable(
   (table) => [index("moderation_actions_deal_idx").on(table.dealId, table.createdAt)],
 );
 
+/**
+ * Зняття з карти за рішенням модератора (повернення оплати розміщення). Поки є рядок без `lifted_at`, людина не може
+ * публікувати профіль; один такий рядок на людину. `refunded` — скільки гривень компенсовано записом «повернення» в payments.
+ */
+export const mapRemovals = sqliteTable(
+  "map_removals",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    refunded: integer("refunded").notNull(),
+    adminUserId: text("admin_user_id").notNull(),
+    adminEmail: text("admin_email").notNull(),
+    createdAt: integer("created_at").notNull(),
+    liftedAt: integer("lifted_at"),
+    liftedByEmail: text("lifted_by_email"),
+  },
+  (table) => [uniqueIndex("map_removals_active_idx").on(table.userId).where(sql`${table.liftedAt} is null`)],
+);
+
 export const reviews = sqliteTable(
   "reviews",
   {

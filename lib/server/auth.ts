@@ -23,6 +23,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const SESSION_TTL = 30 * DAY;
 const IDLE_TTL = SESSION_IDLE_MS;
 const CODE_TTL = 10 * 60 * 1000;
+/** Позначка щойно створеного акаунта: значення це id користувача; живе, щоб пережити повернення з Google. */
+const NEW_COOKIE = "vm_new_account";
+const NEW_TTL = 10 * 60 * 1000;
 const RESEND_GAP = 60 * 1000;
 const MAX_CODE_TRIES = 5;
 const WINDOW = 15 * 60 * 1000;
@@ -70,6 +73,20 @@ const toSessionUser = (user: typeof users.$inferSelect, via: SessionUser["via"])
 });
 
 const tooMany = () => new AuthError(429, "Забагато спроб", "Спробуйте ще раз за пів години.", "/problems/rate-limited");
+
+/**
+ * Рядок є, але в акаунт ще не входили (пошта створює його вже при відправці коду). Пошту теж дивимось: старі
+ * акаунти з одним входом через Google лишились без `lastLoginAt`.
+ */
+const neverSignedIn = (user: typeof users.$inferSelect) => user.lastLoginAt === null && user.emailVerifiedAt === null;
+
+/** Сесія після вдалого входу; новий акаунт позначаємо, щоб клієнт дізнався про це з відповіді чи з `/api/auth/me`. */
+const finishLogin = async (user: typeof users.$inferSelect, via: SessionUser["via"], isNew: boolean): Promise<SessionUser> => {
+  await openSession(user.id, via);
+  if (!isNew) return toSessionUser(user, via);
+  (await cookies()).set(NEW_COOKIE, user.id, { httpOnly: true, sameSite: "lax", secure: isProduction(), path: "/", maxAge: NEW_TTL / 1000 });
+  return { ...toSessionUser(user, via), isNew: true };
+};
 
 /**
  * Резервує по одній спробі на кожен ключ, усе або нічого. Облік атомарний (lib/server/attempts.ts):
@@ -148,8 +165,7 @@ export const verifyEmailLogin = async (email: string, code: string, ip: string):
     .set({ emailVerifiedAt: user.emailVerifiedAt ?? Date.now(), lastLoginAt: Date.now() })
     .where(eq(users.id, user.id));
   await claimFeeDebtByEmail(user);
-  await openSession(user.id, "email");
-  return toSessionUser(user, "email");
+  return finishLogin(user, "email", neverSignedIn(user));
 };
 
 /** Вхід через Google: акаунт із такою поштою прив'язується, пошта вважається підтвердженою. */
@@ -158,10 +174,11 @@ export const loginWithGoogle = async (profile: { googleId: string; email: string
   const email = profile.email.trim().toLowerCase();
   let [user] = await db.select().from(users).where(eq(users.googleId, profile.googleId)).limit(1);
   if (!user) [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  const isNew = !user || neverSignedIn(user);
   if (!user) {
     await db
       .insert(users)
-      .values({ id: crypto.randomUUID(), email, googleId: profile.googleId, displayName: profile.name, avatarUrl: profile.picture, emailVerifiedAt: Date.now(), createdAt: Date.now() })
+      .values({ id: crypto.randomUUID(), email, googleId: profile.googleId, displayName: profile.name, avatarUrl: profile.picture, emailVerifiedAt: Date.now(), lastLoginAt: Date.now(), createdAt: Date.now() })
       .onConflictDoNothing();
     [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   } else {
@@ -177,8 +194,7 @@ export const loginWithGoogle = async (profile: { googleId: string; email: string
       .where(eq(users.id, user.id));
   }
   await claimFeeDebtByEmail(user);
-  await openSession(user.id, "google");
-  return toSessionUser(user, "google");
+  return finishLogin(user, "google", isNew);
 };
 
 const openSession = async (userId: string, via: SessionUser["via"]) => {
@@ -203,7 +219,8 @@ const openSession = async (userId: string, via: SessionUser["via"]) => {
 
 /** Хто увійшов. Токен без живого рядка в `sessions`, прострочений або неактивний 14 днів — гість. */
 export const getSessionUser = async (): Promise<SessionUser | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const store = await cookies();
+  const token = store.get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
@@ -219,7 +236,8 @@ export const getSessionUser = async (): Promise<SessionUser | null> => {
     if (!row || row.user.deletedAt !== null || row.user.id !== payload.sub || row.session.expiresAt < now || now - row.session.lastSeenAt > IDLE_TTL) return null;
     // lastSeenAt пишемо не частіше разу на добу: менше записів у базу.
     if (now - row.session.lastSeenAt > DAY) await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.session.id));
-    return toSessionUser(row.user, row.session.via);
+    const found = toSessionUser(row.user, row.session.via);
+    return store.get(NEW_COOKIE)?.value === row.user.id ? { ...found, isNew: true } : found;
   } catch {
     return null;
   }

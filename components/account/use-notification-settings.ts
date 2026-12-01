@@ -8,8 +8,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getConsent, onConsentChange, type Consent } from "@/kit/telemetry/client";
 import { pushState, syncPrefsWithServer, usePrefs, type PushState } from "@/lib/notifications";
-import { startPolling } from "@/lib/realtime/client";
 import { loadTelegram, useTelegram } from "@/lib/telegram/link-client";
+import { useTelegramPolling } from "@/lib/telegram/use-telegram";
 
 const pushHint = (push: PushState) => {
   if (push === "unsupported") return "Цей браузер не вміє показувати сповіщення.";
@@ -41,11 +41,7 @@ export const useNotificationSettings = () => {
     void loadTelegram();
   }, []);
 
-  // Поки Telegram не підключено, слухаємо подію від бота; запасом опитуємо.
-  useEffect(() => {
-    if (telegram.linked) return;
-    return startPolling(() => void loadTelegram(), telegram.waiting ? 4000 : 20_000, ["telegram"]);
-  }, [telegram.linked, telegram.waiting]);
+  useTelegramPolling(20_000);
 
   return { prefs, push, setPush, consent, pushHint: pushHint(push), telegramHint: telegramHint(telegram) };
 };

@@ -5,14 +5,16 @@
 // Меню акаунта (DESIGN.md, «Шари»): від 768 px випадайка над кружечком, на телефоні шторка знизу, бо пальцем
 // у вузьке меню влучати важко. Пункти спільні (`use-account-menu.ts`). Пункт, що відкриває екран, спершу закриває шторку.
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAccountMenu, type AccountMenuTypes } from "@/components/account/use-account-menu";
 import { Button } from "@/components/ui/button";
 import { refreshFees } from "@/lib/fees/client";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { NoticeDot } from "@/components/ui/notice-dot";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { openAfterLayers } from "@/lib/ui/use-layer-history";
 import { useMediaQuery } from "@/lib/ui/use-media-query";
+import { useTelegramMissing } from "@/lib/telegram/use-telegram";
 
 export namespace AccountMenuScreenTypes {
   export type Props = {
@@ -22,16 +24,23 @@ export namespace AccountMenuScreenTypes {
   };
 }
 
-const Note = ({ item }: { item: AccountMenuTypes.Item }) =>
-  item.note !== undefined && <span className="ml-auto text-xs text-ink-muted">{item.note}</span>;
+const Note = ({ item }: { item: AccountMenuTypes.Item }) => (
+  <>
+    {item.dot && <NoticeDot label={`, ${item.dot}`} />}
+    {item.note !== undefined && <span className="ml-auto text-xs text-ink-muted">{item.note}</span>}
+  </>
+);
 
 export const AccountMenu = ({ initial, name, email }: AccountMenuScreenTypes.Props) => {
   const items = useAccountMenu();
   const desktop = useMediaQuery("(min-width: 768px)");
   const [open, setOpen] = useState(false);
+  const telegramMissing = useTelegramMissing();
+  const dotId = useId();
   const trigger = (
-    <Button variant="bare" aria-label={`Акаунт ${email}`} className="account-avatar">
+    <Button variant="bare" aria-label={`Акаунт ${email}`} aria-describedby={telegramMissing ? dotId : undefined} className="account-avatar relative">
       {initial}
+      {telegramMissing && <NoticeDot id={dotId} label="Telegram не підключено" className="absolute top-0 right-0" />}
     </Button>
   );
   const who = (

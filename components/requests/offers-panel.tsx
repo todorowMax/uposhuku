@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ClampedText } from "@/components/ui/clamped-text";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -99,6 +100,7 @@ export function OffersPanel() {
   const deals = useDeals(request?.id);
   const conversations = useStore(conversationsStore);
   const [showDeclined, setShowDeclined] = useState(false);
+  const [onlyFavourites, setOnlyFavourites] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const [panelNode, setPanelNode] = useState<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -122,6 +124,7 @@ export function OffersPanel() {
     offersCollapsedStore.set(true);
     hoveredOfferStore.set(null);
     setShowDeclined(false);
+    setOnlyFavourites(false);
     known.current = new Set();
   }, [request?.id]);
 
@@ -165,11 +168,15 @@ export function OffersPanel() {
     for (const card of fresh) known.current.add(card.dataset.offer ?? "");
     if (!fresh.length) return;
     return revealItems(fresh);
-  }, [offers, panelShown]);
+  }, [offers, panelShown, onlyFavourites]);
 
   if (!open || !request) return null;
 
   const total = all.length;
+  const favourites = offers.filter((offer) => offer.status === "shortlisted");
+  const showFilter = favourites.length > 0 || onlyFavourites;
+  const filter = onlyFavourites ? "favourites" : "all";
+  const listed = onlyFavourites ? favourites : [...offers].sort((a, b) => decisionRank(b) - decisionRank(a));
 
   if (collapsed) {
     return (
@@ -238,7 +245,7 @@ export function OffersPanel() {
           </header>
 
           <div ref={bodyRef} className="offers-body offers-list">
-            {pending.length > 0 && (
+            {pending.length > 0 && !onlyFavourites && (
               <button
                 type="button"
                 onClick={revealPending}
@@ -280,19 +287,39 @@ export function OffersPanel() {
               </p>
             )}
 
-            {[...offers].sort((a, b) => decisionRank(b) - decisionRank(a)).map((offer) => (
-              <OfferCard
-                key={offer.id}
-                offer={offer}
-                status={offerStatus(offer, deals, conversations)}
-                onChat={() => openOfferChat(offer)}
-                onChoose={() => chooseOffer(offer, choose)}
-                onShortlist={() => void (offer.status === "shortlisted" ? unshortlist(offer) : shortlist(offer))}
-                onDecline={() => void decline(offer)}
-              />
-            ))}
+            {/* Обгортка стоїть завжди, щоб поява фільтра не перестворювала картки й не губила фокус. */}
+            <Tabs value={filter} onValueChange={(next) => setOnlyFavourites(next === "favourites")} className="grid-cols-1 gap-2.5">
+              {showFilter && (
+                <TabsList variant="segmented" aria-label="Які пропозиції показати">
+                  <TabsTrigger value="all">Усі</TabsTrigger>
+                  <TabsTrigger value="favourites">Обрані · {favourites.length}</TabsTrigger>
+                </TabsList>
+              )}
+              {/* Без вкладок це звичайний список, а не панель вкладки. */}
+              <TabsContent value={filter} className="grid grid-cols-1 gap-2.5" {...(showFilter ? {} : { role: undefined, "aria-labelledby": undefined, tabIndex: undefined })}>
+                {listed.map((offer) => (
+                  <OfferCard
+                    key={offer.id}
+                    offer={offer}
+                    status={offerStatus(offer, deals, conversations)}
+                    onChat={() => openOfferChat(offer)}
+                    onChoose={() => chooseOffer(offer, choose)}
+                    onShortlist={() => void (offer.status === "shortlisted" ? unshortlist(offer) : shortlist(offer))}
+                    onDecline={() => void decline(offer)}
+                  />
+                ))}
+                {onlyFavourites && listed.length === 0 && (
+                  <div className="offers-empty">
+                    <p>Обраних пропозицій немає.</p>
+                    <Button variant="quiet" onClick={() => setOnlyFavourites(false)}>
+                      Показати всі
+                    </Button>
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
 
-            {declinedOffers.length > 0 && (
+            {!onlyFavourites && declinedOffers.length > 0 && (
               <div className="pt-1">
                 <button
                   type="button"
@@ -346,6 +373,7 @@ function OfferCard({
   onDecline: () => void;
 }) {
   const openProfile = useOpenProfile();
+  const favourite = offer.status === "shortlisted";
   const highlightOnMap = () =>
     hoveredOfferStore.set({
       requestId: offer.requestId,
@@ -438,10 +466,10 @@ function OfferCard({
       </p>
       <ClampedText text={offer.message} moreLabel="Показати повністю" className="mt-1.5 text-[13px] leading-snug text-ink/85" />
 
-      {(offer.status === "chosen" || offer.status === "shortlisted") && (
+      {offer.status === "chosen" && (
         <div className="offer-status">
-          {offer.status === "chosen" ? <Check className="size-3.5" /> : <Star className="size-3.5 fill-current" />}
-          {offer.status === "chosen" ? "Обрано" : "В обраних"}
+          <Check className="size-3.5" />
+          Обрано
         </div>
       )}
 
@@ -468,9 +496,9 @@ function OfferCard({
               <MessageCircle className="size-4" />
               {status.kind === "chat" ? "Відкрити чат" : "Написати"}
             </Button>
-            <Button variant="quiet" onClick={onShortlist} aria-pressed={offer.status === "shortlisted"} aria-label={`${offer.status === "shortlisted" ? "Прибрати з обраних" : "В обрані"}: ${offer.name}`}>
-              <Star className="size-4" />
-              <span className="sr-only sm:not-sr-only">{offer.status === "shortlisted" ? "Прибрати" : "В обрані"}</span>
+            <Button variant="quiet" onClick={onShortlist} aria-pressed={favourite} aria-label={`${favourite ? "В обраних, прибрати" : "В обрані"}: ${offer.name}`}>
+              <Star className={favourite ? "size-4 fill-current" : "size-4"} />
+              <span className="sr-only sm:not-sr-only">{favourite ? "В обраних" : "В обрані"}</span>
             </Button>
           </>
         )}

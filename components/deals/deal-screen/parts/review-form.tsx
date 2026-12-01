@@ -8,24 +8,18 @@ import { Check, Loader2, Star } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Screen } from "@/components/ui/screen";
-import { Stars } from "@/components/deals/stars";
 import { REVIEW_TEXT_MAX } from "@/lib/reviews/types";
 import { useReviewForm } from "../use-review-form";
+import { ReviewCard } from "./review-card";
 
 export const ReviewForm = ({ dealId, performerName }: { dealId: string; performerName: string }) => {
   const { existing, stars, setStars, shown, setHover, text, setText, textRef, busy, error, submit, open, setOpen } = useReviewForm(dealId);
   if (existing === undefined) return null;
   if (existing) {
     return (
-      <div className="deal-box">
-        <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-          <Check className="size-4" />
-          Дякуємо за відгук
-        </div>
-        <Stars value={existing.stars} />
-        {existing.text && <p className="mt-1.5 text-xs leading-snug text-ink">{existing.text}</p>}
+      <ReviewCard title="Дякуємо за відгук" icon={<Check className="size-4" />} review={existing}>
         <p className="pe-hint mt-1.5">Його побачать інші замовники в профілі виконавця.</p>
-      </div>
+      </ReviewCard>
     );
   }
   return (

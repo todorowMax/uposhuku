@@ -103,9 +103,12 @@
   gap: 8px;
 }
 
+/* Теги в прев'ю групи одним рядком, гортаються вбік (коліщатком теж: lib/ui/wheel-strip.ts). */
 .group-preview-card .short-card-tags {
   flex-wrap: nowrap;
-  overflow: hidden;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 
 .group-preview-card .short-card-tag {

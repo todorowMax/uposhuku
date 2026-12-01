@@ -320,3 +320,74 @@
 .ui-tabs-list[data-variant="segmented"] .ui-tabs-trigger:focus-visible {
   outline-offset: -2px;
 }
+
+/* NoticeDot (components/ui/notice-dot.tsx) */
+.ui-notice-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* Toast (components/ui/toast.tsx): нижче за чат, діалоги, екрани й шторки. */
+.ui-toast {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: var(--z-controls);
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+  padding: 4px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow-window);
+}
+
+.ui-toast-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border-radius: 999px;
+  color: var(--ink-muted);
+}
+
+.ui-toast-close:hover {
+  background: var(--hover-blue);
+  color: var(--ink);
+}
+
+.ui-toast-close:focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: -2px;
+}
+
+/* На мапі під тостом лишаємо місце для нижніх кнопок, до 1024px ще й для «Пропозицій» та «Повідомлень» над ними. */
+@media (max-width: 1119px) {
+  body:has(.map-page) .ui-toast {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 1023px) {
+  body:has(.map-page) .ui-toast {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 639px) {
+  .ui-toast {
+    right: 16px;
+    width: auto;
+  }
+}
+

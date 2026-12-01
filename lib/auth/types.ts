@@ -9,6 +9,8 @@ export interface SessionUser {
   /** Ім'я з Google або те, що людина вкаже в профілі. */
   name: string | null;
   via: "email" | "google";
+  /** Акаунт щойно створений цим входом (коротка cookie сервера): клієнт один раз показує підказки новачкові. */
+  isNew?: boolean;
 }
 
 /** Відповідь POST /api/auth/email/start. */

@@ -4,6 +4,7 @@
 // D1: profiles, projects, profile_tags. Фото поки data URL, потім R2.
 
 import { problem, readJson } from "@/lib/api/problem";
+import { isMapBlocked } from "@/lib/server/map-removal-repo";
 import { deleteProfile, getProfile, saveProfile } from "@/lib/server/profile-repo";
 import { pushGlobal } from "@/lib/server/realtime";
 import { deleteByUrl, keyFromUrl, putPhotoFromDataUrl } from "@/lib/server/uploads";
@@ -19,6 +20,8 @@ export const GET = route({ auth: "user" }, async ({ user }) => {
 export const PUT = route({ auth: "user", rate: "profileSave" }, async ({ request, user }) => {
   const profile = parseProfile(await readJson(request));
   if (typeof profile === "string") return problem(400, "Профіль не збережено", profile);
+  // Знятий модерацією не публікується, поки блок не знято; чернетку зберегти можна.
+  if (profile.published && (await isMapBlocked(user.id))) return problem(403, "Профіль не збережено", "Розміщення знято модерацією. Напишіть у підтримку.", "about:blank", "map_removed");
   const previous = await getProfile(user.id);
   // Нове фото приходить data URL: кладемо в R2, у профілі лишається адреса. Свою адресу
   // залишаємо як є, чужу відкидаємо.

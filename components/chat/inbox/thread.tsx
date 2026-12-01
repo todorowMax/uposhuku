@@ -43,7 +43,7 @@ export const Thread = ({
   /** Місце для закладки поза вмістом вікна: вона виступає за його лівий край. */
   bookmarkSlot: HTMLElement | null;
 }) => {
-  const { chat, screen, setScreen, form, resumeForm, finishForm, selectedDeal, response, listRef, onScroll, unseen, live, toBottom, rowRef, closeScreen, photos, photoError, sendError, fileRef, addFiles, removePhoto, deals, ready, apply, reload, draft, type, submit, canSend, viewer, setViewer, sheet, setSheet, toggleDeal, pressDealRow, openScreenAfterClose, attachPhoto, loadEarlier } = useThread(conversation, onRead);
+  const { chat, screen, setScreen, form, resumeForm, finishForm, selectedDeal, shownDeal, dropClosedDeal, response, listRef, onScroll, unseen, live, toBottom, rowRef, closeScreen, photos, photoError, sendError, fileRef, addFiles, removePhoto, deals, ready, apply, reload, draft, type, submit, canSend, viewer, setViewer, sheet, setSheet, toggleDeal, pressDealRow, openScreenAfterClose, attachPhoto, loadEarlier } = useThread(conversation, onRead);
   const role = conversation.role;
   const emptyChat = chat.lines.length === 0 && !conversation.lastMessage;
 
@@ -101,7 +101,7 @@ export const Thread = ({
         onNew={() => openScreenAfterClose({ kind: "terms" })}
       />
 
-      {selectedDeal && <DealScreen deal={selectedDeal} role={role} open onOpenChange={closeScreen} onChanged={apply} />}
+      {shownDeal && <DealScreen key={shownDeal.id} deal={shownDeal} role={role} open={Boolean(selectedDeal)} onOpenChange={closeScreen} onChanged={apply} onClosed={dropClosedDeal} />}
       {resumeForm && bookmarkSlot && createPortal(<FormBookmark onOpen={resumeForm} />, bookmarkSlot)}
       {form === "terms" && (
         <TermsScreen

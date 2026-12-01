@@ -141,3 +141,16 @@ describe("useThread: повторний клік по угоді", () => {
     expect(result.current.screen).toBeNull();
   });
 });
+
+describe("useThread: вихід панелі угоди", () => {
+  it("закрита панель лишається в розмітці, доки не скінчить рух", () => {
+    mocks.deals.push({ id: "d1" });
+    const { result } = setup();
+    act(() => result.current.setScreen({ kind: "deal", id: "d1" }));
+    act(() => result.current.closeScreen(false));
+    expect(result.current.selectedDeal).toBeUndefined();
+    expect(result.current.shownDeal?.id).toBe("d1");
+    act(() => result.current.dropClosedDeal());
+    expect(result.current.shownDeal).toBeUndefined();
+  });
+});

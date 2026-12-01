@@ -152,6 +152,15 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
 
   const selectedDeal = screen?.kind === "deal" ? dealState.deals.find((deal) => deal.id === screen.id) : undefined;
 
+  // Закрита панель угоди лишається в розмітці, поки виходить: інакше вона зникала б без руху.
+  const [shownDealId, setShownDealId] = useState<string | null>(null);
+  if (selectedDeal && shownDealId !== selectedDeal.id) setShownDealId(selectedDeal.id);
+  const shownDeal = selectedDeal ?? dealState.deals.find((deal) => deal.id === shownDealId);
+  /** Вихід закінчено: прибираємо панель разом з її станом. Якщо за цей час її відкрили знову, лишаємо. */
+  const dropClosedDeal = () => {
+    if (!selectedDeal) setShownDealId(null);
+  };
+
   return {
     chat,
     response,
@@ -174,6 +183,8 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
     resumeForm,
     finishForm,
     selectedDeal,
+    shownDeal,
+    dropClosedDeal,
     openDeals,
     toggleDeal,
     pressDealRow,

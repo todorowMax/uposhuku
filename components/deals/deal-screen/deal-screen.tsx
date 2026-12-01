@@ -5,6 +5,7 @@
 // Екран угоди (шар «екран», DESIGN.md): сводка й етапи, умови, скарга, відгук. Унизу закріплена одна головна
 // кнопка кроку, який за мною (lib/deals/next-step.ts). На десктопі це панель ліворуч від чату.
 
+import dynamic from "next/dynamic";
 import { Loader2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
@@ -27,9 +28,11 @@ import { PaymentScreen } from "./parts/payment-screen";
 import { ProposalNotice } from "./parts/proposal-notice";
 import { ReceivedSheet } from "./parts/received-sheet";
 import { ReleaseSheet } from "./parts/release-sheet";
-import { ReviewForm } from "./parts/review-form";
 import { StageTimeline } from "./parts/stage-timeline";
 import { useDealScreen } from "./use-deal-screen";
+
+// Блоки завершеної угоди вантажимо окремо: екран угоди входить у перше завантаження карти.
+const DealCompleted = dynamic(() => import("./parts/deal-completed").then((module) => module.DealCompleted), { ssr: false });
 
 export namespace DealScreenTypes {
   export type Props = {
@@ -39,10 +42,12 @@ export namespace DealScreenTypes {
     onOpenChange: (open: boolean) => void;
     /** Угода змінилась після дії: батько кладе її у свій список. */
     onChanged: (deal: Deal) => void;
+    /** Панель вийшла з екрана (рух закінчено). */
+    onClosed?: () => void;
   };
 }
 
-export const DealScreen = ({ deal, role, open, onOpenChange, onChanged }: DealScreenTypes.Props) => {
+export const DealScreen = ({ deal, role, open, onOpenChange, onChanged, onClosed }: DealScreenTypes.Props) => {
   const screen = useDealScreen({ deal, role, onChanged });
   const paymentReturn = useStore(paymentReturnStore);
   const { stage, footerStep, busy } = screen;
@@ -53,6 +58,7 @@ export const DealScreen = ({ deal, role, open, onOpenChange, onChanged }: DealSc
     <Screen
       open={open}
       onOpenChange={onOpenChange}
+      onClosed={onClosed}
       title={dealName(deal)}
       desktop="panel"
       footer={
@@ -88,7 +94,7 @@ export const DealScreen = ({ deal, role, open, onOpenChange, onChanged }: DealSc
           </p>
         )}
         {deal.status === "accepted" && stage && !complaintStageError(deal, stage) && <ComplaintBox dealId={deal.id} stageId={stage.id} />}
-        {deal.status === "completed" && role === "customer" && <ReviewForm dealId={deal.id} performerName={deal.performer.name} />}
+        {deal.status === "completed" && <DealCompleted deal={deal} role={role} />}
       </div>
       {stage && <ReleaseSheet deal={deal} stage={stage} screen={screen} />}
       {role === "performer" && <ReceivedSheet screen={screen} />}

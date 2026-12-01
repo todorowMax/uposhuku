@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 export namespace NotificationRowTypes {
   export type Props = {
     icon: React.ReactNode;
-    title: string;
+    title: React.ReactNode;
     hint: string;
     checked: boolean;
     disabled?: boolean;
