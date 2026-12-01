@@ -4,11 +4,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+const bank = vi.hoisted(() => ({ create: vi.fn() }));
 const session = vi.hoisted(() => ({ user: null as { id: string; email: string; name: string | null } | null }));
 vi.mock("@/lib/server/auth", async () => ({ ...(await vi.importActual<Record<string, unknown>>("@/lib/server/auth")), getSessionUser: async () => session.user }));
 vi.mock("@/lib/server/notify", () => ({ notifyLater: vi.fn(), notifyUser: vi.fn() }));
 vi.mock("@/lib/server/notify-matching", () => ({ notifyMatchingPerformers: vi.fn() }));
 vi.mock("@/lib/server/realtime", () => ({ pushUser: vi.fn(), pushGlobal: vi.fn(), userOfPerformer: (id: string) => (id.startsWith("me-") ? id.slice(3) : null) }));
+vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), logServerError: vi.fn(), serverEvent: vi.fn() }));
 
 import { POST as MESSAGE } from "@/app/api/conversations/[id]/messages/route";
@@ -17,6 +19,7 @@ import { POST as OPEN_TALK } from "@/app/api/conversations/route";
 import { POST as DEAL_ACTION } from "@/app/api/deals/[id]/route";
 import { POST as PROPOSE } from "@/app/api/deals/route";
 import { PUT as RESPOND } from "@/app/api/feed/[id]/response/route";
+import { POST as PAY } from "@/app/api/fees/invoice/route";
 import { GET as FEES } from "@/app/api/fees/route";
 import { PATCH as PATCH_REQUEST } from "@/app/api/requests/[id]/route";
 import { POST as PUBLISH } from "@/app/api/requests/route";
@@ -24,6 +27,7 @@ import { conversations, feeDisputes, feeEntries, feeInvoices } from "@/db/schema
 import type { DueEntry } from "@/lib/fees/due";
 import { feeRestrictionOf } from "@/lib/fees/restriction";
 import { getDb } from "@/lib/server/db";
+import { FEE_BANK_DOWN_MS } from "@/lib/server/fee-bank-down";
 import { saveFeatureSetting } from "@/lib/server/features";
 import { closeRequest } from "@/lib/server/request-repo";
 import { seedDeal } from "../helpers/account-fixtures";
@@ -169,6 +173,23 @@ describe("відмови боржнику", () => {
     expect(await (await FEES(new Request("https://x/api/fees"), ctxOf({}))).json()).toMatchObject({ restriction: { overdueKop: 5000 } });
     as("fr-clean");
     expect(await (await FEES(new Request("https://x/api/fees"), ctxOf({}))).json()).toMatchObject({ restriction: null });
+  });
+
+  it("банк не відповів під час оплати: годину не обмежуємо; новий рахунок повертає обмеження", async () => {
+    as("fr-debtor");
+    const publish = async () => (await PUBLISH(jsonRequest("POST", { text: "Потрібен сайт для кав'ярні" }))).status;
+    const pay = async () => (await PAY(jsonRequest("POST", {}))).status;
+    bank.create.mockRejectedValueOnce(new Error("timeout"));
+    expect(await pay()).toBe(502);
+    expect(await publish()).toBe(201);
+    await ctx.db.prepare("update auth_attempts set created_at = created_at - ? where key = 'feeBankDown:fr-debtor'").bind(FEE_BANK_DOWN_MS + 1).run();
+    expect(await publish()).toBe(409);
+    bank.create.mockRejectedValueOnce(new Error("timeout"));
+    await pay();
+    bank.create.mockResolvedValueOnce({ invoiceId: "fr-new-bank", pageUrl: "https://pay.example/1" });
+    expect(await pay()).toBe(201);
+    expect(await publish()).toBe(409);
+    await getDb().delete(feeInvoices).where(eq(feeInvoices.userId, "fr-debtor"));
   });
 
   it("не обмежуємо без токена банку, з рахунком в обробці, під спором і з вимкненим прапорцем", async () => {

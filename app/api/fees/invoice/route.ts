@@ -9,6 +9,7 @@ import { MIN_FEE_PAYMENT_KOP } from "@/lib/fees/fees";
 import { createInvoice, MonobankError } from "@/lib/monobank/client";
 import { getSessionUser } from "@/lib/server/auth";
 import { readVar } from "@/lib/server/env";
+import { clearFeeBankFailure, noteFeeBankFailure } from "@/lib/server/fee-bank-down";
 import { closeFeeInvoices, withFeeInvoiceLock } from "@/lib/server/fee-invoice-open";
 import { createFeeInvoice, feeAccount, listUnfinishedFeeInvoices, newFeeInvoiceId } from "@/lib/server/fee-repo";
 import { legalGate } from "@/lib/server/legal-gate";
@@ -28,7 +29,11 @@ const pickAmount = (requested: unknown, debtKop: number): number | string => {
 };
 
 const noToken = () => problem(503, "Оплата тимчасово недоступна", "Оплата тимчасово недоступна. Спробуйте трохи згодом.");
-const bankSilent = () => problem(502, "Банк не відповів", "Банк не відповів. Гроші не списано, спробуйте ще раз за хвилину.");
+/** Збій банку запам'ятовуємо: поки заплатити не виходить, боржника не обмежуємо. */
+const bankSilent = async (userId: string) => {
+  await noteFeeBankFailure(userId);
+  return problem(502, "Банк не відповів", "Банк не відповів. Гроші не списано, спробуйте ще раз за хвилину.");
+};
 const conflict = (title: string, detail: string, code: string) => problem(409, title, detail, "about:blank", code);
 
 /** Новий рахунок; викликається під замком, тож паралельний запит сюди не зайде. */
@@ -38,7 +43,7 @@ const openInvoice = async (request: Request, userId: string): Promise<Response> 
     if (!readVar("MONOBANK_TOKEN")) return noToken();
     const outcome = await closeFeeInvoices(unfinished);
     if (outcome === "pending") return conflict("Оплата в обробці", "Банк ще не підтвердив попередню оплату. Перевірте її статус, перш ніж платити повторно.", "fee_invoice_pending");
-    if (outcome === "unavailable") return bankSilent();
+    if (outcome === "unavailable") return bankSilent(userId);
   }
   // Борг читаємо після звірки: попередній рахунок міг щойно виявитися оплаченим.
   const body = await readJson(request);
@@ -64,8 +69,9 @@ const openInvoice = async (request: Request, userId: string): Promise<Response> 
     // Текст банку лише в журнал: людині він нічого не скаже.
     const bank = error instanceof MonobankError ? { status: error.status, code: error.code } : {};
     logServer({ level: "error", event: "fee_invoice_failed", message: error instanceof Error ? error.message : "unknown", detail: bank, request });
-    return bankSilent();
+    return bankSilent(userId);
   }
+  await clearFeeBankFailure(userId);
   await createFeeInvoice({ id, userId, amountKop, invoiceId: invoice.invoiceId });
   return Response.json({ id, pageUrl: invoice.pageUrl }, { status: 201 });
 };

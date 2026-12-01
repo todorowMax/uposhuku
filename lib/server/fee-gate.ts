@@ -14,6 +14,7 @@ import { FEE_COUNTERPARTY_CODE, FEE_COUNTERPARTY_DETAIL, FEE_OVERDUE_CODE } from
 import { feeRestrictionOf, type FeeRestrictionTypes } from "@/lib/fees/restriction";
 import { getDb } from "./db";
 import { readVar } from "./env";
+import { feeBankFailedRecently } from "./fee-bank-down";
 import { feeDueEntries, PENDING_STATUSES } from "./fee-repo";
 import { featureEnabledFor } from "./features";
 
@@ -30,8 +31,9 @@ const pendingKopOf = async (userId: string): Promise<number> => {
 /** Обмеження цієї людини зараз або null. Журнал читаємо, лише коли прапорець увімкнений і заплатити є чим. */
 export const feeRestrictionFor = async (user: Person, now = Date.now()): Promise<FeeRestrictionTypes.Restriction | null> => {
   const enabled = await featureEnabledFor("fee_restrict", user.email);
-  const bankReady = Boolean(readVar("MONOBANK_TOKEN"));
-  if (!enabled || !bankReady) return null;
+  if (!enabled || !readVar("MONOBANK_TOKEN")) return null;
+  const bankReady = !(await feeBankFailedRecently(user.id, now));
+  if (!bankReady) return null;
   const [entries, pendingKop] = await Promise.all([feeDueEntries(user.id), pendingKopOf(user.id)]);
   return feeRestrictionOf({ entries, now, enabled, bankReady, pendingKop });
 };
