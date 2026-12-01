@@ -1,5 +1,6 @@
-import { act, cleanup, fireEvent, render, screen as page } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen as page, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DealScreen } from "@/components/deals/deal-screen/deal-screen";
 import { FeeMarkControls } from "@/components/deals/deal-screen/parts/fee-mark-controls";
 import type { DealScreenState } from "@/components/deals/deal-screen/use-deal-screen";
 import { FeesScreen } from "@/components/fees/fees-screen";
@@ -14,6 +15,7 @@ vi.mock("@/components/fees/payment-modes-hint", () => ({ PaymentModesHint: () =>
 
 const T0 = Date.parse("2026-11-20T10:00:00Z");
 const AT = new Date(T0).toISOString();
+const PERFORMER: FeeSide = "performer";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: T0 });
@@ -103,6 +105,24 @@ describe("позначка оплати в угоді з комісією", () =
     cleanup();
     show("performer", disputed);
     expect(page.getByRole("status").textContent).toBe("Ви відкрили спір щодо цієї оплати. Його розгляне модератор.");
+  });
+});
+
+describe("екран угоди", () => {
+  it("кнопка спору стоїть під етапом, а підтвердження йде на сервер і повертає нову угоду", async () => {
+    const stage: DealStage = { ...claimed, status: "released", paidMark: { by: "customer", at: AT }, feeBookedAt: AT };
+    const deal: Deal = { ...dealOf(stage, true), status: "completed" };
+    const next: Deal = { ...deal, stages: [{ ...stage, feeDispute: { id: "f", by: "performer", status: "open", openedAt: AT } }] };
+    const fetchMock = vi.fn(async () => Response.json({ deal: next }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onChanged = vi.fn();
+    render(<DealScreen deal={deal} role={PERFORMER} open onOpenChange={vi.fn()} onChanged={onChanged} />);
+    const item = page.getByRole("list", { name: "Етапи угоди" });
+    fireEvent.click(within(item).getByRole("button", { name: "Грошей не отримано" }));
+    fireEvent.change(page.getByRole("textbox"), { target: { value: "Гроші не надходили." } });
+    await act(async () => void fireEvent.click(button("Надіслати модератору")!));
+    expect(fetchMock).toHaveBeenCalledWith("/api/deals/d/fee-mark", expect.objectContaining({ method: "POST", body: JSON.stringify({ action: "dispute", stageId: "d-s1", reason: "Гроші не надходили." }) }));
+    expect(onChanged).toHaveBeenCalledWith(next);
   });
 });
 
