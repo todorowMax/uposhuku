@@ -3,7 +3,7 @@
 // Що адмінка показує про спори: спільні типи сервера й сторінок.
 
 import type { ComplaintReason } from "@/lib/deals/complaints";
-import type { Deal, ModeratorAction } from "@/lib/deals/types";
+import type { Deal, FeeDecision, FeeSide, ModeratorAction } from "@/lib/deals/types";
 import type { DealTimeline } from "./deal-timeline";
 
 export const DECISION_LABEL: Record<ModeratorAction, string> = {
@@ -95,4 +95,24 @@ export interface DisputeCard {
   complaints: ComplaintView[];
   /** Етап у спорі, якщо він ще відкритий. */
   openStageId: string | null;
+}
+
+export const FEE_DECISION_LABEL: Record<FeeDecision, string> = { paid: "Платіж був", not_paid: "Платежу не було" };
+
+/** Спір щодо комісії за фактом, як його бачить модератор. */
+export interface FeeDisputeView {
+  id: string;
+  dealId: string;
+  number: string;
+  stageTitle: string;
+  stageAmount: number;
+  side: FeeSide;
+  reason: string;
+  status: "open" | FeeDecision;
+  createdAt: string;
+  decidedAt: string | null;
+  decidedByEmail: string | null;
+  decideComment: string | null;
+  /** Записана комісія за цим нарахуванням, копійки; null, поки в журналі її немає. */
+  bookedKop: number | null;
 }

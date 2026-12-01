@@ -5,16 +5,18 @@ import { notFound } from "next/navigation";
 import { DECISION_LABEL, type DisputeRow } from "@/lib/admin/types";
 import { formatMoney, formatStamp, holdLeft, METHOD_LABEL, openFor } from "@/lib/admin/format";
 import { getAdmin } from "@/lib/server/admin";
-import { listDisputes, openComplaintItems } from "@/lib/server/admin-repo";
+import { listDisputes, openComplaintItems, openFeeDisputeItems } from "@/lib/server/admin-repo";
 import { ComplaintList } from "@/components/admin/complaint-list";
+import { FeeDisputeList } from "@/components/admin/fee-dispute-list";
 
 export default async function AdminDisputesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   if (!(await getAdmin())) notFound();
   const requested = (await searchParams).tab;
-  const tab = requested === "resolved" || requested === "complaints" ? requested : "open";
+  const tab = requested === "resolved" || requested === "complaints" || requested === "fees" ? requested : "open";
   const { open, resolved } = await listDisputes();
   const rows = tab === "resolved" ? resolved : open;
   const complaints = await openComplaintItems();
+  const feeDisputes = await openFeeDisputeItems();
   const now = Date.now();
   return (
     <>
@@ -29,9 +31,14 @@ export default async function AdminDisputesPage({ searchParams }: { searchParams
         <Link href="/admin?tab=complaints" data-active={tab === "complaints" || undefined} aria-current={tab === "complaints" ? "page" : undefined}>
           Скарги <b>{complaints.length}</b>
         </Link>
+        <Link href="/admin?tab=fees" data-active={tab === "fees" || undefined} aria-current={tab === "fees" ? "page" : undefined}>
+          Комісія <b>{feeDisputes.length}</b>
+        </Link>
       </nav>
       {tab === "complaints" ? (
         <ComplaintList items={complaints} />
+      ) : tab === "fees" ? (
+        <FeeDisputeList items={feeDisputes} />
       ) : rows.length === 0 ? (
         <p className="adm-empty">{tab === "open" ? "Відкритих спорів немає." : "Розглянутих спорів ще немає."}</p>
       ) : (
