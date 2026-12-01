@@ -7,14 +7,17 @@ import { and, desc, eq } from "drizzle-orm";
 import { deals, moderationActions } from "@/db/schema";
 import { applyAction, applyModeratorAction, applyPerformerAction, createDeal, currentStage, disputedStage, validateDraft, withPaidVia } from "@/lib/deals/machine";
 import type { PaymentMethod } from "@/lib/deals/requisites";
-import { DIRECT_RESPONSE_ID, directRequestId, type Deal, type DealAction, type DealDraft, type DealStage, type ModeratorAction, type StageDelivery, type PerformerAction } from "@/lib/deals/types";
+import { dueAccruals, undoMark } from "@/lib/fees/marks";
+import { DIRECT_RESPONSE_ID, directRequestId, type Deal, type DealAction, type DealDraft, type DealStage, type FeeSide, type ModeratorAction, type StageDelivery, type PerformerAction } from "@/lib/deals/types";
 import { conversations } from "@/db/schema";
 import { performerIdOf, performerUserId } from "@/lib/deals/parties";
 import { canAttachReceipt, checkCriteria, withDelivery, withReceipt } from "@/lib/deals/dispute-aids";
 import { newId } from "@/lib/ids";
 import { addMessage, findChatAttachment } from "./chat-repo";
 import { getDb } from "./db";
-import { accrueFees, feeTermsFor } from "./fee-repo";
+import { stampAfter } from "./deal-revision";
+import { bookDueFees } from "./fee-booking";
+import { feeTermsFor } from "./fee-repo";
 import { snapshotDealRequisites } from "./requisites-repo";
 
 /** Відповідь на спробу укласти угоду із самим собою. */
@@ -36,25 +39,38 @@ const parse = (row: typeof deals.$inferSelect) => JSON.parse(row.data) as Deal;
 /** Відповідь, коли угоду встигли змінити між читанням і записом. Нічого не перезаписано. */
 export const DEAL_CONFLICT = "Угоду щойно змінили: оновіть сторінку й спробуйте знову.";
 
-/** Мітка нового запису завжди більша за стару, навіть у ту саму мілісекунду: інакше перевірка updated_at нічого б не ловила. */
-const stampAfter = (row: { updatedAt: number }, now: number) => Math.max(now, row.updatedAt + 1);
-
 /**
- * Записує угоду лише якщо рядок не змінювали з моменту читання (`updated_at` той самий). false означає
- * конфлікт: перезапису не було. Усі записи змінених угод ідуть цим шляхом (mutateDeal, дії замовника,
- * виконавця й модератора, ескроу-синхронізація, вебхук і sweep безпечної угоди), тож комісію за фактом
- * нараховуємо тут один раз для всіх (accrueFees: ідемпотентно, збій не ламає запис).
+ * Записує угоду лише якщо рядок не змінювали з моменту читання (`updated_at` той самий). null означає конфлікт:
+ * перезапису не було. Усі записи змінених угод ідуть цим шляхом (mutateDeal, дії замовника, виконавця й модератора,
+ * ескроу-синхронізація, вебхук і sweep безпечної угоди), тож належну комісію за фактом записуємо тут один раз для всіх
+ * (bookDueFees: ідемпотентно, збій не ламає запис). Повертає угоду такою, якою вона лишилась у базі.
  */
-const writeGuarded = async (row: typeof deals.$inferSelect, deal: Deal, now: number): Promise<boolean> => {
+const writeGuarded = async (row: typeof deals.$inferSelect, deal: Deal, now: number): Promise<Deal | null> => {
   const written = await getDb()
     .update(deals)
     .set({ status: deal.status, data: JSON.stringify(deal), updatedAt: stampAfter(row, now) })
     .where(and(eq(deals.id, row.id), eq(deals.updatedAt, row.updatedAt)))
     .returning({ id: deals.id });
-  if (written.length === 0) return false;
-  await accrueFees({ before: parse(row), after: deal, ownerUserId: row.ownerUserId, now });
-  return true;
+  if (written.length === 0) return null;
+  if (dueAccruals(deal, now).length === 0) return deal;
+  return (await bookDueFees(deal.id, now)) ?? deal;
 };
+
+/** Ким людина є в цій угоді; null: стороння. */
+const sideOfRow = (row: typeof deals.$inferSelect, userId: string): FeeSide | null => {
+  if (row.ownerUserId === userId) return "customer";
+  return row.performerId === performerIdOf(userId) ? "performer" : null;
+};
+
+/** Угода без `paidMark` на етапі: позначку, підтверджену блокчейном, не скасовують. */
+const withoutUndo = (deal: Deal, stageId: string): Deal => ({
+  ...deal,
+  stages: deal.stages.map((stage) => {
+    if (stage.id !== stageId) return stage;
+    const { paidMark: _mark, ...rest } = stage;
+    return rest;
+  }),
+});
 
 const readRow = async (id: string): Promise<typeof deals.$inferSelect | null> => (await getDb().select().from(deals).where(eq(deals.id, id)).limit(1))[0] ?? null;
 
@@ -74,7 +90,8 @@ export const mutateDeal = async (id: string, change: DealChange, now = Date.now(
     const next = change(before);
     if (next === undefined) return { deal: before, changed: false };
     if (typeof next === "string") return next;
-    if (await writeGuarded(row, next, now)) return { deal: next, changed: true };
+    const saved = await writeGuarded(row, next, now);
+    if (saved) return { deal: saved, changed: true };
   }
   return DEAL_CONFLICT;
 };
@@ -118,21 +135,41 @@ export const actOnDeal = async (userId: string, id: string, action: DealAction, 
   if (!row || row.ownerUserId !== userId) return null;
   const result = applyAction(parse(row), action, stageId, now);
   if (typeof result === "string") return result;
-  if (!(await writeGuarded(row, result, now))) return DEAL_CONFLICT;
-  if (action === "accept") await snapshotOnAccept(result, now);
-  return result;
+  const saved = await writeGuarded(row, result, now);
+  if (!saved) return DEAL_CONFLICT;
+  if (action === "accept") await snapshotOnAccept(saved, now);
+  return saved;
 };
 
-/** «Я оплатив(ла)» у прямому переказі: те саме, що claim_paid, плюс спосіб оплати в етапі (його вже перевірив виклик). */
-export const claimDirectPayment = async (input: { userId: string; dealId: string; stageId?: string; via?: PaymentMethod; now?: number }): Promise<Deal | string | null> => {
-  const { userId, dealId, stageId, via, now = Date.now() } = input;
+/**
+ * «Я оплатив(ла)» у прямому переказі: те саме, що claim_paid, плюс спосіб оплати в етапі (його вже перевірив виклик).
+ * `proven`: оплату підтверджено блокчейном (гаманець, хеш USDT): таку позначку не скасовують, а комісію записуємо одразу.
+ */
+export const claimDirectPayment = async (input: { userId: string; dealId: string; stageId?: string; via?: PaymentMethod; proven?: boolean; now?: number }): Promise<Deal | string | null> => {
+  const { userId, dealId, stageId, via, proven, now = Date.now() } = input;
   const row = await readRow(dealId);
   if (!row || row.ownerUserId !== userId) return null;
   const result = applyAction(parse(row), "claim_paid", stageId, now);
   if (typeof result === "string") return result;
   const target = stageId ?? result.stages.find((stage) => stage.status === "claimed")?.id;
   const withVia = via && target ? withPaidVia(result, target, via) : result;
-  return (await writeGuarded(row, withVia, now)) ? withVia : DEAL_CONFLICT;
+  const marked = proven && target ? withoutUndo(withVia, target) : withVia;
+  return (await writeGuarded(row, marked, now)) ?? DEAL_CONFLICT;
+};
+
+/** «Скасувати позначку» (lib/fees/marks.ts). null: угоди немає або людина не її сторона. */
+export const undoPaymentMark = async (input: { userId: string; dealId: string; stageId?: string; now?: number }): Promise<{ deal: Deal; side: FeeSide; ownerUserId: string; markedAt: string } | string | null> => {
+  const { userId, dealId, stageId, now = Date.now() } = input;
+  const row = await readRow(dealId);
+  if (!row) return null;
+  const side = sideOfRow(row, userId);
+  if (!side) return null;
+  const before = parse(row);
+  const result = undoMark(before, stageId, side, now);
+  if (typeof result === "string") return result;
+  const saved = await writeGuarded(row, result, now);
+  if (!saved) return DEAL_CONFLICT;
+  return { deal: saved, side, ownerUserId: row.ownerUserId, markedAt: before.stages.find((stage) => stage.id === stageId)?.paidMark?.at ?? "" };
 };
 
 /** Угода замовника за id (одна, не весь список) або null. */
@@ -175,9 +212,10 @@ export const actAsPerformer = async (performerUserId: string, id: string, action
   if (!row) return null;
   const result = applyPerformerAction(parse(row), action, stageId, now);
   if (typeof result === "string") return result;
-  if (!(await writeGuarded(row, result, now))) return DEAL_CONFLICT;
-  if (action === "accept") await snapshotOnAccept(result, now);
-  return result;
+  const saved = await writeGuarded(row, result, now);
+  if (!saved) return DEAL_CONFLICT;
+  if (action === "accept") await snapshotOnAccept(saved, now);
+  return saved;
 };
 
 /** «Здати етап» з необов'язковим результатом (пояснення, посилання), уже перевіреним викликом. */
@@ -189,7 +227,7 @@ export const deliverStage = async (input: { performerUserId: string; dealId: str
   if (typeof done === "string") return done;
   const target = stageId ?? currentStage(parse(row))?.id;
   const result = target ? withDelivery(done, target, delivery) : done;
-  return (await writeGuarded(row, result, now)) ? result : DEAL_CONFLICT;
+  return (await writeGuarded(row, result, now)) ?? DEAL_CONFLICT;
 };
 
 /**
@@ -209,10 +247,10 @@ export const attachReceipt = async (input: { userId: string; dealId: string; sta
   if (typeof input.attachmentId !== "string") return null;
   const file = await findChatAttachment(deal.conversationId, input.attachmentId);
   if (!file || file.uploaderUserId !== userId) return null;
-  const result = withReceipt(deal, stage.id, { attachmentId: file.id, now });
-  if (!(await writeGuarded(row, result, now))) return DEAL_CONFLICT;
+  const saved = await writeGuarded(row, withReceipt(deal, stage.id, { attachmentId: file.id, now }), now);
+  if (!saved) return DEAL_CONFLICT;
   if (!file.messageId) await addMessage(deal.conversationId, "customer", `Чек до угоди ${deal.number}`, { attachmentIds: [file.id] });
-  return result;
+  return saved;
 };
 
 // ───────────── умови з розмови (без запиту) ─────────────
@@ -288,10 +326,11 @@ export const actAsModerator = async (
   if (typeof result === "string") return result;
   const target = stageId ? before.stages.find((item) => item.id === stageId) : disputedStage(before);
   if (!target) return "Етапу не знайдено.";
-  if (!(await writeGuarded(row, result, now))) return DEAL_CONFLICT;
+  const saved = await writeGuarded(row, result, now);
+  if (!saved) return DEAL_CONFLICT;
   const decisionId = `mod_${crypto.randomUUID().slice(0, 10)}`;
   // Відсоток частковості в журналі стоїть у коментарі: окремої колонки немає, а запис лишається назавжди.
   const logged = action === "partial" ? `[виплата ${admin.percent}%] ${admin.comment}` : admin.comment;
   await db.insert(moderationActions).values({ id: decisionId, dealId: id, stageId: target.id, action, comment: logged, adminUserId: admin.userId, adminEmail: admin.email, createdAt: now });
-  return { deal: result, stage: target, ownerUserId: row.ownerUserId, decisionId };
+  return { deal: saved, stage: target, ownerUserId: row.ownerUserId, decisionId };
 };

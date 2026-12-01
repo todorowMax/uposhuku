@@ -61,7 +61,7 @@ export const POST = async (request: Request, { params }: { params: Promise<{ id:
     if (verdict instanceof Response) return verdict;
     const stored = await saveProof({ dealId: deal.id, stageId: stage.id, txHash, proof: verdict.proof });
     if (!stored) return problem(409, "Транзакцію вже використано", "За цим хешем оплату вже зараховано.");
-    const claimed = await claimDirectPayment({ userId: user.id, dealId: deal.id, stageId: stage.id, via: "usdt" });
+    const claimed = await claimDirectPayment({ userId: user.id, dealId: deal.id, stageId: stage.id, via: "usdt", proven: true });
     if (typeof claimed === "string" || claimed === null) {
       await deleteProof(stored.id);
       return problem(409, "Оплату не прийнято", claimed ?? "Угоду не знайдено.");

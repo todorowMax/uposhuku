@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDeal } from "@/lib/deals/machine";
 import type { Deal, DealDraft, DealStage } from "@/lib/deals/types";
-import { accrualsFor, balanceOf, feeFor, isStagePaid, POSTPAID_FEE_BP, stageBaseKop } from "@/lib/fees/fees";
+import { balanceOf, feeFor, isStagePaid, POSTPAID_FEE_BP, stageBaseKop } from "@/lib/fees/fees";
+import { dueAccruals, FEE_UNDO_MS } from "@/lib/fees/marks";
 import { dueDateFor, quarterOf } from "@/lib/fees/period";
 
 const T0 = Date.parse("2026-11-14T10:00:00Z");
@@ -18,7 +19,6 @@ const draft = (over: Partial<DealDraft> = {}): DealDraft => ({
   ...over,
 });
 const make = (over: Partial<DealDraft> = {}, fee: Deal["fee"] | null = { rateBp: POSTPAID_FEE_BP }): Deal => ({ ...createDeal("deal_a1b2c3d4", draft(over), T0), ...(fee ? { fee } : {}) });
-const withStatus = (deal: Deal, status: Deal["status"]): Deal => ({ ...deal, status });
 const withStage = (deal: Deal, index: number, patch: Partial<DealStage>): Deal => ({
   ...deal,
   stages: deal.stages.map((stage, at) => (at === index ? { ...stage, ...patch } : stage)),
@@ -56,44 +56,38 @@ describe("isStagePaid", () => {
   });
 });
 
-describe("accrualsFor", () => {
-  it("claim_paid нараховує за цей етап: база, ставка і сума", () => {
-    const before = make();
-    const after = withStage(before, 0, { status: "claimed" });
-    expect(accrualsFor(before, after)).toEqual([{ dealId: "deal_a1b2c3d4", stageId: "deal_a1b2c3d4-s1", baseKop: 2_200_000, rateBp: 500, amountKop: 110_000 }]);
+describe("dueAccruals", () => {
+  const later = T0 + FEE_UNDO_MS;
+  const ids = (deal: Deal, now = later) => dueAccruals(deal, now).map((item) => item.stageId);
+  const claimed = () => withStage(make(), 0, { status: "claimed", paidMark: { by: "customer", at: new Date(T0).toISOString() } });
+
+  it("позначений етап: база, ставка, сума і номер нарахування, щойно минув час на скасування", () => {
+    expect(dueAccruals(claimed(), later - 1)).toEqual([]);
+    expect(dueAccruals(claimed(), later)).toEqual([{ dealId: "deal_a1b2c3d4", stageId: "deal_a1b2c3d4-s1", round: 0, baseKop: 2_200_000, rateBp: 500, amountKop: 110_000 }]);
+    expect(dueAccruals(withStage(claimed(), 0, { feeRound: 2 }), later)[0]).toMatchObject({ round: 2 });
   });
-  it("confirm_paid після claim_paid нічого нового не нараховує", () => {
-    const claimed = withStage(make(), 0, { status: "claimed" });
-    expect(accrualsFor(claimed, withStage(claimed, 0, { status: "funded" }))).toEqual([]);
+  it("згода другої сторони робить нарахування належним одразу; здача виконавцем згодою замовника не є", () => {
+    expect(ids(withStage(claimed(), 0, { status: "funded" }), T0)).toEqual(["deal_a1b2c3d4-s1"]);
+    const received = withStage(make(), 0, { status: "delivered", paidMark: { by: "performer", at: new Date(T0).toISOString() } });
+    expect(ids(received, T0)).toEqual([]);
+    expect(ids(withStage(received, 0, { status: "released" }), T0)).toEqual(["deal_a1b2c3d4-s1"]);
   });
-  it("зміна без оплати нічого не нараховує", () => {
-    const before = make();
-    expect(accrualsFor(before, withStatus(before, "accepted"))).toEqual([]);
+  it("уже записане, під відкритим спором чи не оплачене не нараховується", () => {
+    expect(ids(make())).toEqual([]);
+    expect(ids(withStage(claimed(), 0, { feeBookedAt: new Date(T0).toISOString() }))).toEqual([]);
+    expect(ids(withStage(claimed(), 0, { feeDispute: { id: "d", by: "performer", status: "open", openedAt: "" } }))).toEqual([]);
   });
-  it("етап, що минув claimed (одразу funded), нараховується в першому оплаченому стані", () => {
-    const before = make();
-    expect(accrualsFor(before, withStage(before, 1, { status: "funded" })).map((item) => item.stageId)).toEqual(["deal_a1b2c3d4-s2"]);
-  });
-  it("completed доносить усі оплачені етапи, яких могло не бути в журналі", () => {
-    const before = withStatus(withStage(withStage(make(), 0, { status: "released" }), 1, { status: "released" }), "accepted");
-    const after = { ...before, status: "completed" as const };
-    expect(accrualsFor(before, after).map((item) => item.stageId)).toEqual(["deal_a1b2c3d4-s1", "deal_a1b2c3d4-s2"]);
-    expect(accrualsFor(after, after)).toEqual([]);
+  it("позначка без paidMark (стара чи з блокчейну) належна одразу, етап без запису наздоганяється будь-коли", () => {
+    const both = withStage(withStage(make(), 0, { status: "released" }), 1, { status: "claimed" });
+    expect(ids(both, T0)).toEqual(["deal_a1b2c3d4-s1", "deal_a1b2c3d4-s2"]);
   });
   it("без fee в угоді нічого не нараховується, ставка береться з угоди", () => {
-    const before = make({}, null);
-    expect(accrualsFor(before, withStage(before, 0, { status: "claimed" }))).toEqual([]);
-    const custom = make({}, { rateBp: 300 });
-    expect(accrualsFor(custom, withStage(custom, 0, { status: "claimed" }))[0]).toMatchObject({ rateBp: 300, amountKop: 66_000 });
+    expect(ids(withStage(make({}, null), 0, { status: "claimed" }))).toEqual([]);
+    const custom = withStage(make({}, { rateBp: 300 }), 0, { status: "claimed" });
+    expect(dueAccruals(custom, later)[0]).toMatchObject({ rateBp: 300, amountKop: 66_000 });
   });
-  it("safe й escrow не нараховують, навіть якщо в них є fee", () => {
-    for (const method of ["safe", "escrow"] as const) {
-      const before = make({ method });
-      expect(accrualsFor(before, withStatus(withStage(before, 0, { status: "funded", fundedAt: "2026-11-14T10:00:00Z" }), "completed"))).toEqual([]);
-    }
-  });
-  it("перша поява угоди (before = null) нараховує за вже оплачені етапи", () => {
-    expect(accrualsFor(null, withStage(make(), 0, { status: "claimed" }))).toHaveLength(1);
+  it("safe й escrow не нараховуються навіть із fee", () => {
+    for (const method of ["safe", "escrow"] as const) expect(ids(withStage(make({ method }), 0, { status: "funded" }))).toEqual([]);
   });
 });
 

@@ -9,6 +9,8 @@ export namespace FeeTypes {
   export interface Accrual {
     dealId: string;
     stageId: string;
+    /** Котре нарахування етапу: росте, коли модератор скасував попереднє. */
+    round: number;
     /** База: сума етапу в копійках. */
     baseKop: number;
     rateBp: number;
@@ -42,6 +44,8 @@ export namespace FeeTypes {
     baseKop: number | null;
     rateBp: number | null;
     note: string | null;
+    /** Нарахування під відкритим спором: «на розгляді», простроченим не вважається. */
+    disputed?: boolean;
   }
 
   export interface Account {

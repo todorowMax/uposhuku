@@ -1,16 +1,16 @@
 // lib/server/fee-repo.ts
 //
 // Журнал комісії за фактом на D1 (схему й модель див. db/schema-payments.ts, lib/fees). Нарахування пише
-// `accrueFees` після кожного успішного запису угоди (deal-repo: writeGuarded), оплату пише лише підтверджений
+// lib/server/fee-booking.ts, скасування модератором lib/server/fee-dispute-repo.ts, оплату лише підтверджений
 // банком success рахунку, а повернення оплати банком (reversed) пише коригування, що повертає борг (`applyFeeInvoiceStatus`).
 // Записи ідемпотентні: унікальні індекси для нарахування й оплати, виведений з рахунку id для повернення.
 // Цей файл не імпортує deal-repo: той імпортує його.
 
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { deals, feeEntries, feeInvoices, users } from "@/db/schema";
-import { accrualsFor, balanceOf, POSTPAID_FEE_BP } from "@/lib/fees/fees";
+import { deals, feeDisputes, feeEntries, feeInvoices, users } from "@/db/schema";
+import { balanceOf, POSTPAID_FEE_BP } from "@/lib/fees/fees";
 import type { FeeTypes } from "@/lib/fees/fees.types";
-import { dueDateOf } from "@/lib/fees/due";
+import { accrualKey, dueDateOf, VOID_ENTRY_PREFIX, type DueEntry } from "@/lib/fees/due";
 import type { Deal, DealDraft } from "@/lib/deals/types";
 import type { InvoiceStatusResponse } from "@/lib/monobank/client";
 import { logServer } from "@/lib/telemetry/log";
@@ -34,38 +34,6 @@ export const feeTermsFor = async (customerUserId: string, method: DealDraft["met
   return (await featureEnabledFor("postpaid_fee", row?.email)) ? { rateBp: POSTPAID_FEE_BP } : null;
 };
 
-/**
- * Пише нарахування за зміну угоди before → after. Платник це власник угоди. Збій лише в журнал: дія з угодою вже
- * збережена й від нарахування не залежить; пропущене нарахування наздожене наступна зміна угоди (завершення
- * доносить усі оплачені етапи). У журнал не йдуть ні пошта, ні суми, лише id.
- */
-export const accrueFees = async (input: { before: Deal | null; after: Deal; ownerUserId: string; now?: number }): Promise<void> => {
-  const { before, after, ownerUserId, now = Date.now() } = input;
-  const accruals = accrualsFor(before, after);
-  if (accruals.length === 0) return;
-  try {
-    await getDb()
-      .insert(feeEntries)
-      .values(
-        accruals.map((item) => ({
-          id: `fee_${crypto.randomUUID().slice(0, 12)}`,
-          userId: ownerUserId,
-          kind: "accrual",
-          amount: item.amountKop,
-          dealId: item.dealId,
-          stageId: item.stageId,
-          rateBp: item.rateBp,
-          baseAmount: item.baseKop,
-          createdBy: "system",
-          createdAt: now,
-        })),
-      )
-      .onConflictDoNothing();
-  } catch (error) {
-    logServer({ level: "error", event: "fee_accrual_failed", message: error instanceof Error ? error.message : "unknown", detail: { dealId: after.id } });
-  }
-};
-
 /** Короткі дані угод для рядків рахунку: номер і назви етапів. */
 const dealLabels = async (dealIds: string[]): Promise<Map<string, { number: string; stages: Map<string, string> }>> => {
   if (dealIds.length === 0) return new Map();
@@ -78,16 +46,43 @@ const dealLabels = async (dealIds: string[]): Promise<Map<string, { number: stri
   );
 };
 
+/** Ключ нарахування рядка журналу; null для записів без угоди й етапу. */
+const keyOf = (row: { dealId: string | null; stageId: string | null; round: number }): string | null => (row.dealId && row.stageId ? accrualKey(row.dealId, row.stageId, row.round) : null);
+
+/** Ключі нарахувань платника, щодо яких відкрито спір. */
+const disputedKeys = async (userId: string): Promise<Set<string>> => {
+  const rows = await getDb()
+    .select({ dealId: feeDisputes.dealId, stageId: feeDisputes.stageId, round: feeDisputes.round })
+    .from(feeDisputes)
+    .where(and(eq(feeDisputes.customerUserId, userId), eq(feeDisputes.status, "open")));
+  return new Set(rows.map((row) => accrualKey(row.dealId, row.stageId, row.round)));
+};
+
+/**
+ * Увесь журнал людини для балансу й строку (lib/fees/due.ts: `dueDateOf`, `isFeeOverdue`): із позначками повернутої
+ * банком оплати, скасованих модератором і спірних нарахувань.
+ */
+export const feeDueEntries = async (userId: string): Promise<DueEntry[]> => {
+  const [rows, disputed] = await Promise.all([getDb().select().from(feeEntries).where(eq(feeEntries.userId, userId)), disputedKeys(userId)]);
+  return rows.map((row) => {
+    const key = keyOf(row);
+    return {
+      amountKop: row.amount,
+      createdAt: row.createdAt,
+      // Додатне коригування з id рахунку це повернута банком оплата: для строку вона не нове нарахування.
+      reversal: row.kind === "adjustment" && row.invoiceId !== null && row.amount > 0,
+      ...(row.kind === "accrual" && key ? { key, disputed: disputed.has(key) } : {}),
+      ...(row.id.startsWith(VOID_ENTRY_PREFIX) && key ? { voids: key } : {}),
+    };
+  });
+};
+
 /** Рахунок людини: баланс і строк (з усього журналу; строк від найстарішого неоплаченого нарахування) та останні рядки. */
 export const feeAccount = async (userId: string): Promise<FeeTypes.Account> => {
   const db = getDb();
   // Баланс із усього журналу, а не з останніх 100 рядків: записів на людину небагато (кілька на квартал).
-  const amounts = await db
-    .select({ amountKop: feeEntries.amount, createdAt: feeEntries.createdAt, kind: feeEntries.kind, invoiceId: feeEntries.invoiceId })
-    .from(feeEntries)
-    .where(eq(feeEntries.userId, userId));
-  // Додатне коригування з id рахунку це повернута банком оплата: для строку вона не нове нарахування.
-  const dueEntries = amounts.map((row) => ({ ...row, reversal: row.kind === "adjustment" && row.invoiceId !== null && row.amountKop > 0 }));
+  const amounts = await feeDueEntries(userId);
+  const disputed = new Set(amounts.flatMap((entry) => (entry.disputed && entry.key ? [entry.key] : [])));
   const rows = await db.select().from(feeEntries).where(eq(feeEntries.userId, userId)).orderBy(desc(feeEntries.createdAt), desc(feeEntries.id)).limit(ENTRIES_LIMIT);
   const labels = await dealLabels([...new Set(rows.flatMap((row) => (row.dealId ? [row.dealId] : [])))]);
   const entries = rows.map((row): FeeTypes.EntryView => {
@@ -103,9 +98,10 @@ export const feeAccount = async (userId: string): Promise<FeeTypes.Account> => {
       baseKop: row.baseAmount,
       rateBp: row.rateBp,
       note: row.note,
+      ...(row.kind === "accrual" && disputed.has(keyOf(row) ?? "") ? { disputed: true } : {}),
     };
   });
-  return { balanceKop: balanceOf(amounts), dueAt: dueDateOf(dueEntries), entries };
+  return { balanceKop: balanceOf(amounts), dueAt: dueDateOf(amounts), entries };
 };
 
 /** Чи є в людини хоч один запис журналу (потрібно, щоб показати рахунок, коли прапорець уже вимкнули). */
@@ -205,6 +201,7 @@ export const applyFeeInvoiceStatus = async (status: InvoiceStatusResponse, now =
             amount: sql<number>`-${feeEntries.amount}`.as("amount"),
             dealId: feeEntries.dealId,
             stageId: feeEntries.stageId,
+            round: feeEntries.round,
             rateBp: feeEntries.rateBp,
             baseAmount: feeEntries.baseAmount,
             invoiceId: feeEntries.invoiceId,
@@ -236,6 +233,7 @@ export const applyFeeInvoiceStatus = async (status: InvoiceStatusResponse, now =
           amount: sql<number>`${-amountKop}`.as("amount"),
           dealId: sql<null>`NULL`.as("deal_id"),
           stageId: sql<null>`NULL`.as("stage_id"),
+          round: sql<number>`0`.as("round"),
           rateBp: sql<null>`NULL`.as("rate_bp"),
           baseAmount: sql<null>`NULL`.as("base_amount"),
           invoiceId: feeInvoices.invoiceId,
