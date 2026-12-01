@@ -18,7 +18,7 @@ import { getDb } from "./db";
 import { featureEnabledFor } from "./features";
 
 /** Статуси, за яких банк уже обробляє гроші: поки такий рахунок є, другий не створюємо. */
-const PENDING_STATUSES = ["processing", "hold"];
+export const PENDING_STATUSES = ["processing", "hold"];
 /** Рахунки, чию долю банк ще не вирішив: їх звіряє фоновий прохід і лише вони приймають success тієї самої секунди. */
 export const UNFINISHED_STATUSES = ["created", ...PENDING_STATUSES];
 /** Скільки останніх рядків віддає рахунок. */
@@ -149,6 +149,27 @@ export const getPendingFeeInvoice = async (userId: string): Promise<FeeTypes.Pen
   return row ?? null;
 };
 
+/** Рахунки людини, чию долю банк ще не вирішив, від старіших: перед новим рахунком кожен треба розібрати. */
+export const listUnfinishedFeeInvoices = async (userId: string): Promise<FeeInvoice[]> => {
+  const rows = await getDb()
+    .select()
+    .from(feeInvoices)
+    .where(and(eq(feeInvoices.userId, userId), inArray(feeInvoices.status, UNFINISHED_STATUSES)))
+    .orderBy(feeInvoices.createdAt, feeInvoices.id);
+  return rows.map(toInvoice);
+};
+
+/**
+ * Закриває в нас рахунок, який банк уже не прийме (скасований нами чи прострочений), лише поки він в одному зі
+ * статусів `from`. `modifiedDate` не чіпаємо: пізніша подія банку, зокрема success, усе одно застосується.
+ */
+export const expireFeeInvoice = async (id: string, from: string[]): Promise<void> => {
+  await getDb()
+    .update(feeInvoices)
+    .set({ status: "expired" })
+    .where(and(eq(feeInvoices.id, id), inArray(feeInvoices.status, from)));
+};
+
 export interface AppliedFeeInvoice {
   /** true лише в тому виклику, який справді записав оплату. */
   credited: boolean;
@@ -159,8 +180,8 @@ export interface AppliedFeeInvoice {
 
 /**
  * Застосовує статус від банку (вебхук чи звірка). null, якщо рахунок не комісійний. Подія, старіша за збережену,
- * нічого не міняє; за однакової `modifiedDate` приймаємо лише підтвердження оплати незавершеного рахунку, якщо сума
- * банку збігається з нашою. Оплату в журнал пише лише `success` із такою сумою, на фактичну суму (`finalAmount`,
+ * нічого не міняє; за однакової `modifiedDate` приймаємо лише кінець незавершеного рахунку: оплату з сумою банку,
+ * що збігається з нашою, або `failure` чи `expired`, інакше такий рахунок замикав би оплату. Оплату в журнал пише лише `success` із такою сумою, на фактичну суму (`finalAmount`,
  * інакше `amount`). `reversed` зарахованого рахунку пише коригування на ту саму суму, а оплату в журналі лишає.
  * Інші статуси лише оновлюють рахунок. Запис у журнал і оновлення статусу йдуть одним batch, а повтор спиняють
  * унікальний індекс оплати по `invoice_id` та id повернення, виведений з рахунку.
@@ -171,11 +192,12 @@ export const applyFeeInvoiceStatus = async (status: InvoiceStatusResponse, now =
   if (!row) return null;
   const idle = { credited: false, userId: row.userId, amountKop: 0 };
   const confirmsPayment = status.status === "success" && status.amount === row.amount;
-  const sameSecondConfirmation = confirmsPayment ? and(eq(feeInvoices.modifiedDate, status.modifiedDate), inArray(feeInvoices.status, UNFINISHED_STATUSES)) : undefined;
+  const closes = confirmsPayment || status.status === "failure" || status.status === "expired";
+  const sameSecondClose = closes ? and(eq(feeInvoices.modifiedDate, status.modifiedDate), inArray(feeInvoices.status, UNFINISHED_STATUSES)) : undefined;
   // Перевіряємо рядок під час запису: після читання його міг оновити вебхук або звірка.
   const canApply = and(
     eq(feeInvoices.id, row.id),
-    or(isNull(feeInvoices.modifiedDate), lt(feeInvoices.modifiedDate, status.modifiedDate), sameSecondConfirmation),
+    or(isNull(feeInvoices.modifiedDate), lt(feeInvoices.modifiedDate, status.modifiedDate), sameSecondClose),
   );
   const update = db
     .update(feeInvoices)

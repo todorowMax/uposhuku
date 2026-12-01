@@ -5,7 +5,7 @@
 // Реквізити розшифровуємо лише для власника (aad = id користувача). Будує готовий об'єкт, відповідь робить маршрут.
 
 import { eq, inArray, or } from "drizzle-orm";
-import { conversations, dealComplaints, deals, legalAcceptances, messages, payments, payoutAccounts, placementInvoices, reviews, sessions, telegramLinks, users } from "@/db/schema";
+import { conversations, dealComplaints, deals, feeEntries, feeInvoices, legalAcceptances, messages, payments, payoutAccounts, placementInvoices, reviews, sessions, telegramLinks, users } from "@/db/schema";
 import { dealsOnlyOwnSide } from "@/lib/account/export-shape";
 import { performerIdOf } from "@/lib/deals/parties";
 import type { Deal } from "@/lib/deals/types";
@@ -41,6 +41,22 @@ const ownPayout = async (userId: string) => {
   return { provider: row.provider, status: row.status, fopName: row.fopName, taxId, createdAt: iso(row.createdAt), consentAt: iso(row.consentAt) };
 };
 
+/**
+ * Комісія платформи: власні записи журналу й рахунки, суми в копійках. Хто писав запис (пошта модератора) і номери
+ * рахунків у банку не віддаємо.
+ */
+const ownPlatformFee = async (userId: string) => {
+  const db = getDb();
+  const [entries, invoices] = await Promise.all([
+    db.select().from(feeEntries).where(eq(feeEntries.userId, userId)).orderBy(feeEntries.createdAt, feeEntries.id),
+    db.select().from(feeInvoices).where(eq(feeInvoices.userId, userId)).orderBy(feeInvoices.createdAt, feeInvoices.id),
+  ]);
+  return {
+    entries: entries.map((row) => ({ kind: row.kind, amountKop: row.amount, dealId: row.dealId, stageId: row.stageId, baseKop: row.baseAmount, rateBp: row.rateBp, note: row.note, at: iso(row.createdAt) })),
+    invoices: invoices.map((row) => ({ amountKop: row.amount, status: row.status, at: iso(row.createdAt), paidAt: iso(row.paidAt) })),
+  };
+};
+
 export const buildAccountExport = async (userId: string, now = Date.now()): Promise<Record<string, unknown>> => {
   const db = getDb();
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -59,7 +75,7 @@ export const buildAccountExport = async (userId: string, now = Date.now()): Prom
   ]);
   const ownMessages = await inChunks(convRows.map((row) => row.id), (chunk) => db.select().from(messages).where(inArray(messages.conversationId, chunk)));
   const roleIn = new Map(convRows.map((row) => [row.id, row.customerUserId === userId ? "customer" : "performer"]));
-  const [profile, requestsList, responseMap, prefs, requisites, payout] = await Promise.all([getProfile(userId), listRequests(userId), myResponses(userId), getPrefs(userId), ownRequisites(userId), ownPayout(userId)]);
+  const [profile, requestsList, responseMap, prefs, requisites, payout, platformFee] = await Promise.all([getProfile(userId), listRequests(userId), myResponses(userId), getPrefs(userId), ownRequisites(userId), ownPayout(userId), ownPlatformFee(userId)]);
   return {
     exportedAt: new Date(now).toISOString(),
     account: { id: user.id, email: user.email, name: user.displayName, googleConnected: user.googleId !== null, createdAt: iso(user.createdAt), emailVerifiedAt: iso(user.emailVerifiedAt), lastLoginAt: iso(user.lastLoginAt), phone: user.phoneVerifiedAt ? { mask: user.phoneMask, verifiedAt: iso(user.phoneVerifiedAt) } : null, signIns: sessionRows.map((row) => ({ via: row.via, at: iso(row.createdAt), expiresAt: iso(row.expiresAt) })) },
@@ -73,6 +89,7 @@ export const buildAccountExport = async (userId: string, now = Date.now()): Prom
     requisites: { methods: requisites.current, pendingChange: requisites.pending, unavailable: requisites.unavailable },
     payoutAccount: payout,
     placementPayments: [...paymentRows.map((row) => ({ kind: "payment", amount: row.amount, at: iso(row.createdAt) })), ...invoiceRows.map((row) => ({ kind: "invoice", amount: row.amount, status: row.status, at: iso(row.createdAt) }))],
+    platformFee,
     legalAcceptances: acceptanceRows.map((row) => ({ doc: row.doc, version: row.version, source: row.source, at: iso(row.acceptedAt) })),
     notificationSettings: prefs,
     telegram: telegram[0] ? { username: telegram[0].username, firstName: telegram[0].firstName, active: telegram[0].active, linkedAt: iso(telegram[0].linkedAt) } : null,

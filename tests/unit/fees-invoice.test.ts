@@ -5,10 +5,10 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({ user: null as { id: string; email: string } | null }));
-const bank = vi.hoisted(() => ({ create: vi.fn(), status: vi.fn() }));
+const bank = vi.hoisted(() => ({ create: vi.fn(), status: vi.fn(), remove: vi.fn(async () => ({})) }));
 const log = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/auth", () => ({ getSessionUser: async () => session.user }));
-vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getInvoiceStatus: bank.status }));
+vi.mock("@/lib/monobank/client", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), createInvoice: bank.create, getInvoiceStatus: bank.status, removeInvoice: bank.remove }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: log, logServerError: vi.fn(), serverEvent: vi.fn() }));
 
 import { GET as FEES } from "@/app/api/fees/route";
@@ -244,6 +244,7 @@ describe("B. рахунок в обробці", () => {
     const first = await open(userId);
     bank.create.mockResolvedValue({ invoiceId: "bank-second", pageUrl: "https://pay.example/second" });
     await applyFeeInvoiceStatus(status(first.invoiceId, "processing", T1));
+    bank.status.mockResolvedValue(status(first.invoiceId, "processing", T1));
     const refused = await pay();
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ code: "fee_invoice_pending" });
@@ -253,10 +254,11 @@ describe("B. рахунок в обробці", () => {
     expect((await pay()).status).toBe(201);
   });
 
-  it("рахунок лише created оплаті не заважає", async () => {
+  it("рахунок лише created оплаті не заважає: його скасовано в банку", async () => {
     const userId = await debtor();
     asUser(userId);
-    await open(userId);
+    const old = await open(userId);
+    bank.status.mockResolvedValue(status(old.invoiceId, "created", T1));
     bank.create.mockResolvedValue({ invoiceId: "bank-after-created", pageUrl: "https://pay.example/again" });
     expect((await pay()).status).toBe(201);
   });

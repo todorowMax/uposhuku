@@ -82,6 +82,10 @@ export namespace FeeTypes {
     balanceKop: number;
   }
 
+  /** Чи нараховується комісія людині: поки /api/fees не відповів чи впав, це ще невідомо. */
+  export type Status = Check | "on" | "off";
+  export type Check = "loading" | "error";
+
   /** Що казати людині про рахунок: оплачено, не вийшло чи банк ще обробляє. */
   export type InvoiceOutcome = "paid" | "failed" | "pending";
 }

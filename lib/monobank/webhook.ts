@@ -65,9 +65,6 @@ export const derSignatureToRaw = (der: Uint8Array): Uint8Array => {
   return raw;
 };
 
-/** Ключ живе, доки живе ізоляція воркера. У кожного терміналу свій: ключ одного не перевіряє підпис іншого. Банк радить брати новий, коли перевірка перестає проходити. */
-const cachedKeys = new Map<Terminal, CryptoKey>();
-
 /** Експортовано заради тесту: ключ можна зібрати з PEM, згенерованого локально. */
 export const importSpkiPem = (pem: string): Promise<CryptoKey> =>
   crypto.subtle.importKey("spki", pemToDer(pem) as BufferSource, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
@@ -83,16 +80,64 @@ const fetchPublicKey = async (terminal: Terminal): Promise<CryptoKey> => {
 export const verifyWithKey = (rawBody: string, xSignBase64: string, key: CryptoKey): Promise<boolean> =>
   crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, derSignatureToRaw(base64ToBytes(xSignBase64)) as BufferSource, new TextEncoder().encode(rawBody));
 
-/** Ключ терміналу: з кешу або свіжий з банку. Помилка мережі робить термінал «не підійшов», а не валить перевірку. */
-const keyOf = async (terminal: Terminal, fresh: boolean): Promise<CryptoKey | null> => {
+/** Не частіше перепитуємо ключ, що вже є, коли підпис не сходиться: поганий X-Sign не має ганяти воркер у банк. */
+export const KEY_REFRESH_INTERVAL_MS = 5 * 60_000;
+/** Банк ключа не віддав: наступна спроба раніше, щоб справжні вебхуки не чекали повного проміжку. */
+export const KEY_RETRY_INTERVAL_MS = 60_000;
+
+interface KeyState {
+  key: CryptoKey | null;
+  /** Коли востаннє питали банк і чи вдалося. */
+  askedAt: number | null;
+  failed: boolean;
+  /** Запит, що вже йде: одночасні вебхуки чекають на нього, а не роблять свій. */
+  pending: Promise<CryptoKey | null> | null;
+}
+
+/** Ключ живе, доки живе ізоляція воркера, тож і обмеження частоти діє в межах ізоляції. У кожного терміналу свій. */
+const keyStates = new Map<Terminal, KeyState>();
+
+const stateOf = (terminal: Terminal): KeyState => {
+  const state = keyStates.get(terminal) ?? { key: null, askedAt: null, failed: false, pending: null };
+  keyStates.set(terminal, state);
+  return state;
+};
+
+/** Питає банк. Збій наявного ключа не стирає, а термінал без ключа просто «не підійшов». */
+const askKey = async (terminal: Terminal, state: KeyState): Promise<CryptoKey | null> => {
   try {
-    const cached = fresh ? undefined : cachedKeys.get(terminal);
-    if (cached) return cached;
-    const key = await fetchPublicKey(terminal);
-    cachedKeys.set(terminal, key);
-    return key;
+    state.key = await fetchPublicKey(terminal);
+    state.failed = false;
   } catch {
-    return null;
+    state.failed = true;
+  }
+  state.pending = null;
+  return state.key;
+};
+
+/**
+ * Ключ терміналу: з кешу або свіжий з банку (`fresh` чи коли кешу немає), але не частіше за проміжок. Банк радить
+ * брати новий ключ, коли перевірка перестає проходити.
+ */
+const keyOf = (terminal: Terminal, fresh: boolean): Promise<CryptoKey | null> => {
+  const state = stateOf(terminal);
+  if (state.key && !fresh) return Promise.resolve(state.key);
+  if (state.pending) return state.pending;
+  const interval = state.failed ? KEY_RETRY_INTERVAL_MS : KEY_REFRESH_INTERVAL_MS;
+  const now = Date.now();
+  if (state.askedAt !== null && now - state.askedAt < interval) return Promise.resolve(state.key);
+  state.askedAt = now;
+  state.pending = askKey(terminal, state);
+  return state.pending;
+};
+
+/** Чи схожий заголовок на DER-підпис: сміття відсіюємо до будь-яких запитів у банк. */
+const isSignature = (xSignBase64: string): boolean => {
+  try {
+    derSignatureToRaw(base64ToBytes(xSignBase64));
+    return true;
+  } catch {
+    return false;
   }
 };
 
@@ -118,4 +163,4 @@ const verifyAcross = async (rawBody: string, xSignBase64: string, fresh: boolean
  * терміналу не змушує щоразу оновлювати ключ іншого.
  */
 export const verifyWebhookSignature = async (rawBody: string, xSignBase64: string): Promise<boolean> =>
-  (await verifyAcross(rawBody, xSignBase64, false)) || (await verifyAcross(rawBody, xSignBase64, true));
+  isSignature(xSignBase64) && ((await verifyAcross(rawBody, xSignBase64, false)) || (await verifyAcross(rawBody, xSignBase64, true)));

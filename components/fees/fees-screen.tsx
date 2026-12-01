@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { formatKop } from "@/lib/deals/price";
 import type { FeeTypes } from "@/lib/fees/fees.types";
-import { dueText, entryDateText, entryFormula, entryTitle, kindLabel, rateText, signedKop } from "@/lib/fees/view";
+import { creditKop, dueText, entryDateText, entryFormula, entryTitle, kindLabel, rateText, signedKop } from "@/lib/fees/view";
 import { POSTPAID_FEE_BP } from "@/lib/fees/fees";
 import { FEE_DISPUTE_DAYS, FEE_UNDO_MINUTES } from "@/lib/fees/marks";
 import { cn } from "@/lib/utils";
@@ -97,6 +97,7 @@ export const FeesScreen = () => {
   const pending = overview?.pendingInvoice ?? null;
   const checking = returned === "checking";
   const payable = debt > 0;
+  const credit = creditKop(overview?.balanceKop ?? 0);
   return (
     <Screen
       open={screen.open}
@@ -152,6 +153,7 @@ export const FeesScreen = () => {
               <p className="text-3xl font-semibold tabular-nums text-ink">{formatKop(debt)}</p>
               {payable && overview.dueAt && <p className="text-sm text-ink">Сплатити до {dueText(overview.dueAt)}</p>}
               <DisputedNote entries={overview.entries} />
+              {credit > 0 && <p className="text-sm font-semibold text-tide">Переплата {formatKop(credit)}, зарахуємо в наступні нарахування</p>}
               <p className="mt-2 text-sm text-ink-muted">
                 Це комісія платформи {rateText(POSTPAID_FEE_BP)} за угоди з прямим переказом. Нараховується через {FEE_UNDO_MINUTES} хвилин після позначки оплати етапу або раніше, коли оплату підтверджено. Незгоду можна оскаржити в угоді протягом {FEE_DISPUTE_DAYS} днів після нарахування. Сплатити можна будь-коли.
               </p>

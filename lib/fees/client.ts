@@ -15,11 +15,20 @@ export const feesStore = createStore<FeeTypes.Overview | null>(null);
 /** Екран «Рахунок» відкритий. */
 export const feesOpenStore = createStore(false);
 
+/** Останнє завантаження впало. Потрібно лише тоді, коли в сховищі ще нічого немає. */
+const feesFailedStore = createStore(false);
+
 /** Завантажує рахунок і кладе його в сховище: меню бере звідти борг, екран свіжі рядки. */
 export const loadFees = async (): Promise<FeeTypes.Overview> => {
-  const overview = await callApi<FeeTypes.Overview>("/api/fees");
-  feesStore.set(overview);
-  return overview;
+  feesFailedStore.set(false);
+  try {
+    const overview = await callApi<FeeTypes.Overview>("/api/fees");
+    feesStore.set(overview);
+    return overview;
+  } catch (error) {
+    feesFailedStore.set(true);
+    throw error;
+  }
 };
 
 /** Те саме без помилки: меню й форма не мають ламатися, коли рахунок не завантажився. */
@@ -39,14 +48,21 @@ export const checkFeeInvoice = (id: string): Promise<FeeTypes.InvoiceCheck> => c
 
 export const forgetFees = () => {
   feesStore.set(null);
+  feesFailedStore.set(false);
   feesOpenStore.set(false);
 };
 
-/** Чи нараховується комісія за фактом цій людині (для рядка у формі умов). Підвантажує рахунок, якщо його ще немає. */
-export const useFeesEnabled = (): boolean => {
+/**
+ * Чи нараховується комісія за фактом цій людині (для форм умов). Підвантажує рахунок, якщо його ще немає. «Вимкнено»
+ * лише після відповіді сервера; поки її немає, `loading` чи `error`, і `retry` питає знову.
+ */
+export const useFeeStatus = (): { status: FeeTypes.Status; retry: () => void } => {
   const overview = useStore(feesStore);
+  const failed = useStore(feesFailedStore);
   useEffect(() => {
     if (feesStore.get() === null) void refreshFees();
   }, []);
-  return overview?.enabled === true;
+  const retry = () => void refreshFees();
+  if (overview) return { status: overview.enabled ? "on" : "off", retry };
+  return { status: failed ? "error" : "loading", retry };
 };

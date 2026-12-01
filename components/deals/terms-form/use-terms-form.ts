@@ -8,7 +8,8 @@ import { useMemo, useState } from "react";
 import { useEscrowAvailable } from "@/components/wallet/use-crypto-config";
 import type { StagesEditorTypes } from "@/components/deals/stages-editor";
 import { ApiError } from "@/lib/auth/client";
-import { useFeesEnabled } from "@/lib/fees/client";
+import { useFeeStatus } from "@/lib/fees/client";
+import { feeCheckOf } from "@/lib/fees/view";
 import { withPhoneGate } from "@/lib/phone/client";
 import { withRiskAck } from "@/lib/legal/client";
 import type { ConversationDto } from "@/lib/chat/types";
@@ -23,10 +24,10 @@ export const useTermsForm = (conversation: Pick<ConversationDto, "id" | "perform
   const { ready, safeEnabled, fop, methods } = useSafeDealOptions(conversation.performerId);
   const escrowAvailable = useEscrowAvailable();
   // Комісія за фактом нараховується замовнику; виконавець рядка не бачить.
-  const feesEnabled = useFeesEnabled();
-  const postpaidFee = feesEnabled && conversation.role === "customer";
-  // Виконавцю не обіцяємо «без комісії», коли комісія ввімкнена: її може платити замовник цієї угоди.
-  const freeClaim = !feesEnabled;
+  const { status: feeStatus, retry: retryFee } = useFeeStatus();
+  const postpaidFee = feeStatus === "on" && conversation.role === "customer";
+  // «Без комісії» лише коли напевно вимкнена: і виконавцю не обіцяємо, бо її може платити замовник цієї угоди.
+  const freeClaim = feeStatus === "off";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -76,9 +77,12 @@ export const useTermsForm = (conversation: Pick<ConversationDto, "id" | "perform
   const total = stages.reduce((sum, stage) => sum + stage.amount, 0);
   const fee = feeOf(total, method);
   const payTotal = useMemo(() => totalOf(stages.map((stage) => stage.amount)), [stages]);
+  // Замовник не надсилає пряму угоду, доки не побачить, чи є комісія.
+  const feeCheck = feeCheckOf(feeStatus, conversation.role === "customer" && method === "direct");
 
   const submit = async () => {
     if (problem) return setError(problem);
+    if (feeCheck) return;
     setBusy(true);
     setError(null);
     try {
@@ -96,5 +100,5 @@ export const useTermsForm = (conversation: Pick<ConversationDto, "id" | "perform
   };
 
 
-  return { postpaidFee, freeClaim, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, busy, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal, submit };
+  return { postpaidFee, freeClaim, feeCheck, retryFee, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, busy, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal, submit };
 };
