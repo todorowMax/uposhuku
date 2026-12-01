@@ -2,8 +2,8 @@
 
 - Created: 2026-11-30
 - Project / repo: Findlyfy
-- Final status: done в коде и проверках, на dev с 01.12 (версия `f8b021d4`), на проде нет; 375 px не проверен
-- Next step / owner: прод по отдельному «да» Макса (см. «Перед продом»). Влито в `development` коммитом `b63fa5a`.
+- Final status: done в коде и проверках, на dev и проде с 01.12; 375 px не проверен
+- Next step / owner: Макс смотрит интерфейс. Влито в `development` коммитом `b63fa5a`.
 
 ## Цель и критерии
 

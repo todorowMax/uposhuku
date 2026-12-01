@@ -2,8 +2,8 @@
 
 - Created: 2026-11-06
 - Project / repo: uposhuku
-- Final status: partly done (код на `development`, не задеплоен)
-- Next step / owner: выложить на dev по явной команде (GIT-4); перед включением `foreign_links` проверить PayPal и Wise на своём аккаунте и спросить юриста; Max. Критерии 1-7 не отмечены, хотя Final status говорит «сделано всё по плану».
+- Final status: partly done (код на dev и проде с 01.12)
+- Next step / owner: Max: проверить PayPal и Wise на своём аккаунте и спросить юриста (`foreign_links` на проде включён 01.12 без этой проверки). Критерии 1-7 не отмечены, хотя итог говорит «сделано всё по плану».
 
 ## Goal
 

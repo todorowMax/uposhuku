@@ -2,7 +2,7 @@
 
 - Created: 2026-12-01
 - Project / repo: uposhuku (Findlyfy)
-- Final status: done в коде и проверках, на dev с 01.12 (версия `f8b021d4`), на проде нет
+- Final status: done в коде и проверках, на dev и проде с 01.12
 
 ## Goal
 

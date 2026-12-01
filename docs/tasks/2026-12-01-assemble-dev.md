@@ -2,8 +2,8 @@
 
 - Created: 2026-12-01
 - Project / repo: Findlyfy
-- Final status: done: на dev с 01.12 (версия `f8b021d4`), на проде нет
-- Next step / owner: Макс: посмотреть интерфейс на dev; прод только по отдельному «да».
+- Final status: done: на dev и проде с 01.12
+- Next step / owner: Макс: посмотреть интерфейс.
 
 ## Цель и критерии
 

@@ -2,7 +2,7 @@
 
 - Created: 2026-11-14
 - Project / repo: uposhuku
-- Final status: done on dev, waiting for owner's visual check
+- Final status: done, на dev і проді з 01.12, waiting for owner's visual check
 
 ## Goal
 

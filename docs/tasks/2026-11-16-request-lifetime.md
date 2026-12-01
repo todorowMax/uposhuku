@@ -2,7 +2,7 @@
 
 - Created: 2026-11-16
 - Project / repo: uposhuku
-- Final status: done (код и проверка локально), не выложено на dev
+- Final status: done (код и проверка локально), на dev и проде с 01.12
 
 ## Goal
 

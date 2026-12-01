@@ -2,7 +2,7 @@
 
 - Created: 2026-11-16
 - Project / repo: uposhuku
-- Final status: partly done (код и тесты готовы, поведение в браузере и на телефоне не проверено; на dev не выложено)
+- Final status: partly done (код и тесты готовы, на dev и проде с 01.12; поведение в браузере и на телефоне не проверено)
 
 ## Goal
 
