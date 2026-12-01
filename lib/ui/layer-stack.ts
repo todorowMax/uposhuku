@@ -39,8 +39,12 @@ export const closeLayer = (stack: LayerStackTypes.Stack, id: string): LayerStack
   return { stack: stack.slice(0, keep), go: stack.length - keep };
 };
 
-export const popLayer = (stack: LayerStackTypes.Stack): LayerStackTypes.Pop => {
-  if (stack.length === 0) return { stack, close: null, extra: 0 };
+/**
+ * `landed` це шар, на чий запис прийшла історія (null: запис не шару). Прийшли на запис самої вершини, тобто
+ * повернулись з адреси, відкритої поверх неї (профіль з чату): нічого не закриваємо.
+ */
+export const popLayer = (stack: LayerStackTypes.Stack, landed: string | null = null): LayerStackTypes.Pop => {
+  if (stack.length === 0 || (landed !== null && landed === topLayerId(stack))) return { stack, close: null, extra: 0 };
   const top = stack.length - 1;
   const rest = stack.slice(0, top);
   if (!stack[top].live) return { stack: rest, close: null, extra: 0 };

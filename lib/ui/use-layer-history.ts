@@ -10,6 +10,8 @@ import { useEffect, useId, useRef } from "react";
 import { closeLayer, emptyStack, openLayer, popLayer, topLayerId, type LayerStackTypes } from "@/lib/ui/layer-stack";
 
 const LAYER_KEY = "__layer";
+/** Мітка саме цього запису: id шару (useId) повторюється після перезавантаження, а старі записи лишаються в історії. */
+const ENTRY_KEY = "__entry";
 
 const store = {
   stack: emptyStack as LayerStackTypes.Stack,
@@ -17,6 +19,9 @@ const store = {
   ignore: 0,
   listening: false,
   closers: new Map<string, () => void>(),
+  /** Шар → мітка запису, який він поклав. */
+  entries: new Map<string, string>(),
+  pushes: 0,
   /** Що чекає, поки наші history.go відпрацюють (наступний шар відкриваємо лише після них). */
   waiting: [] as (() => void)[],
   /** Закриття шару відкладено на мить: React у розробці знімає й ставить ефект назад, це не справжнє закриття. */
@@ -29,11 +34,19 @@ const flushWaiting = () => {
   queued.forEach((run) => run());
 };
 
-const currentLayerId = (): string | null => {
+const stateText = (key: string): string | null => {
   const state: unknown = window.history.state;
   if (typeof state !== "object" || state === null) return null;
-  const id = (state as Record<string, unknown>)[LAYER_KEY];
-  return typeof id === "string" ? id : null;
+  const value = (state as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : null;
+};
+
+const currentLayerId = (): string | null => stateText(LAYER_KEY);
+
+/** Верхній шар, якщо поточний запис саме той, що він поклав. */
+const landedLayer = (): string | null => {
+  const top = topLayerId(store.stack);
+  return top !== null && stateText(ENTRY_KEY) === store.entries.get(top) ? top : null;
 };
 
 const goBack = (steps: number) => {
@@ -48,7 +61,7 @@ const onPopState = () => {
     flushWaiting();
     return;
   }
-  const result = popLayer(store.stack);
+  const result = popLayer(store.stack, landedLayer());
   store.stack = result.stack;
   if (result.close) store.closers.get(result.close)?.();
   goBack(result.extra);
@@ -69,7 +82,11 @@ const openInHistory = (id: string, close: () => void) => {
     window.addEventListener("popstate", onPopState);
     store.listening = true;
   }
-  if (result.push) window.history.pushState({ ...(window.history.state as object | null), [LAYER_KEY]: id }, "");
+  if (!result.push) return;
+  store.pushes += 1;
+  const entry = `${Date.now().toString(36)}-${store.pushes}`;
+  store.entries.set(id, entry);
+  window.history.pushState({ ...(window.history.state as object | null), [LAYER_KEY]: id, [ENTRY_KEY]: entry }, "");
 };
 
 const closeNow = (id: string) => {

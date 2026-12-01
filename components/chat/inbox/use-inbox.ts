@@ -2,15 +2,16 @@
 
 // components/chat/inbox/use-inbox.ts
 //
-// Логіка вікна «Повідомлення»: список розмов (опитування раз на кілька секунд), відкрита розмова, фільтр,
+// Логіка вікна «Повідомлення»: список розмов (опитування раз на кілька секунд), відкрита розмова, група й фільтр,
 // запит відкрити з посилання Telegram чи профілю. Рух вікна — use-inbox-motion.ts.
 
 import { useEffect, useState } from "react";
 import { sessionStore } from "@/lib/auth/client";
 import { conversationsStore, fetchConversations, openConversation } from "@/lib/chat/client";
-import { isFeeRefusal } from "@/lib/fees/gate";
+import type { RoleFilter } from "@/lib/chat/role-groups";
 import type { ConversationDto } from "@/lib/chat/types";
 import { attentionCount } from "@/lib/chat/unread";
+import { isFeeRefusal } from "@/lib/fees/gate";
 import { startPolling } from "@/lib/realtime/client";
 import { useStore } from "@/lib/store";
 import { chatOpenStore, chatWideStore, DOCK_QUERY, panelCountStore } from "@/lib/ui/chat-window";
@@ -31,6 +32,8 @@ export const useInbox = () => {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<ConversationDto | null>(null);
   const [filter, setFilter] = useState<InboxFilter>("all");
+  /** З ким переписки в списку: усі, з виконавцями чи із замовниками. */
+  const [role, setRole] = useState<RoleFilter>("all");
   /** Останнє опитування списку не вдалось: показуємо рядок з «Спробувати ще раз». */
   const [listError, setListError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -69,6 +72,7 @@ export const useInbox = () => {
     if (!signedIn) {
       setItems([]);
       setActive(null);
+      setRole("all");
       setOpen(false);
     }
   }
@@ -143,5 +147,5 @@ export const useInbox = () => {
     if (openFailed) setOpenAttempt((value) => value + 1);
   };
 
-  return { ...motion, listError: listError || openFailed, retry, signedIn, items, open, setOpen, active, setActive, filter, setFilter, actionCount, markRead, panelOpen };
+  return { ...motion, listError: listError || openFailed, retry, signedIn, items, open, setOpen, active, setActive, role, setRole, filter, setFilter, actionCount, markRead, panelOpen };
 };

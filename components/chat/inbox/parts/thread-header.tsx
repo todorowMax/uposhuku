@@ -4,11 +4,10 @@
 
 import { ArrowLeft, Maximize2, Minimize2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { conversationTitle, roleLabel } from "@/lib/chat/display";
+import { conversationTitle } from "@/lib/chat/display";
 import type { ConversationDto } from "@/lib/chat/types";
 import type { InboxSize } from "../use-inbox-motion";
-
-const statusText = (conversation: ConversationDto, typing: boolean): string => (typing ? "друкує…" : roleLabel(conversation));
+import { ThreadStatus } from "./thread-status";
 
 export const ThreadHeader = ({
   conversation,
@@ -31,7 +30,7 @@ export const ThreadHeader = ({
     </Button>
     <div className="min-w-0 flex-1">
       <h2 className="truncate">{conversationTitle(conversation)}</h2>
-      <p className="truncate text-xs leading-tight text-ink-muted">{statusText(conversation, typing)}</p>
+      <ThreadStatus conversation={conversation} typing={typing} />
     </div>
     <Button
       variant="bare"

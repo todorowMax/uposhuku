@@ -16,7 +16,7 @@ import { Thread } from "./thread";
 import { useInbox } from "./use-inbox";
 
 export const InboxPanel = () => {
-  const { buttonRef, panelRef, innerRef, signedIn, items, open, setOpen, active, setActive, filter, setFilter, listError, retry, actionCount, markRead, size, toggleSize, close, panelOpen } = useInbox();
+  const { buttonRef, panelRef, innerRef, signedIn, items, open, setOpen, active, setActive, role, setRole, filter, setFilter, listError, retry, actionCount, markRead, size, toggleSize, close, panelOpen } = useInbox();
   const [bookmarkSlot, setBookmarkSlot] = useState<HTMLDivElement | null>(null);
   if (!signedIn || (items.length === 0 && !open)) return null;
 
@@ -51,10 +51,12 @@ export const InboxPanel = () => {
               <ConversationList
                 items={items}
                 activeId={active?.id}
+                role={role}
                 filter={filter}
                 size={size}
                 error={listError}
                 onRetry={retry}
+                onRole={setRole}
                 onFilter={setFilter}
                 onOpen={setActive}
                 onToggleSize={toggleSize}
