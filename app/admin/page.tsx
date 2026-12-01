@@ -39,18 +39,23 @@ export default async function AdminDisputesPage({ searchParams }: { searchParams
         <ComplaintList items={complaints} />
       ) : tab === "fees" ? (
         <FeeDisputeList items={feeDisputes} />
-      ) : rows.length === 0 ? (
-        <p className="adm-empty">{tab === "open" ? "Відкритих спорів немає." : "Розглянутих спорів ще немає."}</p>
       ) : (
-        <ul className="adm-list">
-          {rows.map((row) => (
-            <DisputeItem key={row.dealId} row={row} now={now} />
-          ))}
-        </ul>
+        <DisputeQueue rows={rows} empty={tab === "open" ? "Відкритих спорів немає." : "Розглянутих спорів ще немає."} now={now} />
       )}
     </>
   );
 }
+
+const DisputeQueue = ({ rows, empty, now }: { rows: DisputeRow[]; empty: string; now: number }) =>
+  rows.length === 0 ? (
+    <p className="adm-empty">{empty}</p>
+  ) : (
+    <ul className="adm-list">
+      {rows.map((row) => (
+        <DisputeItem key={row.dealId} row={row} now={now} />
+      ))}
+    </ul>
+  );
 
 function DisputeItem({ row, now }: { row: DisputeRow; now: number }) {
   const hold = holdLeft(row.holdUntil, now);
