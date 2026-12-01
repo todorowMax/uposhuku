@@ -2,7 +2,7 @@
 
 - Created: 2026-11-30
 - Project / repo: uposhuku (Findlyfy)
-- Final status: done в коде и тестах, не выложено
+- Final status: done в коде и тестах, на dev с 01.12 (версия `f8b021d4`), на проде нет
 
 ## Goal
 
@@ -80,3 +80,5 @@
 
 2026-11-30: done в коде и тестах. Ветка `claude/infallible-mcnulty-4aacb9`, не влита в `development`, не
 запушена, не задеплоена.
+
+2026-12-01: влито в `development` (`c4b95d4`) и выложено на dev (`f8b021d4`, `977c3b3`). Очистка на dev на живом файле не проверялась. См. [сборку](2026-12-01-assemble-dev.md).

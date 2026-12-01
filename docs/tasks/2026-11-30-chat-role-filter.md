@@ -2,8 +2,8 @@
 
 - Created: 2026-11-30
 - Project / repo: Findlyfy
-- Final status: done в коде и проверках на своей ветке, не влито в `development`, не выложено
-- Next step / owner: слияние ветки в `development` (см. «Слияние»), выкладка по отдельному «да» Макса.
+- Final status: done в коде и проверках, на dev с 01.12 (версия `f8b021d4`), на проде нет; 375 px не проверен
+- Next step / owner: прод по отдельному «да» Макса (см. «Перед продом»). Влито в `development` коммитом `b63fa5a`.
 
 ## Цель и критерии
 
