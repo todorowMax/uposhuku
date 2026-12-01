@@ -4,9 +4,11 @@ import { profiles, users } from "@/db/schema";
 import { DELETED_NAME } from "@/lib/account/deletion";
 import { roleLabel } from "@/lib/chat/display";
 import { pendingDocs } from "@/lib/legal/acceptance";
+import { LEGAL_VERSIONS } from "@/lib/legal/config";
 import { privacySections } from "@/lib/legal/privacy";
 import { addSystemMessage, listConversations } from "@/lib/server/chat-repo";
 import { getDb } from "@/lib/server/db";
+import { recordAcceptance } from "@/lib/server/legal-repo";
 import { deleteProfile } from "@/lib/server/profile-repo";
 import { makeUser, useTestD1 } from "../helpers/d1";
 import { publishProfile } from "../helpers/route-fixtures";
@@ -62,6 +64,27 @@ describe("замовник, який сам виконавець: що бачи�
     await getDb().update(profiles).set({ cityId: "atlantis" }).where(eq(profiles.userId, nowhere));
     expect((await seenByPerformer(removed)).other).toEqual({ name: "Олена з акаунта" });
     expect((await seenByPerformer(nowhere)).other).toEqual({ name: "Олена з акаунта" });
+  });
+
+  it("доки замовник не прийняв редакцію політики про це, профіль не показуємо; прийняв, і він з'являється", async () => {
+    const id = "cp-pending";
+    await makeUser(ctx.db, id, { accepted: false });
+    await getDb().update(users).set({ displayName: "Олена з акаунта" }).where(eq(users.id, id));
+    await recordAcceptance({ userId: id, docs: ["terms", "privacy"], versions: { ...LEGAL_VERSIONS, privacy: "2026-11-13" } });
+    await addSystemMessage(id, "cp-perf", "Відгук на «Лендинг»", "req_cp");
+    await publishProfile(id, { name: "Ірина Дизайн" });
+    expect((await seenByPerformer(id)).other).toEqual({ name: "Олена з акаунта" });
+    await recordAcceptance({ userId: id, docs: ["privacy"] });
+    expect((await seenByPerformer(id)).other.alsoPerformer).toEqual({ id: `me-${id}`, specialty: "Розробник" });
+  });
+
+  it("новіша редакція замість тієї самої теж годиться", async () => {
+    const id = "cp-later";
+    await makeUser(ctx.db, id, { accepted: false });
+    await recordAcceptance({ userId: id, docs: ["privacy"], versions: { ...LEGAL_VERSIONS, privacy: "2027-03-01" } });
+    await addSystemMessage(id, "cp-perf", "Відгук на «Лендинг»", "req_cp");
+    await publishProfile(id, { name: "Пізніша" });
+    expect((await seenByPerformer(id)).other.name).toBe("Пізніша");
   });
 
   it("видалений акаунт лишається «видаленим», навіть якщо рядок профілю ще є", async () => {

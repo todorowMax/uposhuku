@@ -3,13 +3,13 @@
 // Згоди користувача з правовими документами (таблиця legal_acceptances). Чиста логіка (що потрібне, що прийнято)
 // у lib/legal/acceptance.ts; тут лише база. Сирого IP не пишемо: хеш із сіллю телеметрії.
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { hashIp } from "@/kit/telemetry/core";
 import { legalAcceptances, users } from "@/db/schema";
 import { isAccepted, isLegalDoc, pendingDocs, sourceFor, type AcceptanceSource, type LatestAccepted, type LegalDoc, type LegalVersions, type PendingDoc } from "@/lib/legal/acceptance";
 import { LEGAL_VERSIONS } from "@/lib/legal/config";
 import { telemetrySalt } from "@/lib/telemetry/salt";
-import { getDb } from "./db";
+import { getDb, inChunks } from "./db";
 
 /** Найновіша прийнята версія кожного документа. */
 export const latestAccepted = async (userId: string): Promise<LatestAccepted> => {
@@ -33,6 +33,17 @@ export const recordAcceptance = async (input: { userId: string; docs: readonly L
     .insert(legalAcceptances)
     .values(docs.map((doc) => ({ id: crypto.randomUUID(), userId, doc, version: versions[doc], acceptedAt: now, source: input.source ?? sourceFor(doc), ipHash })))
     .onConflictDoNothing();
+};
+
+/** Хто з переліку прийняв документ не старішої за `version` редакції: пачкою, без запиту на кожного. */
+export const acceptedSince = async (userIds: string[], doc: LegalDoc, version: string): Promise<Set<string>> => {
+  const rows = await inChunks(userIds, (chunk) =>
+    getDb()
+      .selectDistinct({ userId: legalAcceptances.userId })
+      .from(legalAcceptances)
+      .where(and(inArray(legalAcceptances.userId, chunk), eq(legalAcceptances.doc, doc), gte(legalAcceptances.version, version))),
+  );
+  return new Set(rows.map((row) => row.userId));
 };
 
 /** Документи для грошових дій, які ця людина ще не приймала в чинній версії. */
