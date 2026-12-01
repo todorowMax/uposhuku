@@ -1,12 +1,12 @@
 // GET /api/request-files/:id — файл запиту. Віддаємо автору запиту, виконавцю з опублікованим профілем (поки запит
 // відкритий) і виконавцю, що вже відгукнувся; гість і решта отримують 401/404, як і для неіснуючого файла.
-// Тип беремо з нашого запису, а не з клієнта; усе, крім зображень, іде на завантаження.
+// Тип беремо з нашого запису, а не з клієнта; усе, крім зображень, іде на завантаження. Фото віддаємо без метаданих
+// (`requestFileBody`).
 // DELETE /api/request-files/:id — прибрати власний файл, який ще не додано до збереженого запиту.
 
 import { problem } from "@/lib/api/problem";
-import { deletePendingRequestFile, readableRequestFile } from "@/lib/server/request-files";
+import { deletePendingRequestFile, readableRequestFile, requestFileBody } from "@/lib/server/request-files";
 import { route } from "@/lib/server/route";
-import { getBucket } from "@/lib/server/uploads";
 
 const parseId = (raw: string): number | null => (/^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : null);
 
@@ -20,14 +20,14 @@ export const GET = route<"user", undefined, { id: string }>({ auth: "user" }, as
   const id = parseId(params.id);
   const file = id === null ? null : await readableRequestFile(user.id, id);
   if (!file?.key) return problem(404, "Файл не знайдено");
-  const object = await getBucket().get(file.key);
-  if (!object) return problem(404, "Файл не знайдено");
+  const content = await requestFileBody(file);
+  if (!content) return problem(404, "Файл не знайдено");
   const image = file.type.startsWith("image/");
-  return new Response(object.body, {
+  return new Response(content.body, {
     headers: {
       "content-type": file.type,
       "content-disposition": disposition(image ? "inline" : "attachment", file.name),
-      "content-length": String(file.size),
+      "content-length": String(content.size),
       "cache-control": "private, no-cache",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
