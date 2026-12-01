@@ -68,7 +68,9 @@ describe("комісія платформи в умовах і політиці"
     expect(terms).not.toContain("Прямий переказ доступний завжди");
     expect(terms).not.toContain("Сервіс сам гроші не приймає");
     expect(terms).toContain("Комісію платформи замовник сплачує Оператору окремо");
-    expect(textOf(privacySections(ON))).toContain("Виняток: журнал комісії платформи в цей файл поки не входить");
+    // Виписка містить журнал комісії (lib/server/account-export.ts), тож винятку в політиці немає.
+    expect(textOf(privacySections(ON))).toContain("меню акаунта, «Завантажити мої дані». Щоб виправити дані");
+    expect(textOf(privacySections(ON))).not.toMatch(/в цей файл поки не входить/);
   });
 
   it("політика описує журнал, рахунки, мету, строк і платіж через банк", () => {
