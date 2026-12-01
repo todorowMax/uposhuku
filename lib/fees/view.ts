@@ -66,7 +66,7 @@ export const entryTitle = (entry: FeeTypes.EntryView): string => {
 export const entryFormula = (entry: FeeTypes.EntryView): string | null =>
   entry.baseKop !== null && entry.rateBp !== null ? `${formatKop(entry.baseKop)}${NBSP}×${NBSP}${rateText(entry.rateBp)}` : null;
 
-/** Пункт «Рахунок» у меню видно, коли комісія ввімкнена, є борг чи є хоч один запис. */
+/** Пункт «Комісія платформи» у меню видно, коли комісія ввімкнена, є борг чи є хоч один запис. */
 export const showFeesItem = (overview: FeeTypes.Overview | null): boolean =>
   overview !== null && (overview.enabled || overview.entries.length > 0 || overview.balanceKop !== 0);
 

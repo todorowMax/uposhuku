@@ -126,7 +126,7 @@ describe("екран угоди", () => {
   });
 });
 
-describe("«Рахунок» зі спірним нарахуванням", () => {
+describe("«Комісія платформи» зі спірним нарахуванням", () => {
   it("підписує його «на розгляді» й каже, що сума не прострочена", () => {
     const entry = { id: "e", kind: "accrual", amountKop: 5000, createdAt: AT, dealId: "d", dealNumber: "#1", stageTitle: "Макет", baseKop: 100_000, rateBp: 500, note: null, disputed: true };
     fees.screen = { open: true, onOpenChange: vi.fn(), overview: { enabled: true, balanceKop: 5000, dueAt: null, entries: [entry], pendingInvoice: null }, debt: 5000, load: "ready", returned: null };

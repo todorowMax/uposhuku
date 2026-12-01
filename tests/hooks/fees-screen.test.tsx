@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("«Рахунок»: оплата в обробці", () => {
+describe("«Комісія платформи»: оплата в обробці", () => {
   it("після відкриття показує суму й «Перевірити статус», а «Сплатити» ховає", async () => {
     api.loadFees.mockResolvedValue(pending);
     render(<FeesScreen />);
@@ -127,7 +127,7 @@ describe("«Рахунок»: оплата в обробці", () => {
   });
 });
 
-describe("«Рахунок»: переплата", () => {
+describe("«Комісія платформи»: переплата", () => {
   it("баланс нижче нуля показано як зачет у наступні нарахування, платити нічого", async () => {
     api.loadFees.mockResolvedValue({ ...base, balanceKop: -50_000, dueAt: null });
     render(<FeesScreen />);

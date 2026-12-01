@@ -36,7 +36,7 @@ export const FeeAdjustForm = ({ userId }: { userId: string }) => {
       <Field label="Сума, ₴" htmlFor={`${id}-amount`} error={form.amountError}>
         <Input id={`${id}-amount`} inputMode="decimal" value={form.amount} onChange={(event) => form.setAmount(event.target.value)} aria-invalid={form.amountError ? true : undefined} className="tabular-nums" />
       </Field>
-      <Field label="Причина" htmlFor={`${id}-reason`} hint="Людина побачить її в журналі на «Рахунку»." error={form.reasonError}>
+      <Field label="Причина" htmlFor={`${id}-reason`} hint="Людина побачить її в журналі на екрані «Комісія платформи»." error={form.reasonError}>
         <Textarea id={`${id}-reason`} rows={3} value={form.reason} maxLength={DECISION_COMMENT_MAX} onChange={(event) => form.setReason(event.target.value)} aria-invalid={form.reasonError ? true : undefined} />
       </Field>
       <Field label="Код автентифікатора" htmlFor={`${id}-totp`} hint="Шість цифр із застосунку, як для інших рішень з грошима.">

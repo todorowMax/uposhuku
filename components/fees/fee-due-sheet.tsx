@@ -3,7 +3,7 @@
 // components/fees/fee-due-sheet.tsx
 //
 // Шторка «Сплатіть … щоб продовжити»: відкривається після відмови `fee_overdue` (lib/fees/gate.ts) і веде на
-// «Рахунок». Це швидка дія з однією кнопкою, тож за DESIGN.md («Шари») шторка; екран «Рахунок» відкриваємо лише
+// «Комісія платформи». Це швидка дія з однією кнопкою, тож за DESIGN.md («Шари») шторка; екран «Комісія платформи» відкриваємо лише
 // після того, як вона закрилась.
 
 import { useEffect } from "react";
@@ -40,8 +40,8 @@ export const FeeDueSheet = () => {
           <SheetDescription className="text-ink-muted">
             Строк оплати комісії платформи минув. Поки її не сплачено, не можна публікувати запити, створювати й приймати угоди та починати нові розмови. Прийняті угоди й наявні розмови працюють.
           </SheetDescription>
-          {overdue > 0 && debt > overdue && <p className="text-ink">Увесь борг на «Рахунку»: {formatKop(debt)}.</p>}
-          <Button onClick={openAccount}>Відкрити «Рахунок»</Button>
+          {overdue > 0 && debt > overdue && <p className="text-ink">Увесь борг: {formatKop(debt)}.</p>}
+          <Button onClick={openAccount}>Відкрити «Комісія платформи»</Button>
         </SheetBody>
       </SheetContent>
     </Sheet>

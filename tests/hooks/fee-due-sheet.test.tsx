@@ -1,5 +1,5 @@
 // Відмова `fee_overdue` в браузері: розбір помилок відкриває одну шторку «Сплатіть … щоб продовжити», вона веде на
-// «Рахунок», а сам «Рахунок» каже, що обмежено.
+// «Комісія платформи», а сам «Комісія платформи» каже, що обмежено.
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,17 +52,17 @@ describe("відмова через борг комісії", () => {
     expect(feeSheetStore.get()).toBeNull();
   });
 
-  it("шторка називає прострочену суму й увесь борг, кнопка закриває її та відкриває «Рахунок»", async () => {
+  it("шторка називає прострочену суму й увесь борг, кнопка закриває її та відкриває «Комісія платформи»", async () => {
     feeSheetStore.set({ open: true });
     render(<FeeDueSheet />);
     await waitFor(() => expect(text()).toContain("Сплатіть 50 ₴, щоб продовжити"));
-    expect(text()).toContain("Увесь борг на «Рахунку»: 120 ₴.");
-    fireEvent.click(screen.getByRole("button", { name: "Відкрити «Рахунок»" }));
+    expect(text()).toContain("Увесь борг: 120 ₴.");
+    fireEvent.click(screen.getByRole("button", { name: "Відкрити «Комісія платформи»" }));
     expect(feeSheetStore.get()).toEqual({ open: false });
     await waitFor(() => expect(feesOpenStore.get()).toBe(true));
   });
 
-  it("«Рахунок» показує, що обмежено, лише коли обмеження є", async () => {
+  it("«Комісія платформи» показує, що обмежено, лише коли обмеження є", async () => {
     feesOpenStore.set(true);
     render(<FeesScreen />);
     await waitFor(() => expect(text()).toContain("Прострочено 50 ₴"));

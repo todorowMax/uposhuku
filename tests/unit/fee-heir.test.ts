@@ -84,7 +84,7 @@ describe("видалення боржника", () => {
 });
 
 describe("новий акаунт із тією самою поштою", () => {
-  it("вхід за кодом: журнал, рахунки й спори переходять з датами, з приміткою на «Рахунку», один раз", async () => {
+  it("вхід за кодом: журнал, рахунки й спори переходять з датами, з приміткою на екрані «Комісія платформи», один раз", async () => {
     await debtor("hr-b");
     await deleteAccount("hr-b");
     // Інший ключ: зв'язку немає.
@@ -106,7 +106,7 @@ describe("новий акаунт із тією самою поштою", () => 
     expect(await getDb().select().from(feeInvoices).where(eq(feeInvoices.userId, heir))).toMatchObject([{ id: "hr-b-inv", createdAt: ACCRUED + 1 }]);
     expect(await getDb().select().from(feeDisputes).where(eq(feeDisputes.customerUserId, heir))).toMatchObject([{ id: "hr-b-dis", openedByUserId: "hr-b" }]);
     expect(await rowOf("hr-b")).toMatchObject({ feeHeirUserId: heir, feeEmailHash: null });
-    // Строк лишився від старого нарахування, а на «Рахунку» є примітка й номер угоди без назви чужого етапу.
+    // Строк лишився від старого нарахування, а на екрані «Комісія платформи» є примітка й номер угоди без назви чужого етапу.
     expect(dueDateOf(await feeDueEntries(heir))).toBe("2026-07-14T20:59:59.999Z");
     const view = await feeAccount(heir);
     expect(view.balanceKop).toBe(5000);

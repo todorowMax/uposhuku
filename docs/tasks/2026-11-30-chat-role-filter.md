@@ -2,8 +2,8 @@
 
 - Created: 2026-11-30
 - Project / repo: Findlyfy
-- Final status: done; 01.12 влито в `development` (`b63fa5a`, там же `npm test` 1756/1756 и `budget`), на прод не выложено
-- Next step / owner: выкладку на dev ведёт [задача сборки](2026-12-01-assemble-dev.md); прод по отдельному «да» Макса.
+- Final status: done в коде и проверках, на dev с 01.12 (версия `f8b021d4`), на проде нет; 375 px не проверен
+- Next step / owner: прод по отдельному «да» Макса (см. «Перед продом»). Влито в `development` коммитом `b63fa5a`.
 
 ## Цель и критерии
 

@@ -183,7 +183,7 @@ export const feeNotice = (input: { userId: string; dueAt: string; stage: FeeRemi
     kind: "deals",
     key: `fee:${input.userId}:${input.dueAt}:${input.stage}`,
     html: escapeHtml(lead),
-    button: { text: "Відкрити «Рахунок»", path: deepLink("fees") },
+    button: { text: "Відкрити «Комісія платформи»", path: deepLink("fees") },
     email: { type: "fee", lead, open: "fees" },
   };
 };

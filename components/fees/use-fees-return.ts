@@ -3,7 +3,7 @@
 // components/fees/use-fees-return.ts
 //
 // Повернення з оплати комісії: банк веде назад на `/?fees=paid&invoice=<id рахунку>`. Читаємо параметри, прибираємо
-// їх з адреси, відкриваємо екран «Рахунок» і питаємо сервер про стан рахунку (до 5 разів із паузою 2 с, поки банк
+// їх з адреси, відкриваємо екран «Комісія платформи» і питаємо сервер про стан рахунку (до 5 разів із паузою 2 с, поки банк
 // не дасть фінальний статус). Так само зроблено для розміщення (components/placement/use-placement-return.ts).
 
 import { useEffect } from "react";
@@ -19,7 +19,7 @@ const ATTEMPTS = 5;
 const PAUSE_MS = 2000;
 
 const invoiceStore = createStore<string | null>(null);
-/** Що показати на екрані «Рахунок» після повернення з банку; null, коли повернення не було. */
+/** Що показати на екрані «Комісія платформи» після повернення з банку; null, коли повернення не було. */
 export const feesReturnStore = createStore<FeesReturnState | null>(null);
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
