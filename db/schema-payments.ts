@@ -6,7 +6,7 @@
 // Посилання на users і deals ліниві (стрілки), тому цикл імпортів безпечний.
 
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { deals, users } from "./schema";
 
 /**
@@ -271,7 +271,8 @@ export const dealComplaints = sqliteTable(
 /**
  * Журнал комісії за фактом (docs/tasks/2026-11-14-postpaid-commission.md). Баланс платника це сума `amount` усіх його
  * записів: нарахування додатне, оплата від'ємна, коригування будь-яке. Суми в копійках. `deal_id` без зовнішнього ключа:
- * журнал має пережити угоду. Нарахування за етап можливе лише раз (частковий унікальний індекс), оплата за рахунком банку теж.
+ * журнал має пережити угоду. Нарахування за етап і його номер (`round`) можливе лише раз (частковий унікальний індекс),
+ * оплата за рахунком банку теж.
  */
 export const feeEntries = sqliteTable(
   "fee_entries",
@@ -285,6 +286,8 @@ export const feeEntries = sqliteTable(
     amount: integer("amount").notNull(),
     dealId: text("deal_id"),
     stageId: text("stage_id"),
+    /** Котре нарахування етапу: 0, а після «платежу не було» наступна справжня оплата йде з більшим номером. */
+    round: integer("round").notNull().default(0),
     rateBp: integer("rate_bp"),
     baseAmount: integer("base_amount"),
     /** Рахунок банку (`fee_invoices.invoice_id`) для оплати. */
@@ -296,7 +299,7 @@ export const feeEntries = sqliteTable(
   },
   (table) => [
     index("fee_entries_user_idx").on(table.userId, table.createdAt),
-    uniqueIndex("fee_entries_accrual_idx").on(table.dealId, table.stageId).where(sql`${table.kind} = 'accrual'`),
+    uniqueIndex("fee_entries_accrual_idx").on(table.dealId, table.stageId, table.round).where(sql`${table.kind} = 'accrual'`),
     uniqueIndex("fee_entries_payment_idx").on(table.invoiceId).where(sql`${table.kind} = 'payment'`),
   ],
 );
@@ -317,4 +320,56 @@ export const feeInvoices = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (table) => [uniqueIndex("fee_invoices_invoice_idx").on(table.invoiceId), index("fee_invoices_user_idx").on(table.userId)],
+);
+
+/**
+ * Спори щодо комісії за фактом (lib/fees/marks.ts): хто з сторін не згоден із позначкою оплати й що вирішив модератор.
+ * Один відкритий спір на етап (частковий унікальний індекс). `round` показує, якого нарахування етапу він стосується.
+ * Стан спору дублюється в етапі угоди, щоб його бачили обидві сторони; обидва записи йдуть одним batch.
+ */
+export const feeDisputes = sqliteTable(
+  "fee_disputes",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.id, { onDelete: "cascade" }),
+    stageId: text("stage_id").notNull(),
+    round: integer("round").notNull(),
+    /** Платник комісії (власник угоди): за ним рахунок знає, які суми на розгляді. */
+    customerUserId: text("customer_user_id").notNull(),
+    openedByUserId: text("opened_by_user_id").notNull(),
+    side: text("side", { enum: ["customer", "performer"] }).notNull(),
+    reason: text("reason").notNull(),
+    status: text("status", { enum: ["open", "paid", "not_paid"] }).notNull().default("open"),
+    createdAt: integer("created_at").notNull(),
+    decidedAt: integer("decided_at"),
+    decidedByEmail: text("decided_by_email"),
+    decideComment: text("decide_comment"),
+  },
+  (table) => [
+    index("fee_disputes_deal_idx").on(table.dealId),
+    index("fee_disputes_status_idx").on(table.status, table.createdAt),
+    index("fee_disputes_customer_idx").on(table.customerUserId, table.status),
+    uniqueIndex("fee_disputes_open_idx").on(table.dealId, table.stageId).where(sql`${table.status} = 'open'`),
+  ],
+);
+
+/**
+ * Позначки надісланих нагадувань про строк оплати комісії (lib/server/fee-reminders.ts): людина, строк і котре
+ * нагадування. Первинний ключ робить кожне разовим.
+ */
+export const feeReminders = sqliteTable(
+  "fee_reminders",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** ISO строку, про який нагадували. */
+    dueAt: text("due_at").notNull(),
+    /** d14 | d3 | due | late7 */
+    stage: text("stage").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.dueAt, table.stage] })],
 );

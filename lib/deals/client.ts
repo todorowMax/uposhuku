@@ -68,6 +68,13 @@ export const dealAction = async (deal: Deal, action: DealAction, extra: { stageI
   return next;
 };
 
+/** Позначка оплати в угоді з комісією: скасувати її чи відкрити спір. Список угод замовника оновлюємо й у сховищі. */
+export const feeMarkAction = async (deal: Deal, input: { action: "undo" | "dispute"; stageId: string; reason?: string }, role: "customer" | "performer") => {
+  const { deal: next } = await call<{ deal: Deal }>(`/api/deals/${encodeURIComponent(deal.id)}/fee-mark`, { method: "POST", body: JSON.stringify(input) });
+  if (role === "customer") replace(next);
+  return next;
+};
+
 /** Умови, які виставляє сторона розмови без запиту. Платить завжди замовник. */
 export const proposeTerms = async (conversationId: string, terms: { title: string; description: string; criteria: string; method: DealMethod; stages: DealDraft["stages"] }) => {
   await call<unknown>(`/api/conversations/${encodeURIComponent(conversationId)}/deals`, { method: "POST", body: JSON.stringify(terms) });

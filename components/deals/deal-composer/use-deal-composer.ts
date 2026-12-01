@@ -5,7 +5,8 @@
 // Логіка форми «Зафіксувати умови» за відгуком: суми й етапи, спосіб оплати, перевірка, надсилання.
 
 import { useMemo, useState } from "react";
-import { useFeesEnabled } from "@/lib/fees/client";
+import { useFeeStatus } from "@/lib/fees/client";
+import { feeCheckOf } from "@/lib/fees/view";
 import { useEscrowAvailable } from "@/components/wallet/use-crypto-config";
 import type { StagesEditorTypes } from "@/components/deals/stages-editor";
 import { ApiError } from "@/lib/auth/client";
@@ -23,7 +24,9 @@ export const useDealComposer = (response: OfferResponse, onDone: (deal: Deal) =>
   const { ready, safeEnabled, fop, methods } = useSafeDealOptions(response.performerId);
   const escrowAvailable = useEscrowAvailable();
   // Пропозицію за відгуком робить замовник: комісія за фактом нараховується йому.
-  const postpaidFee = useFeesEnabled();
+  const { status: feeStatus, retry: retryFee } = useFeeStatus();
+  const postpaidFee = feeStatus === "on";
+  const freeClaim = feeStatus === "off";
   // Що людина обрала сама; поки не обирала, «Безпечна угода» лише тоді, коли вона справді доступна для цього виконавця.
   const [picked, setPicked] = useState<DealMethod | null>(null);
   const method: DealMethod = picked ?? initialMethod(safeEnabled, fop);
@@ -76,8 +79,12 @@ export const useDealComposer = (response: OfferResponse, onDone: (deal: Deal) =>
       }, safeEnabled, method === "escrow" ? Number.MAX_SAFE_INTEGER : null)
     : "Вкажіть суму й термін.";
 
+  // Пряму угоду не фіксуємо, доки замовник не побачить, чи є комісія.
+  const feeCheck = feeCheckOf(feeStatus, method === "direct");
+
   const submit = async () => {
     if (problem) return setError(problem);
+    if (feeCheck) return;
     setBusy(true);
     setError(null);
     try {
@@ -105,5 +112,5 @@ export const useDealComposer = (response: OfferResponse, onDone: (deal: Deal) =>
     }
   };
 
-  return { postpaidFee, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, busy, error, amountNumber, daysNumber, stages, total, fee, payTotal, problem, submit };
+  return { postpaidFee, freeClaim, feeCheck, retryFee, ready, safeEnabled, fop, methods, escrowAvailable, method, setMethod, amount, setAmount, days, setDays, custom, setCustom, criteria, setCriteria, agree, setAgree, busy, error, amountNumber, daysNumber, stages, total, fee, payTotal, problem, submit };
 };

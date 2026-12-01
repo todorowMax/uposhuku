@@ -14,6 +14,7 @@ import { emailCodes, sessions, users } from "@/db/schema";
 import { releaseAttempt, takeAttempt } from "./attempts";
 import { getDb, type Db } from "./db";
 import { isProduction, readVar } from "./env";
+import { claimFeeDebtByEmail } from "./fee-heir";
 import { sessionSecret } from "./session-secret";
 import { mailMode, sendLoginCode } from "./mail";
 
@@ -146,6 +147,7 @@ export const verifyEmailLogin = async (email: string, code: string, ip: string):
     .update(users)
     .set({ emailVerifiedAt: user.emailVerifiedAt ?? Date.now(), lastLoginAt: Date.now() })
     .where(eq(users.id, user.id));
+  await claimFeeDebtByEmail(user);
   await openSession(user.id, "email");
   return toSessionUser(user, "email");
 };
@@ -174,6 +176,7 @@ export const loginWithGoogle = async (profile: { googleId: string; email: string
       })
       .where(eq(users.id, user.id));
   }
+  await claimFeeDebtByEmail(user);
   await openSession(user.id, "google");
   return toSessionUser(user, "google");
 };

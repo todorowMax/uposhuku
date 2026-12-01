@@ -23,34 +23,12 @@ export const feeFor = (baseKop: number, rateBp: number): number => Math.round((b
 export const stageBaseKop = (stage: Pick<DealStage, "amount">): number => Math.round(stage.amount * KOP);
 
 /**
- * Чи етап оплачено для комісії. Рахуємо лише прямий переказ (будь-який спосіб: картка, IBAN, USDT, Binance, PayPal, Wise):
- * комісія нараховується, коли замовник натиснув «Я оплатив(ла)» (claimed), а funded, delivered і released покривають етап,
- * який дійшов туди повз claimed. Безпечна угода (7% уже зверху) і ескроу (контракт) комісії за фактом не дають ніколи.
+ * Чи етап позначено оплаченим для комісії. Рахуємо лише прямий переказ (будь-який спосіб: картка, IBAN, USDT, Binance,
+ * PayPal, Wise): «Я оплатив(ла)» (claimed), а funded, delivered і released покривають етап, який дійшов туди повз claimed.
+ * Коли саме записувати комісію, вирішує lib/fees/marks.ts. Безпечна угода (7% уже зверху) і ескроу (контракт) комісії за фактом не дають ніколи.
  */
 export const isStagePaid = (deal: Pick<Deal, "method">, stage: DealStage): boolean =>
   deal.method === "direct" && (stage.status === "claimed" || stage.status === "funded" || stage.status === "delivered" || stage.status === "released");
-
-/**
- * Нарахування, які треба записати, коли угода змінилась з `before` на `after`: етапи, що стали оплаченими, а коли
- * угода щойно стала completed, ще й усі оплачені етапи (раптом якийсь пропустили). Повторний виклик дає той самий
- * список: ідемпотентність забезпечує унікальний індекс журналу, а не ця функція.
- * Нараховуємо лише з угод `direct`, де записано `fee`.
- */
-export const accrualsFor = (before: Deal | null, after: Deal): FeeTypes.Accrual[] => {
-  if (!after.fee || after.method !== "direct") return [];
-  const { rateBp } = after.fee;
-  const justCompleted = after.status === "completed" && before?.status !== "completed";
-  return after.stages
-    .filter((stage) => {
-      if (!isStagePaid(after, stage)) return false;
-      const earlier = before?.stages.find((item) => item.id === stage.id);
-      return justCompleted || !earlier || !isStagePaid(after, earlier);
-    })
-    .map((stage) => {
-      const baseKop = stageBaseKop(stage);
-      return { dealId: after.id, stageId: stage.id, baseKop, rateBp, amountKop: feeFor(baseKop, rateBp) };
-    });
-};
 
 /** Баланс журналу: що платник винен (додатне) чи переплатив (від'ємне). */
 export const balanceOf = (entries: readonly FeeTypes.Amounted[]): number => entries.reduce((sum, entry) => sum + entry.amountKop, 0);

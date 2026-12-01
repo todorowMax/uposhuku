@@ -15,7 +15,7 @@ import { eq } from "drizzle-orm";
 import { GET as EXPORT } from "@/app/api/account/export/route";
 import { GET as STATUS, POST as DELETE } from "@/app/api/account/delete/route";
 import { POST as SEND_CODE } from "@/app/api/account/delete/code/route";
-import { users } from "@/db/schema";
+import { feeEntries, feeInvoices, users } from "@/db/schema";
 import { emptyProfile } from "@/lib/profile/types";
 import { getDb } from "@/lib/server/db";
 import { saveProfile } from "@/lib/server/profile-repo";
@@ -27,7 +27,7 @@ import { makeUser, useTestD1 } from "../helpers/d1";
 let ctx: Awaited<ReturnType<typeof useTestD1>>;
 beforeAll(async () => {
   ctx = await useTestD1();
-  for (const id of ["ar-me", "ar-other", "ar-solo", "ar-money", "ar-rate", "ar-deals"]) await makeUser(ctx.db, id);
+  for (const id of ["ar-me", "ar-other", "ar-solo", "ar-money", "ar-rate", "ar-deals", "ar-fee", "ar-fee-other"]) await makeUser(ctx.db, id);
 });
 afterAll(async () => {
   await ctx.close();
@@ -71,6 +71,31 @@ describe("GET /api/account/export", () => {
     for (const forbidden of ["ar-other", "Чужий профіль", "Секретна спеціальність", "Ім'я чужого", "ar-me-jti-secret", "deadbeefhash", "CIPHERTEXT-VALUE", "codeHash"]) expect(text, forbidden).not.toContain(forbidden);
   });
 
+  it("містить власний журнал комісії й рахунки, без чужих рядків і номерів банку", async () => {
+    const entry = { kind: "accrual", dealId: "ar-fee-deal", stageId: "s1", rateBp: 500, baseAmount: 2_000_000, createdBy: "system", createdAt: Date.parse("2026-11-10T10:00:00Z") };
+    await getDb().insert(feeEntries).values([
+      { ...entry, id: "fee_ar_mine", userId: "ar-fee", amount: 100_000 },
+      { ...entry, id: "fee_ar_adj", userId: "ar-fee", kind: "adjustment", amount: -100, note: "Виправлення", createdBy: "moderator@example.com", createdAt: Date.parse("2026-11-11T10:00:00Z") },
+      { ...entry, id: "fee_ar_alien", userId: "ar-fee-other", amount: 777_000, dealId: "ar-alien-deal" },
+    ]);
+    const invoice = { amount: 99_900, status: "success", modifiedDate: null, paidAt: Date.parse("2026-11-12T10:05:00Z"), createdAt: Date.parse("2026-11-12T10:00:00Z") };
+    await getDb().insert(feeInvoices).values([
+      { ...invoice, id: "fin_ar_mine", userId: "ar-fee", invoiceId: "bank-secret-mine" },
+      { ...invoice, id: "fin_ar_alien", userId: "ar-fee-other", invoiceId: "bank-alien", amount: 888_000 },
+    ]);
+    as("ar-fee");
+    const text = await (await EXPORT(request("/api/account/export"))).text();
+    expect((JSON.parse(text) as { platformFee: unknown }).platformFee).toEqual({
+      entries: [
+        { kind: "accrual", amountKop: 100_000, dealId: "ar-fee-deal", stageId: "s1", baseKop: 2_000_000, rateBp: 500, note: null, at: "2026-11-10T10:00:00.000Z" },
+        { kind: "adjustment", amountKop: -100, dealId: "ar-fee-deal", stageId: "s1", baseKop: 2_000_000, rateBp: 500, note: "Виправлення", at: "2026-11-11T10:00:00.000Z" },
+      ],
+      invoices: [{ amountKop: 99_900, status: "success", at: "2026-11-12T10:00:00.000Z", paidAt: "2026-11-12T10:05:00.000Z" }],
+      disputes: [],
+    });
+    for (const forbidden of ["777000", "888000", "ar-alien-deal", "bank-alien", "bank-secret-mine", "moderator@example.com"]) expect(text, forbidden).not.toContain(forbidden);
+  });
+
   it("не більше трьох виписок на годину", async () => {
     as("ar-rate");
     await exhaust("accountExport", "ar-rate");
@@ -79,6 +104,13 @@ describe("GET /api/account/export", () => {
 });
 
 describe("/api/account/delete", () => {
+  it("боржнику каже суму, яка лишиться після видалення", async () => {
+    await makeUser(ctx.db, "ar-debtor");
+    await getDb().insert(feeEntries).values({ id: "fee_ar_debtor", userId: "ar-debtor", kind: "accrual", amount: 12_300, createdBy: "system", createdAt: 1 });
+    as("ar-debtor");
+    expect(await (await STATUS(request("/api/account/delete"))).json()).toMatchObject({ feeDebtKop: 12_300 });
+  });
+
   it("без входу 401, на всіх трьох маршрутах", async () => {
     expect((await STATUS(request("/api/account/delete"))).status).toBe(401);
     expect((await DELETE(post({ confirm: "ВИДАЛИТИ" }))).status).toBe(401);
@@ -94,7 +126,7 @@ describe("/api/account/delete", () => {
 
   it("людина без угод видаляється одним словом, сесія закривається, повтор не ламається", async () => {
     as("ar-solo");
-    expect(await (await STATUS(request("/api/account/delete"))).json()).toEqual({ blockers: [], needsCode: false });
+    expect(await (await STATUS(request("/api/account/delete"))).json()).toEqual({ blockers: [], needsCode: false, feeDebtKop: 0 });
     const done = await DELETE(post({ confirm: "видалити" }));
     expect(done.status).toBe(200);
     expect(await done.json()).toEqual({ deleted: true });

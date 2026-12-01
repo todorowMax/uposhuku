@@ -3,11 +3,11 @@
 // components/fees/use-fees-screen.ts
 //
 // Логіка екрана «Рахунок»: свіжі дані за відкриттям, стан завантаження, оплата (рахунок у банку й перехід на його
-// сторінку), результат повернення з банку.
+// сторінку), рахунок в обробці з повторною звіркою, результат повернення з банку.
 
 import { useCallback, useEffect, useState } from "react";
-import { feesOpenStore, feesStore, loadFees, startFeePayment } from "@/lib/fees/client";
-import { debtKop } from "@/lib/fees/view";
+import { checkFeeInvoice, feesOpenStore, feesStore, loadFees, startFeePayment } from "@/lib/fees/client";
+import { debtKop, invoiceOutcome } from "@/lib/fees/view";
 import { useStore } from "@/lib/store";
 import { feesReturnStore } from "./use-fees-return";
 
@@ -20,6 +20,7 @@ export const useFeesScreen = () => {
   const [failed, setFailed] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
 
   // Свіжі дані за відкриттям; без стану в тілі ефекту: «завантажується» це відсутність даних і помилки.
   const fetchFresh = useCallback(() => loadFees().then(() => setFailed(false), () => setFailed(true)), []);
@@ -32,6 +33,19 @@ export const useFeesScreen = () => {
   };
   const load: FeesLoad = overview ? "ready" : failed ? "error" : "loading";
 
+  // «Назад» зі сторінки банку відновлює сторінку з кешу: кнопка досі крутиться, а рахунок уже міг змінитися.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      // Поки не перечитали, платити нема чим: старі дані прибираємо.
+      feesStore.set(null);
+      setPaying(false);
+      void fetchFresh();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [fetchFresh]);
+
   const pay = async () => {
     setPaying(true);
     setPayError(null);
@@ -40,11 +54,28 @@ export const useFeesScreen = () => {
       window.location.assign(pageUrl);
     } catch (reason) {
       setPayError(reason instanceof Error ? reason.message : "Не вдалося створити рахунок. Спробуйте ще раз.");
+      // Відмова могла бути через рахунок, який уже в обробці: перечитуємо, щоб його показати.
+      await fetchFresh();
       setPaying(false);
+    }
+  };
+
+  /** Звіряє той самий рахунок із банком: нового не створює. */
+  const recheck = async (invoiceId: string) => {
+    setCheckFailed(false);
+    setPayError(null);
+    feesReturnStore.set("checking");
+    try {
+      const { status } = await checkFeeInvoice(invoiceId);
+      await fetchFresh();
+      feesReturnStore.set(invoiceOutcome(status));
+    } catch {
+      feesReturnStore.set(null);
+      setCheckFailed(true);
     }
   };
 
   const onOpenChange = (next: boolean) => feesOpenStore.set(next);
   const debt = debtKop(overview?.balanceKop ?? 0);
-  return { open, onOpenChange, overview, load, reload, debt, paying, payError, pay, returned };
+  return { open, onOpenChange, overview, load, reload, debt, paying, payError, pay, returned, recheck, checkFailed };
 };

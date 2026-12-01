@@ -1,21 +1,26 @@
 // lib/server/fee-repo.ts
 //
 // Журнал комісії за фактом на D1 (схему й модель див. db/schema-payments.ts, lib/fees). Нарахування пише
-// `accrueFees` після кожного успішного запису угоди (deal-repo: writeGuarded), оплату пише лише підтверджений
-// банком success рахунку (`applyFeeInvoiceStatus`). Обидва записи ідемпотентні завдяки унікальним індексам.
+// lib/server/fee-booking.ts, скасування модератором lib/server/fee-dispute-repo.ts, оплату лише підтверджений
+// банком success рахунку, а повернення оплати банком (reversed) пише коригування, що повертає борг (`applyFeeInvoiceStatus`).
+// Записи ідемпотентні: унікальні індекси для нарахування й оплати, виведений з рахунку id для повернення.
 // Цей файл не імпортує deal-repo: той імпортує його.
 
-import { desc, eq, inArray } from "drizzle-orm";
-import { deals, feeEntries, feeInvoices, users } from "@/db/schema";
-import { accrualsFor, balanceOf, POSTPAID_FEE_BP } from "@/lib/fees/fees";
+import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { deals, feeDisputes, feeEntries, feeInvoices, users } from "@/db/schema";
+import { balanceOf, POSTPAID_FEE_BP } from "@/lib/fees/fees";
 import type { FeeTypes } from "@/lib/fees/fees.types";
-import { dueDateOf } from "@/lib/fees/due";
+import { accrualKey, dueDateOf, VOID_ENTRY_PREFIX, type DueEntry } from "@/lib/fees/due";
 import type { Deal, DealDraft } from "@/lib/deals/types";
 import type { InvoiceStatusResponse } from "@/lib/monobank/client";
 import { logServer } from "@/lib/telemetry/log";
 import { getDb } from "./db";
 import { featureEnabledFor } from "./features";
 
+/** Статуси, за яких банк уже обробляє гроші: поки такий рахунок є, другий не створюємо. */
+export const PENDING_STATUSES = ["processing", "hold"];
+/** Рахунки, чию долю банк ще не вирішив: їх звіряє фоновий прохід і лише вони приймають success тієї самої секунди. */
+export const UNFINISHED_STATUSES = ["created", ...PENDING_STATUSES];
 /** Скільки останніх рядків віддає рахунок. */
 const ENTRIES_LIMIT = 100;
 
@@ -30,56 +35,60 @@ export const feeTermsFor = async (customerUserId: string, method: DealDraft["met
 };
 
 /**
- * Пише нарахування за зміну угоди before → after. Платник це власник угоди. Збій лише в журнал: дія з угодою вже
- * збережена й від нарахування не залежить; пропущене нарахування наздожене наступна зміна угоди (завершення
- * доносить усі оплачені етапи). У журнал не йдуть ні пошта, ні суми, лише id.
+ * Короткі дані угод для рядків рахунку: номер і назви етапів. Назви лише власнику угоди: у перенесеному з видаленого
+ * акаунта борзі (lib/server/fee-heir.ts) лишається тільки номер, бо телефон міг перейти до іншої людини.
  */
-export const accrueFees = async (input: { before: Deal | null; after: Deal; ownerUserId: string; now?: number }): Promise<void> => {
-  const { before, after, ownerUserId, now = Date.now() } = input;
-  const accruals = accrualsFor(before, after);
-  if (accruals.length === 0) return;
-  try {
-    await getDb()
-      .insert(feeEntries)
-      .values(
-        accruals.map((item) => ({
-          id: `fee_${crypto.randomUUID().slice(0, 12)}`,
-          userId: ownerUserId,
-          kind: "accrual",
-          amount: item.amountKop,
-          dealId: item.dealId,
-          stageId: item.stageId,
-          rateBp: item.rateBp,
-          baseAmount: item.baseKop,
-          createdBy: "system",
-          createdAt: now,
-        })),
-      )
-      .onConflictDoNothing();
-  } catch (error) {
-    logServer({ level: "error", event: "fee_accrual_failed", message: error instanceof Error ? error.message : "unknown", detail: { dealId: after.id } });
-  }
-};
-
-/** Короткі дані угод для рядків рахунку: номер і назви етапів. */
-const dealLabels = async (dealIds: string[]): Promise<Map<string, { number: string; stages: Map<string, string> }>> => {
+const dealLabels = async (userId: string, dealIds: string[]): Promise<Map<string, { number: string; stages: Map<string, string> }>> => {
   if (dealIds.length === 0) return new Map();
-  const rows = await getDb().select({ id: deals.id, data: deals.data }).from(deals).where(inArray(deals.id, dealIds));
+  const rows = await getDb().select({ id: deals.id, data: deals.data, ownerUserId: deals.ownerUserId }).from(deals).where(inArray(deals.id, dealIds));
   return new Map(
     rows.map((row) => {
       const deal = JSON.parse(row.data) as Deal;
-      return [row.id, { number: deal.number, stages: new Map(deal.stages.map((stage) => [stage.id, stage.title])) }];
+      const titles = row.ownerUserId === userId ? deal.stages : [];
+      return [row.id, { number: deal.number, stages: new Map(titles.map((stage) => [stage.id, stage.title])) }];
     }),
   );
+};
+
+/** Ключ нарахування рядка журналу; null для записів без угоди й етапу. */
+const keyOf = (row: { dealId: string | null; stageId: string | null; round: number }): string | null => (row.dealId && row.stageId ? accrualKey(row.dealId, row.stageId, row.round) : null);
+
+/** Ключі нарахувань платника, щодо яких відкрито спір. */
+const disputedKeys = async (userId: string): Promise<Set<string>> => {
+  const rows = await getDb()
+    .select({ dealId: feeDisputes.dealId, stageId: feeDisputes.stageId, round: feeDisputes.round })
+    .from(feeDisputes)
+    .where(and(eq(feeDisputes.customerUserId, userId), eq(feeDisputes.status, "open")));
+  return new Set(rows.map((row) => accrualKey(row.dealId, row.stageId, row.round)));
+};
+
+/**
+ * Увесь журнал людини для балансу й строку (lib/fees/due.ts: `dueDateOf`, `isFeeOverdue`): із позначками повернутої
+ * банком оплати, скасованих модератором і спірних нарахувань.
+ */
+export const feeDueEntries = async (userId: string): Promise<DueEntry[]> => {
+  const [rows, disputed] = await Promise.all([getDb().select().from(feeEntries).where(eq(feeEntries.userId, userId)), disputedKeys(userId)]);
+  return rows.map((row) => {
+    const key = keyOf(row);
+    return {
+      amountKop: row.amount,
+      createdAt: row.createdAt,
+      // Додатне коригування з id рахунку це повернута банком оплата: для строку вона не нове нарахування.
+      reversal: row.kind === "adjustment" && row.invoiceId !== null && row.amount > 0,
+      ...(row.kind === "accrual" && key ? { key, disputed: disputed.has(key) } : {}),
+      ...(row.id.startsWith(VOID_ENTRY_PREFIX) && key ? { voids: key } : {}),
+    };
+  });
 };
 
 /** Рахунок людини: баланс і строк (з усього журналу; строк від найстарішого неоплаченого нарахування) та останні рядки. */
 export const feeAccount = async (userId: string): Promise<FeeTypes.Account> => {
   const db = getDb();
   // Баланс із усього журналу, а не з останніх 100 рядків: записів на людину небагато (кілька на квартал).
-  const amounts = await db.select({ amountKop: feeEntries.amount, createdAt: feeEntries.createdAt }).from(feeEntries).where(eq(feeEntries.userId, userId));
+  const amounts = await feeDueEntries(userId);
+  const disputed = new Set(amounts.flatMap((entry) => (entry.disputed && entry.key ? [entry.key] : [])));
   const rows = await db.select().from(feeEntries).where(eq(feeEntries.userId, userId)).orderBy(desc(feeEntries.createdAt), desc(feeEntries.id)).limit(ENTRIES_LIMIT);
-  const labels = await dealLabels([...new Set(rows.flatMap((row) => (row.dealId ? [row.dealId] : [])))]);
+  const labels = await dealLabels(userId, [...new Set(rows.flatMap((row) => (row.dealId ? [row.dealId] : [])))]);
   const entries = rows.map((row): FeeTypes.EntryView => {
     const label = row.dealId ? labels.get(row.dealId) : undefined;
     return {
@@ -93,6 +102,7 @@ export const feeAccount = async (userId: string): Promise<FeeTypes.Account> => {
       baseKop: row.baseAmount,
       rateBp: row.rateBp,
       note: row.note,
+      ...(row.kind === "accrual" && disputed.has(keyOf(row) ?? "") ? { disputed: true } : {}),
     };
   });
   return { balanceKop: balanceOf(amounts), dueAt: dueDateOf(amounts), entries };
@@ -132,6 +142,38 @@ export const getFeeInvoice = async (id: string, userId: string): Promise<FeeInvo
   return row && row.userId === userId ? toInvoice(row) : null;
 };
 
+/** Останній рахунок людини, який банк ще обробляє. Рахунок лише «created» (відкрили сторінку банку й пішли) сюди не входить. */
+export const getPendingFeeInvoice = async (userId: string): Promise<FeeTypes.PendingInvoice | null> => {
+  const [row] = await getDb()
+    .select({ id: feeInvoices.id, amountKop: feeInvoices.amount })
+    .from(feeInvoices)
+    .where(and(eq(feeInvoices.userId, userId), inArray(feeInvoices.status, PENDING_STATUSES)))
+    .orderBy(desc(feeInvoices.createdAt), desc(feeInvoices.id))
+    .limit(1);
+  return row ?? null;
+};
+
+/** Рахунки людини, чию долю банк ще не вирішив, від старіших: перед новим рахунком кожен треба розібрати. */
+export const listUnfinishedFeeInvoices = async (userId: string): Promise<FeeInvoice[]> => {
+  const rows = await getDb()
+    .select()
+    .from(feeInvoices)
+    .where(and(eq(feeInvoices.userId, userId), inArray(feeInvoices.status, UNFINISHED_STATUSES)))
+    .orderBy(feeInvoices.createdAt, feeInvoices.id);
+  return rows.map(toInvoice);
+};
+
+/**
+ * Закриває в нас рахунок, який банк уже не прийме (скасований нами чи прострочений), лише поки він в одному зі
+ * статусів `from`. `modifiedDate` не чіпаємо: пізніша подія банку, зокрема success, усе одно застосується.
+ */
+export const expireFeeInvoice = async (id: string, from: string[]): Promise<void> => {
+  await getDb()
+    .update(feeInvoices)
+    .set({ status: "expired" })
+    .where(and(eq(feeInvoices.id, id), inArray(feeInvoices.status, from)));
+};
+
 export interface AppliedFeeInvoice {
   /** true лише в тому виклику, який справді записав оплату. */
   credited: boolean;
@@ -141,30 +183,93 @@ export interface AppliedFeeInvoice {
 }
 
 /**
- * Застосовує статус від банку (вебхук чи звірка). null, якщо рахунок не комісійний. Подія, не новіша за збережену,
- * нічого не міняє. Оплату в журнал пише лише `success` із сумою, що збігається з нашою, на фактичну суму
- * (`finalAmount`, інакше `amount`); інші статуси лише оновлюють рахунок. Запис оплати й оновлення статусу йдуть
- * одним batch, а повтор спиняє унікальний індекс по `invoice_id`.
+ * Застосовує статус від банку (вебхук чи звірка). null, якщо рахунок не комісійний. Подія, старіша за збережену,
+ * нічого не міняє; за однакової `modifiedDate` приймаємо лише кінець незавершеного рахунку: оплату з сумою банку,
+ * що збігається з нашою, або `failure` чи `expired`, інакше такий рахунок замикав би оплату. Оплату в журнал пише лише `success` із такою сумою, на фактичну суму (`finalAmount`,
+ * інакше `amount`). `reversed` зарахованого рахунку пише коригування на ту саму суму, а оплату в журналі лишає.
+ * Інші статуси лише оновлюють рахунок. Запис у журнал і оновлення статусу йдуть одним batch, а повтор спиняють
+ * унікальний індекс оплати по `invoice_id` та id повернення, виведений з рахунку.
  */
 export const applyFeeInvoiceStatus = async (status: InvoiceStatusResponse, now = Date.now()): Promise<AppliedFeeInvoice | null> => {
   const db = getDb();
   const [row] = await db.select().from(feeInvoices).where(eq(feeInvoices.invoiceId, status.invoiceId)).limit(1);
   if (!row) return null;
   const idle = { credited: false, userId: row.userId, amountKop: 0 };
-  if (row.modifiedDate !== null && status.modifiedDate <= row.modifiedDate) return idle;
-  const paid = status.status === "success" && status.amount === row.amount;
+  const confirmsPayment = status.status === "success" && status.amount === row.amount;
+  const closes = confirmsPayment || status.status === "failure" || status.status === "expired";
+  const sameSecondClose = closes ? and(eq(feeInvoices.modifiedDate, status.modifiedDate), inArray(feeInvoices.status, UNFINISHED_STATUSES)) : undefined;
+  // Перевіряємо рядок під час запису: після читання його міг оновити вебхук або звірка.
+  const canApply = and(
+    eq(feeInvoices.id, row.id),
+    or(isNull(feeInvoices.modifiedDate), lt(feeInvoices.modifiedDate, status.modifiedDate), sameSecondClose),
+  );
   const update = db
     .update(feeInvoices)
-    .set({ status: status.status, modifiedDate: status.modifiedDate, ...(paid ? { paidAt: now } : {}) })
-    .where(eq(feeInvoices.id, row.id));
-  if (!paid) {
+    .set({ status: status.status, modifiedDate: status.modifiedDate, ...(confirmsPayment ? { paidAt: now } : {}) })
+    .where(canApply);
+  if (status.status === "reversed") {
+    // Ненульовий залишок означає, що повернули не все, а точну суму повернення ми з відповіді банку не перевіряли:
+    // журнал не чіпаємо, коригування робить людина.
+    if (status.finalAmount) {
+      logServer({ level: "error", event: "fee_partial_reversal", message: "Банк повернув не всю оплату комісії", detail: { id: row.id, invoiceId: row.invoiceId } });
+      await update;
+      return idle;
+    }
+    // Рядок вставляється, лише коли є зарахована оплата цього рахунку й подія ще застосовна.
+    const correction = db
+      .insert(feeEntries)
+      .select(
+        db
+          .select({
+            id: sql<string>`${`fee_rev_${row.invoiceId}`}`.as("id"),
+            userId: feeEntries.userId,
+            kind: sql<string>`${"adjustment"}`.as("kind"),
+            amount: sql<number>`-${feeEntries.amount}`.as("amount"),
+            dealId: feeEntries.dealId,
+            stageId: feeEntries.stageId,
+            round: feeEntries.round,
+            rateBp: feeEntries.rateBp,
+            baseAmount: feeEntries.baseAmount,
+            invoiceId: feeEntries.invoiceId,
+            note: sql<string>`${"Банк повернув оплату"}`.as("note"),
+            createdBy: sql<string>`${"system"}`.as("created_by"),
+            createdAt: sql<number>`${now}`.as("created_at"),
+          })
+          .from(feeEntries)
+          .innerJoin(feeInvoices, eq(feeInvoices.invoiceId, feeEntries.invoiceId))
+          .where(and(eq(feeEntries.kind, "payment"), canApply)),
+      )
+      .onConflictDoNothing();
+    await db.batch([correction, update]);
+    return idle;
+  }
+  if (!confirmsPayment) {
     await update;
     return idle;
   }
   const amountKop = status.finalAmount ?? status.amount;
   const entry = db
     .insert(feeEntries)
-    .values({ id: `fee_${crypto.randomUUID().slice(0, 12)}`, userId: row.userId, kind: "payment", amount: -amountKop, invoiceId: row.invoiceId, note: "Оплата рахунку", createdBy: "system", createdAt: now })
+    .select(
+      db
+        .select({
+          id: sql<string>`${`fee_${crypto.randomUUID().slice(0, 12)}`}`.as("id"),
+          userId: feeInvoices.userId,
+          kind: sql<string>`${"payment"}`.as("kind"),
+          amount: sql<number>`${-amountKop}`.as("amount"),
+          dealId: sql<null>`NULL`.as("deal_id"),
+          stageId: sql<null>`NULL`.as("stage_id"),
+          round: sql<number>`0`.as("round"),
+          rateBp: sql<null>`NULL`.as("rate_bp"),
+          baseAmount: sql<null>`NULL`.as("base_amount"),
+          invoiceId: feeInvoices.invoiceId,
+          note: sql<string>`${"Оплата рахунку"}`.as("note"),
+          createdBy: sql<string>`${"system"}`.as("created_by"),
+          createdAt: sql<number>`${now}`.as("created_at"),
+        })
+        .from(feeInvoices)
+        .where(canApply),
+    )
     .onConflictDoNothing()
     .returning({ id: feeEntries.id });
   const [inserted] = await db.batch([entry, update]);

@@ -5,10 +5,10 @@
 // маршруті й на кожній сторінці. Переписку віддаємо лише для угод, де був спір.
 
 import { DELETED_NAME } from "@/lib/account/deletion";
-import { desc, eq, inArray, sql } from "drizzle-orm";
-import { conversations, dealRequisites, deals, moderationActions, profiles, requests, users } from "@/db/schema";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { conversations, dealRequisites, deals, feeEntries, moderationActions, profiles, requests, users } from "@/db/schema";
 import { dealTimeline } from "@/lib/admin/deal-timeline";
-import type { ComplaintView, DecisionLogRow, DisputeCard, DisputeMessage, DisputeParty, DisputeRow } from "@/lib/admin/types";
+import type { ComplaintView, DecisionLogRow, DisputeCard, DisputeMessage, DisputeParty, DisputeRow, FeeDisputeView } from "@/lib/admin/types";
 import { dealTotal, disputedStage } from "@/lib/deals/machine";
 import type { Deal, DealStage, ModeratorAction } from "@/lib/deals/types";
 import { CITIES } from "@/lib/map/cities";
@@ -17,6 +17,7 @@ import { findChatAttachment, listMessages } from "./chat-repo";
 import { getProfile } from "./profile-repo";
 import { complaintsOfDeal, listComplaints, type StoredComplaint } from "./complaint-repo";
 import { listDealProofs } from "./crypto-proof-repo";
+import { feeDisputesOfDeal, listOpenFeeDisputes, type StoredFeeDispute } from "./fee-dispute-repo";
 import { tronscanLink } from "@/lib/crypto/tron";
 
 type DealRow = typeof deals.$inferSelect;
@@ -121,8 +122,8 @@ export const conversationOfDeal = async (row: DealRow, deal: Deal): Promise<stri
 const wasDisputed = async (row: DealRow, deal: Deal) => {
   if (deal.disputed || deal.stages.some((stage) => stage.status === "disputed")) return true;
   const [logged] = await getDb().select({ id: moderationActions.id }).from(moderationActions).where(eq(moderationActions.dealId, row.id)).limit(1);
-  // Угоду зі скаргою модератор теж має бачити: переписка й фото відкриваються тим самим шляхом.
-  return Boolean(logged) || (await complaintsOfDeal(row.id)).length > 0;
+  // Угоду зі скаргою чи спором щодо комісії модератор теж має бачити: переписка й фото відкриваються тим самим шляхом.
+  return Boolean(logged) || (await complaintsOfDeal(row.id)).length > 0 || (await feeDisputesOfDeal(row.id)).length > 0;
 };
 
 export const findDisputedDeal = async (dealId: string): Promise<{ row: DealRow; deal: Deal } | null> => {
@@ -209,4 +210,41 @@ export const openComplaintItems = async (): Promise<{ complaint: ComplaintView; 
     if (row) items.push({ complaint: complaintView(stored, parse(row)), number: parse(row).number });
   }
   return items;
+};
+
+/** Спір щодо комісії разом з етапом угоди й записаною сумою. */
+export const feeDisputeView = async (item: StoredFeeDispute, deal: Deal): Promise<FeeDisputeView> => {
+  const stage = deal.stages.find((entry) => entry.id === item.stageId);
+  const [booked] = await getDb()
+    .select({ amount: feeEntries.amount })
+    .from(feeEntries)
+    .where(and(eq(feeEntries.dealId, item.dealId), eq(feeEntries.stageId, item.stageId), eq(feeEntries.round, item.round), eq(feeEntries.kind, "accrual")))
+    .limit(1);
+  return {
+    id: item.id,
+    dealId: item.dealId,
+    number: deal.number,
+    stageTitle: stage?.title ?? "?",
+    stageAmount: stage?.amount ?? 0,
+    side: item.side,
+    reason: item.reason,
+    status: item.status,
+    createdAt: new Date(item.createdAt).toISOString(),
+    decidedAt: iso(item.decidedAt),
+    decidedByEmail: item.decidedByEmail,
+    decideComment: item.decideComment,
+    bookedKop: booked?.amount ?? null,
+  };
+};
+
+/** Відкриті спори щодо комісії для черги модератора. */
+export const openFeeDisputeItems = async (): Promise<FeeDisputeView[]> => {
+  const stored = await listOpenFeeDisputes();
+  const rows = await inChunks([...new Set(stored.map((item) => item.dealId))], (chunk) => getDb().select().from(deals).where(inArray(deals.id, chunk)));
+  const byId = new Map(rows.map((row) => [row.id, parse(row)]));
+  const items = stored.flatMap((item) => {
+    const deal = byId.get(item.dealId);
+    return deal ? [feeDisputeView(item, deal)] : [];
+  });
+  return Promise.all(items);
 };

@@ -7,10 +7,10 @@ import { safeDealOfferSections } from "@/lib/legal/safe-deal-offer";
 import { TERMS_INTRO, termsSections } from "@/lib/legal/terms";
 import { type LegalFlags, numbered } from "@/lib/legal/types";
 
-const OFF: LegalFlags = { safeDeal: false, crypto: false, phone: false };
-const SAFE: LegalFlags = { safeDeal: true, crypto: false, phone: false };
-const CRYPTO: LegalFlags = { safeDeal: false, crypto: true, phone: false };
-const ALL: LegalFlags = { safeDeal: true, crypto: true, phone: false };
+const OFF: LegalFlags = { safeDeal: false, crypto: false, phone: false, postpaid: false };
+const SAFE: LegalFlags = { safeDeal: true, crypto: false, phone: false, postpaid: false };
+const CRYPTO: LegalFlags = { safeDeal: false, crypto: true, phone: false, postpaid: false };
+const ALL: LegalFlags = { safeDeal: true, crypto: true, phone: false, postpaid: false };
 
 const textsOf = (sections: { title: string; items: string[] }[]) => sections.flatMap((section) => [section.title, ...section.items]);
 

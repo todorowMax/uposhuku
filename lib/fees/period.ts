@@ -40,6 +40,12 @@ const kyivInstant = (local: Local & { hour?: number; minute?: number; second?: n
   return naive - offsetAt(first);
 };
 
+/** Номер київського календарного дня: різниця двох номерів це кількість днів між датами. */
+export const kyivDayIndex = (ms: number): number => {
+  const { year, month, day } = localOf(ms);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+};
+
 export const quarterOf = (now: number): FeeTypes.Quarter => {
   const { year, month } = localOf(now);
   return { year, quarter: (Math.floor((month - 1) / 3) + 1) as FeeTypes.Quarter["quarter"] };

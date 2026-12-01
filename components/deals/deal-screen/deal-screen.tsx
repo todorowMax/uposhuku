@@ -22,6 +22,7 @@ import { DealSummary } from "./parts/deal-summary";
 import { PerformerStageActions } from "./parts/performer-stage-actions";
 import { DeliveryScreen } from "./parts/delivery-screen";
 import { EscrowScreen } from "./parts/escrow-screen";
+import { FeeMarkControls } from "./parts/fee-mark-controls";
 import { PaymentScreen } from "./parts/payment-screen";
 import { ProposalNotice } from "./parts/proposal-notice";
 import { ReceivedSheet } from "./parts/received-sheet";
@@ -73,6 +74,7 @@ export const DealScreen = ({ deal, role, open, onOpenChange, onChanged }: DealSc
             actions={(item) =>
               role === "performer" ? <PerformerStageActions deal={deal} stage={item} screen={screen} /> : <CustomerStageActions deal={deal} stage={item} screen={screen} />
             }
+            marks={(item) => <FeeMarkControls deal={deal} stage={item} role={role} screen={screen} />}
           />
         )}
         {paymentReturn?.dealId === deal.id && (

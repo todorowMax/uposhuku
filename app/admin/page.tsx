@@ -5,16 +5,21 @@ import { notFound } from "next/navigation";
 import { DECISION_LABEL, type DisputeRow } from "@/lib/admin/types";
 import { formatMoney, formatStamp, holdLeft, METHOD_LABEL, openFor } from "@/lib/admin/format";
 import { getAdmin } from "@/lib/server/admin";
-import { listDisputes, openComplaintItems } from "@/lib/server/admin-repo";
+import { listDisputes, openComplaintItems, openFeeDisputeItems } from "@/lib/server/admin-repo";
 import { ComplaintList } from "@/components/admin/complaint-list";
+import { FeeDebtorList } from "@/components/admin/fee-debtor-list";
+import { FeeDisputeList } from "@/components/admin/fee-dispute-list";
+import { listFeeDebtors } from "@/lib/server/fee-debtors";
 
 export default async function AdminDisputesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   if (!(await getAdmin())) notFound();
   const requested = (await searchParams).tab;
-  const tab = requested === "resolved" || requested === "complaints" ? requested : "open";
+  const tab = requested === "resolved" || requested === "complaints" || requested === "fees" ? requested : "open";
   const { open, resolved } = await listDisputes();
   const rows = tab === "resolved" ? resolved : open;
   const complaints = await openComplaintItems();
+  const feeDisputes = await openFeeDisputeItems();
+  const debtors = tab === "fees" ? await listFeeDebtors() : [];
   const now = Date.now();
   return (
     <>
@@ -29,21 +34,36 @@ export default async function AdminDisputesPage({ searchParams }: { searchParams
         <Link href="/admin?tab=complaints" data-active={tab === "complaints" || undefined} aria-current={tab === "complaints" ? "page" : undefined}>
           Скарги <b>{complaints.length}</b>
         </Link>
+        <Link href="/admin?tab=fees" data-active={tab === "fees" || undefined} aria-current={tab === "fees" ? "page" : undefined}>
+          Комісія <b>{feeDisputes.length}</b>
+        </Link>
       </nav>
       {tab === "complaints" ? (
         <ComplaintList items={complaints} />
-      ) : rows.length === 0 ? (
-        <p className="adm-empty">{tab === "open" ? "Відкритих спорів немає." : "Розглянутих спорів ще немає."}</p>
+      ) : tab === "fees" ? (
+        <div className="grid gap-3.5">
+          <h2 className="adm-h2">Спори щодо комісії</h2>
+          <FeeDisputeList items={feeDisputes} />
+          <h2 className="adm-h2">Боржники</h2>
+          <FeeDebtorList items={debtors} />
+        </div>
       ) : (
-        <ul className="adm-list">
-          {rows.map((row) => (
-            <DisputeItem key={row.dealId} row={row} now={now} />
-          ))}
-        </ul>
+        <DisputeQueue rows={rows} empty={tab === "open" ? "Відкритих спорів немає." : "Розглянутих спорів ще немає."} now={now} />
       )}
     </>
   );
 }
+
+const DisputeQueue = ({ rows, empty, now }: { rows: DisputeRow[]; empty: string; now: number }) =>
+  rows.length === 0 ? (
+    <p className="adm-empty">{empty}</p>
+  ) : (
+    <ul className="adm-list">
+      {rows.map((row) => (
+        <DisputeItem key={row.dealId} row={row} now={now} />
+      ))}
+    </ul>
+  );
 
 function DisputeItem({ row, now }: { row: DisputeRow; now: number }) {
   const hold = holdLeft(row.holdUntil, now);

@@ -31,9 +31,14 @@ export const users = sqliteTable("users", {
   phoneHash: text("phone_hash"),
   phoneMask: text("phone_mask"),
   phoneVerifiedAt: integer("phone_verified_at"),
+  /** Лише «могила» боржника комісії: HMAC її пошти (lib/server/fee-heir.ts); саму пошту не зберігаємо. */
+  feeEmailHash: text("fee_email_hash"),
+  /** Лише «могила»: акаунт, який забрав її борг. */
+  feeHeirUserId: text("fee_heir_user_id"),
 },
 (table) => [
   index("users_phone_hash_idx").on(table.phoneHash),
+  index("users_fee_email_hash_idx").on(table.feeEmailHash),
   uniqueIndex("users_phone_live_idx").on(table.phoneHash).where(sql`${table.deletedAt} is null and ${table.phoneHash} is not null`),
 ]);
 

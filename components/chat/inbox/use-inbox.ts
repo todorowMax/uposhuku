@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { sessionStore } from "@/lib/auth/client";
 import { conversationsStore, fetchConversations, openConversation } from "@/lib/chat/client";
+import { isFeeRefusal } from "@/lib/fees/gate";
 import type { ConversationDto } from "@/lib/chat/types";
 import { attentionCount } from "@/lib/chat/unread";
 import { startPolling } from "@/lib/realtime/client";
@@ -125,7 +126,7 @@ export const useInbox = () => {
         if (target) setActive(target);
         setOpenFailed(false);
       })
-      .catch(() => !cancelled && setOpenFailed(true));
+      .catch((reason: unknown) => !cancelled && !isFeeRefusal(reason) && setOpenFailed(true));
     return () => {
       cancelled = true;
     };

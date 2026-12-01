@@ -23,6 +23,8 @@ export class DeleteBlockedError extends ApiError {
 export interface DeleteStatus {
   blockers: DeleteBlocker[];
   needsCode: boolean;
+  /** Борг комісії, копійки: він лишиться після видалення. */
+  feeDebtKop: number;
 }
 
 const NO_NETWORK = "Немає зв'язку. Перевірте інтернет і спробуйте ще раз.";

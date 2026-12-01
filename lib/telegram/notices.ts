@@ -5,6 +5,9 @@
 // Усе від людей проходить escapeHtml; контакти з тексту запиту вирізаємо.
 
 import type { NotificationKind } from "@/lib/notification-prefs";
+import { formatKop } from "@/lib/deals/price";
+import type { FeeReminderTypes } from "@/lib/fees/reminders";
+import { dueText } from "@/lib/fees/view";
 import { stripContacts } from "@/lib/chat/contacts";
 import { escapeHtml, excerpt } from "./texts";
 
@@ -16,7 +19,8 @@ export type EmailEvent =
   | { type: "message"; fromName: string; open: string }
   | { type: "offer"; title: string; open: string }
   | { type: "deal"; action: string; open: string; stageTitle?: string }
-  | { type: "renew"; title: string; open: string };
+  | { type: "renew"; title: string; open: string }
+  | { type: "fee"; lead: string; open: string };
 
 export interface Notice {
   kind: NotificationKind;
@@ -103,6 +107,11 @@ export const DEAL_TEXTS: Record<string, string> = {
   escrow_delivery_late: "Виконавець не здав етап ескроу вчасно: натисніть «Повернути кошти».",
   owner_accept: "Замовник прийняв ваші умови угоди.",
   owner_decline: "Замовник відхилив ваші умови угоди.",
+  undo_claim: "Замовник скасував позначку про оплату.",
+  undo_confirm: "Виконавець скасував позначку про отримання оплати.",
+  fee_dispute: "Щодо оплати за етап відкрито спір: його розгляне модератор.",
+  fee_dispute_paid: "Модератор розглянув спір щодо оплати: платіж був.",
+  fee_dispute_not_paid: "Модератор розглянув спір щодо оплати: платежу не було, етап знову чекає оплати.",
 };
 
 /** Про що з угоди пишемо ще й листом: умови запропоновано чи прийнято, роботу прийнято, просять підтвердити оплату. Решта лишається в Telegram і на сайті. */
@@ -134,14 +143,15 @@ export const payReminderNotice = (input: { dealId: string; stageId: string; stag
   };
 };
 
-export const dealNotice = (input: { dealId: string; action: string; conversationId?: string }): Notice | null => {
+/** `event` відрізняє повтор тієї самої дії (позначка оплати після скасування чи за наступний етап), щоб його не злили з першим. */
+export const dealNotice = (input: { dealId: string; action: string; conversationId?: string; event?: string }): Notice | null => {
   const text = DEAL_TEXTS[input.action];
   if (!text) return null;
   // Розмова за угодою невідома з роуту дій: ведемо у список повідомлень, де угода стоїть угорі.
   const open = input.conversationId ? `chat:${input.conversationId}` : "inbox";
   return {
     kind: "deals",
-    key: `deal:${input.dealId}:${input.action}`,
+    key: `deal:${input.dealId}:${input.action}${input.event ? `:${input.event}` : ""}`,
     html: `Угода: ${escapeHtml(text)}`,
     button: { text: "Відкрити", path: deepLink(open) },
     ...(EMAIL_DEAL_ACTIONS.has(input.action) ? { email: { type: "deal" as const, action: input.action, open } } : {}),
@@ -154,3 +164,26 @@ export const matchNotice = (input: { requestId: string; userId: string; text: st
   html: `Новий запит під ваші теги: «${escapeHtml(excerpt(stripContacts(input.text), 60))}».${input.budget ? ` ${escapeHtml(input.budget)} ·` : ""} ${escapeHtml(input.place)}`,
   button: { text: "Подивитися", path: requestLink(input.requestId) },
 });
+
+const FEE_RESTRICT_BEFORE = " Після строку, доки борг не сплачено, не можна буде публікувати запити, створювати й приймати угоди та починати нові розмови.";
+const FEE_RESTRICT_AFTER = " Поки борг не сплачено, не можна публікувати запити, створювати й приймати угоди та починати нові розмови.";
+
+const FEE_REMINDER_LEADS: Record<FeeReminderTypes.Stage, (amount: string, day: string) => string> = {
+  d14: (amount, day) => `Нагадуємо: комісію платформи ${amount} треба сплатити до ${day}.`,
+  d3: (amount, day) => `Строк уже близько: сплатіть комісію платформи ${amount} до ${day}.`,
+  due: (amount, day) => `Сьогодні, ${day}, останній день, щоб сплатити комісію платформи ${amount}.`,
+  late7: (amount, day) => `Строк оплати комісії платформи минув ${day}. Прострочено ${amount}.`,
+};
+
+/** Нагадування про строк оплати комісії. `restricts`: прапорець `fee_restrict` увімкнений для людини, лише тоді згадуємо обмеження. */
+export const feeNotice = (input: { userId: string; dueAt: string; stage: FeeReminderTypes.Stage; amountKop: number; restricts: boolean }): Notice => {
+  const restriction = input.stage === "late7" ? FEE_RESTRICT_AFTER : FEE_RESTRICT_BEFORE;
+  const lead = `${FEE_REMINDER_LEADS[input.stage](formatKop(input.amountKop), dueText(input.dueAt))}${input.restricts ? restriction : ""}`;
+  return {
+    kind: "deals",
+    key: `fee:${input.userId}:${input.dueAt}:${input.stage}`,
+    html: escapeHtml(lead),
+    button: { text: "Відкрити «Рахунок»", path: deepLink("fees") },
+    email: { type: "fee", lead, open: "fees" },
+  };
+};

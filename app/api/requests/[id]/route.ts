@@ -6,6 +6,7 @@
 import { problem, readJson } from "@/lib/api/problem";
 import { parseDraft } from "@/lib/requests/parse-draft";
 import { noteRequestEdited } from "@/lib/server/chat-repo";
+import { feeGate } from "@/lib/server/fee-gate";
 import { rateLimited } from "@/lib/server/rate-limit";
 import { pushGlobal } from "@/lib/server/realtime";
 import { checkDraftFiles } from "@/lib/server/request-files";
@@ -22,8 +23,10 @@ const renewResponse = async (userId: string, id: string) => {
 };
 
 /** Відновлення не шле «новий запит під ваші теги» і не пише службових рядків у розмови. */
-const reopenResponse = async (userId: string, id: string) => {
-  const reopened = await reopenRequest(userId, id);
+const reopenResponse = async (user: { id: string; email: string }, id: string) => {
+  const refused = await feeGate(user);
+  if (refused) return refused;
+  const reopened = await reopenRequest(user.id, id);
   if (reopened === "not_found") return problem(404, "Запит не знайдено");
   if (reopened === "window_expired") return problem(409, "Вікно відновлення минуло", "Запит уже не відновити: вікно відновлення минуло.");
   pushGlobal({ t: "feed" });
@@ -41,7 +44,7 @@ export const PATCH = route<"user", undefined, { id: string }>({ auth: "user" }, 
   const limited = await rateLimited("requestEdit", user.id);
   if (limited) return limited;
   if (body?.renew === true) return renewResponse(user.id, id);
-  if (body?.status === "open") return reopenResponse(user.id, id);
+  if (body?.status === "open") return reopenResponse(user, id);
   const current = await findRequest(user.id, id);
   const draft = parseDraft(body, { now: new Date(), keepDate: current?.deadlineDate ?? null });
   if (typeof draft === "string") return problem(400, "Запит не заповнено", draft);

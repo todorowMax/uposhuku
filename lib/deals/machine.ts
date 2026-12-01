@@ -5,6 +5,7 @@
 // виконавця. Гроші безпечної угоди ці функції самі не рухають і «заморожено» чи «виплачено» не ставлять:
 // вони лише записують намір (releasing, refunding), а підсумок приносить банк (lib/deals/payment-status.ts).
 
+import { hasPostpaidFee } from "@/lib/fees/marks";
 import type { PaymentMethod } from "./requisites";
 import {
   ESCROW_MAX_DAYS,
@@ -21,6 +22,7 @@ import {
   type DealMethod,
   type DealDraft,
   type DealStage,
+  type FeeSide,
   type ModeratorAction,
   type PerformerAction,
   type StagePayout,
@@ -139,6 +141,13 @@ export const withPaidVia = (deal: Deal, stageId: string, via: PaymentMethod): De
 /** Етап, на якому зараз угода: перший не виплачений. */
 export const currentStage = (deal: Deal): DealStage | undefined => deal.stages.find((stage) => stage.status !== "released");
 
+/** Нова позначка оплати в угоді з комісією: спір щодо попередньої її не стосується. Без комісії етап лишається як є. */
+const marked = (deal: Deal, stage: DealStage, mark: { by: FeeSide; now: number }): DealStage => {
+  if (!hasPostpaidFee(deal)) return stage;
+  const { feeDispute: _previous, ...rest } = stage;
+  return { ...rest, paidMark: { by: mark.by, at: iso(mark.now) } };
+};
+
 /** Замовник щось робить з угодою. Повертає нову угоду або текст помилки. */
 export const applyAction = (deal: Deal, action: DealAction, stageId: string | undefined, now: number): Deal | string => {
   // Умови виставив виконавець: замовник їх приймає або відхиляє.
@@ -169,7 +178,7 @@ export const applyAction = (deal: Deal, action: DealAction, stageId: string | un
         return stage.status === "claimed" ? "Ви вже позначили оплату: виконавець підтверджує." : "Оплату за цей етап уже відмічено.";
       }
       if (deal.method !== "direct" || stage.status !== "pending") return "Позначити оплату зараз не можна.";
-      updated = { ...stage, status: "claimed", claimedAt: iso(now) };
+      updated = { ...marked(deal, stage, { by: "customer", now }), status: "claimed", claimedAt: iso(now) };
       break;
     case "release":
       if (stage.status === "releasing") return "Виплата вже виконується: банк підтвердить її найближчим часом.";
@@ -211,7 +220,8 @@ export const applyPerformerAction = (deal: Deal, action: PerformerAction, stageI
   if (action === "confirm_paid") {
     // Пряма оплата: виконавець підтверджує гроші сам, не чекаючи «Я оплатив(ла)» замовника (pending), або після нього (claimed).
     if (deal.method !== "direct" || (stage.status !== "pending" && stage.status !== "claimed")) return "Підтвердити оплату зараз не можна.";
-    updated = { ...stage, status: "funded", fundedAt: iso(now) };
+    // Позначкою виконавця це є лише з pending: після claimed це згода з позначкою замовника, і вона лишається його.
+    updated = { ...(stage.status === "pending" ? marked(deal, stage, { by: "performer", now }) : stage), status: "funded", fundedAt: iso(now) };
   } else if (action === "deliver") {
     if (stage.status !== "funded") return "Здати етап можна, коли оплату підтверджено.";
     updated = { ...stage, status: "delivered", deliveredAt: iso(now) };

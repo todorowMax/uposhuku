@@ -21,7 +21,7 @@ const Panel = dynamic(() => import("./direct-wallet-pay-panel"), {
   ),
 });
 
-export const WalletPaySection = ({ dealId, stageId, recipient, onPaid }: { dealId: string; stageId: string; recipient: string; onPaid: () => void }) => {
+export const WalletPaySection = ({ dealId, stageId, recipient, hasFee, onPaid }: { dealId: string; stageId: string; recipient: string; hasFee: boolean; onPaid: () => void }) => {
   const config = useCryptoConfig();
   const [open, setOpen] = useState(false);
   if (!config) return null;
@@ -29,7 +29,7 @@ export const WalletPaySection = ({ dealId, stageId, recipient, onPaid }: { dealI
     <div className="grid gap-3 border-t border-line pt-3">
       <p className="text-sm font-semibold text-ink">Оплата USDT з гаманця</p>
       {open ? (
-        <Panel dealId={dealId} stageId={stageId} recipient={recipient} config={config} onPaid={onPaid} />
+        <Panel dealId={dealId} stageId={stageId} recipient={recipient} config={config} hasFee={hasFee} onPaid={onPaid} />
       ) : (
         <Button variant="secondary" onClick={() => setOpen(true)} className="w-auto">
           Підключити гаманець

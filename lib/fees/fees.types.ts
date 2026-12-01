@@ -9,6 +9,8 @@ export namespace FeeTypes {
   export interface Accrual {
     dealId: string;
     stageId: string;
+    /** Котре нарахування етапу: росте, коли модератор скасував попереднє. */
+    round: number;
     /** База: сума етапу в копійках. */
     baseKop: number;
     rateBp: number;
@@ -42,6 +44,8 @@ export namespace FeeTypes {
     baseKop: number | null;
     rateBp: number | null;
     note: string | null;
+    /** Нарахування під відкритим спором: «на розгляді», простроченим не вважається. */
+    disputed?: boolean;
   }
 
   export interface Account {
@@ -57,6 +61,15 @@ export namespace FeeTypes {
     balanceKop: number;
     dueAt: string | null;
     entries: EntryView[];
+    pendingInvoice: PendingInvoice | null;
+    /** Є, коли через прострочення зараз обмежено нові запити, угоди й розмови. */
+    restriction?: { overdueKop: number } | null;
+  }
+
+  /** Рахунок комісії, який банк ще обробляє: поки він є, платити вдруге не даємо. */
+  export interface PendingInvoice {
+    id: string;
+    amountKop: number;
   }
 
   /** Відповідь POST /api/fees/invoice: сторінка оплати банку. */
@@ -70,6 +83,10 @@ export namespace FeeTypes {
     status: string;
     balanceKop: number;
   }
+
+  /** Чи нараховується комісія людині: поки /api/fees не відповів чи впав, це ще невідомо. */
+  export type Status = Check | "on" | "off";
+  export type Check = "loading" | "error";
 
   /** Що казати людині про рахунок: оплачено, не вийшло чи банк ще обробляє. */
   export type InvoiceOutcome = "paid" | "failed" | "pending";

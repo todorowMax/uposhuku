@@ -14,8 +14,9 @@ import { GET as RECONCILE } from "@/app/api/fees/invoices/[id]/route";
 import { POST as WEBHOOK } from "@/app/api/monobank/webhook/route";
 import type { Deal } from "@/lib/deals/types";
 import { RATE_RULES } from "@/lib/server/rate-limit";
-import { actAsPerformer, actOnDeal, proposeDeal } from "@/lib/server/deal-repo";
-import { accrueFees } from "@/lib/server/fee-repo";
+import { actAsPerformer, actOnDeal, claimDirectPayment, proposeDeal } from "@/lib/server/deal-repo";
+import { bookDueFees } from "@/lib/server/fee-booking";
+import { FEE_UNDO_MS } from "@/lib/fees/marks";
 import { saveFeatureSetting } from "@/lib/server/features";
 import { makeUser, useTestD1 } from "../helpers/d1";
 import { ctxOf, exhaust, jsonRequest } from "../helpers/route-fixtures";
@@ -28,7 +29,7 @@ beforeAll(async () => {
   process.env.MONOBANK_TOKEN = "test-token";
   ctx = await useTestD1();
   for (const id of ["fee-cust", "fee-perf", "fee-other", "fee-off", "fee-old"]) await makeUser(ctx.db, id);
-  await saveFeatureSetting({ name: "postpaid_fee", setting: { mode: "allowlist", users: [OWNER.email] }, adminEmail: "admin@example.com" });
+  await saveFeatureSetting({ name: "postpaid_fee", setting: { mode: "allowlist", users: [OWNER.email, "fee-old@example.com"] }, adminEmail: "admin@example.com" });
 });
 afterAll(async () => {
   delete process.env.MONOBANK_TOKEN;
@@ -58,10 +59,12 @@ const acceptedDeal = async (owner: string, amount: number, method: "direct" | "s
   if (typeof deal === "string") throw new Error(deal);
   return deal;
 };
+/** «Я оплатив(ла)» і підтвердження виконавця: після згоди другої сторони комісія записана одразу. */
 const claim = async (deal: Deal): Promise<void> => {
   await actAsPerformer("fee-perf", deal.id, "accept", undefined);
   const result = await actOnDeal("fee-cust", deal.id, "claim_paid", deal.stages[0].id);
   if (typeof result === "string" || !result) throw new Error(String(result));
+  await actAsPerformer("fee-perf", deal.id, "confirm_paid", deal.stages[0].id);
 };
 const webhook = (invoiceId: string, state: string, over: { amount: number; finalAmount?: number; modifiedDate?: string }) =>
   WEBHOOK(
@@ -77,7 +80,7 @@ describe("нарахування комісії за фактом", () => {
     const deal = await acceptedDeal("fee-other", 1000);
     expect(deal.fee).toBeUndefined();
     session.user = { id: "fee-other", email: "fee-other@example.com" };
-    expect(await account()).toEqual({ enabled: false, balanceKop: 0, dueAt: null, entries: [] });
+    expect(await account()).toEqual({ enabled: false, balanceKop: 0, dueAt: null, entries: [], pendingInvoice: null, restriction: null });
   });
 
   it("safe й escrow не отримують fee навіть при ввімкненому прапорці", async () => {
@@ -85,10 +88,14 @@ describe("нарахування комісії за фактом", () => {
     expect((await acceptedDeal("fee-cust", 100, "escrow")).fee).toBeUndefined();
   });
 
-  it("повний шлях: claim_paid нараховує, confirm_paid не дублює, рахунок, вебхук success, повтор не дублює", async () => {
+  it("повний шлях: нарахування після підтвердження, повтор запису не дублює, рахунок, вебхук success, повтор не дублює", async () => {
     const deal = await acceptedDeal("fee-cust", 22_000);
     expect(deal.fee).toEqual({ rateBp: 500 });
-    await claim(deal);
+    await actAsPerformer("fee-perf", deal.id, "accept", undefined);
+    await actOnDeal("fee-cust", deal.id, "claim_paid", deal.stages[0].id);
+    // Поки позначку можна скасувати й виконавець не відповів, боргу немає.
+    expect((await account()).entries).toEqual([]);
+    await actAsPerformer("fee-perf", deal.id, "confirm_paid", deal.stages[0].id);
 
     let state = await account();
     expect(state).toMatchObject({ enabled: true, balanceKop: 110_000 });
@@ -96,11 +103,8 @@ describe("нарахування комісії за фактом", () => {
     expect(state.entries).toHaveLength(1);
     expect(state.entries[0]).toMatchObject({ kind: "accrual", amountKop: 110_000, dealNumber: deal.number, stageTitle: "Макет", baseKop: 2_200_000, rateBp: 500 });
 
-    // Виконавець підтверджує оплату вже після claimed: другого нарахування немає.
-    await actAsPerformer("fee-perf", deal.id, "confirm_paid", deal.stages[0].id);
-    expect((await account()).entries).toHaveLength(1);
-    // Повторна подія тієї самої зміни теж нічого не додає (ідемпотентність за угодою й етапом).
-    await accrueFees({ before: null, after: { ...deal, stages: [{ ...deal.stages[0], status: "funded" }] }, ownerUserId: "fee-cust" });
+    // Повторний запис тієї самої угоди нічого не додає.
+    await bookDueFees(deal.id, Date.now() + FEE_UNDO_MS);
     expect((await account()).balanceKop).toBe(110_000);
 
     bank.create.mockResolvedValue({ invoiceId: "inv-fee-1", pageUrl: "https://pay.example/1" });
@@ -168,27 +172,25 @@ describe("нарахування комісії за фактом", () => {
     expect(await done.json()).toEqual({ status: "success", balanceKop: 0 });
   });
 
-  it("«Оплату отримано» від виконавця без «Я оплатив(ла)»: нараховує один раз, пізніше «Я оплатив(ла)» відмовлено й не дублює", async () => {
+  it("«Оплату отримано» без «Я оплатив(ла)»: комісія після строку на скасування, один раз; пізніше «Я оплатив(ла)» відмовлено", async () => {
     const before = (await account()).entries.length;
     const deal = await acceptedDeal("fee-cust", 4000);
     await actAsPerformer("fee-perf", deal.id, "accept", undefined);
-    expect((await account()).entries).toHaveLength(before);
     const done = await actAsPerformer("fee-perf", deal.id, "confirm_paid", deal.stages[0].id);
     expect(typeof done).not.toBe("string");
-    let state = await account();
+    expect((await account()).entries).toHaveLength(before);
+    expect(await actOnDeal("fee-cust", deal.id, "claim_paid", deal.stages[0].id)).toMatch(/уже відмічено/);
+    await bookDueFees(deal.id, Date.now() + FEE_UNDO_MS);
+    await bookDueFees(deal.id, Date.now() + FEE_UNDO_MS + 1);
+    const state = await account();
     expect(state.entries).toHaveLength(before + 1);
     expect(state.entries[0]).toMatchObject({ kind: "accrual", amountKop: 20_000, dealNumber: deal.number });
-    expect(await actOnDeal("fee-cust", deal.id, "claim_paid", deal.stages[0].id)).toMatch(/уже відмічено/);
-    // Повтор тієї самої зміни не дублює запис (унікальний індекс за угодою й етапом).
-    await accrueFees({ before: null, after: { ...deal, stages: [{ ...deal.stages[0], status: "funded" }] }, ownerUserId: "fee-cust" });
-    state = await account();
-    expect(state.entries).toHaveLength(before + 1);
   });
 
   it("GET /api/fees: строк від найстарішого нарахування, а не від поточного кварталу", async () => {
     const deal = await acceptedDeal("fee-old", 1000);
-    const paid = { ...deal, fee: { rateBp: 500 }, stages: [{ ...deal.stages[0], status: "claimed" as const }] };
-    await accrueFees({ before: null, after: paid, ownerUserId: "fee-old", now: Date.parse("2026-12-10T10:00:00Z") });
+    await actAsPerformer("fee-perf", deal.id, "accept", undefined);
+    await claimDirectPayment({ userId: "fee-old", dealId: deal.id, stageId: deal.stages[0].id, proven: true, now: Date.parse("2026-12-10T10:00:00Z") });
     session.user = { id: "fee-old", email: "fee-old@example.com" };
     expect((await account()).dueAt).toBe("2027-01-14T21:59:59.999Z");
   });

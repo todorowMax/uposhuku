@@ -20,3 +20,5 @@
 ## Примітка до переносу (2026-11-15)
 
 У вихідному тексті список прапорців не містив `postpaid_fee` («Комісія за фактом», рахунок на акаунті) і `phone_verify`; повний перелік у коді: `FEATURES` у `lib/features/flags.ts`, грошові (потрібен TOTP) у `MONEY_FEATURES` там само. `phone_verify` описано в [phone.md](phone.md), `postpaid_fee` у [задачі про комісію за фактом](../tasks/2026-11-14-postpaid-commission.md).
+
+`fee_restrict` (грошовий) обмежує боржника комісії й не залежить від `postpaid_fee`: [deals-payments.md](deals-payments.md).

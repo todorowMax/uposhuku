@@ -27,6 +27,21 @@ export type StageStatus = "pending" | "claimed" | "funded" | "delivered" | "rele
  */
 export type StagePayout = { kind: "full" } | { kind: "partial"; percent: number };
 
+/** Сторона угоди в позначках оплати й спорах щодо комісії. */
+export type FeeSide = "customer" | "performer";
+
+/** Рішення модератора у спорі щодо комісії: платіж був чи платежу не було. */
+export type FeeDecision = "paid" | "not_paid";
+
+/** Стан спору щодо комісії, який бачать обидві сторони. Причину бачить лише модератор. */
+export interface StageFeeDispute {
+  id: string;
+  by: FeeSide;
+  status: "open" | FeeDecision;
+  openedAt: string;
+  decidedAt?: string;
+}
+
 /** Що виконавець прикладає до здачі етапу: пояснення й посилання (лише https). Обидва поля необов'язкові. */
 export interface StageDelivery {
   text?: string;
@@ -81,6 +96,18 @@ export interface DealStage {
   /** Лише direct: нагадування обом сторонам, що етап давно чекає позначки оплати (lib/deals/pay-reminders.ts). Коли останнє й скільки їх було. */
   payRemindedAt?: string;
   payReminders?: number;
+  /**
+   * Лише direct із комісією (`deal.fee`): позначка оплати, яку людина поставила кнопкою («Я оплатив(ла)» чи «Оплату отримано»
+   * без позначки замовника). Поки не минув FEE_UNDO_MS і друга сторона не відповіла, її можна скасувати (lib/fees/marks.ts).
+   * Оплата, підтверджена блокчейном, і старі позначки поля не мають: їх не скасовують.
+   */
+  paidMark?: { by: FeeSide; at: string };
+  /** Коли комісію за цей етап записано в журнал: від цього моменту рахуємо строк на спір. */
+  feeBookedAt?: string;
+  /** Останній спір щодо комісії за поточну позначку (повний запис у таблиці fee_disputes). */
+  feeDispute?: StageFeeDispute;
+  /** Скільки разів модератор вирішив «платежу не було»: наступне нарахування етапу йде з цим номером (fee_entries.round). */
+  feeRound?: number;
   /** Куди повернути етап, якщо банк однозначно відмовив: туди, звідки пішла виплата чи повернення. */
   revertTo?: "funded" | "delivered" | "disputed";
   /** Показ для людини: банк відмовив, текст останньої помилки виплати. */

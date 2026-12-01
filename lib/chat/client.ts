@@ -7,6 +7,8 @@
 // лишиться запасним.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { problemError } from "@/lib/auth/client";
+import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
 import { notifyTyping, startPolling, useTyping } from "@/lib/realtime/client";
 import { createStore } from "@/lib/store";
 import { encodeCursor } from "./cursor";
@@ -15,13 +17,20 @@ import type { ChatMessageDto, ConversationDto } from "./types";
 
 const POLL_MS = 3500;
 
+/** Помилка відповіді: зазвичай код статусу (lib/chat/send-result.ts), а відмова через борг ще й відкриває шторку оплати. */
+const refusalOf = async (response: Response): Promise<Error> => {
+  if (response.status !== 409) return new Error(String(response.status));
+  const data = (await response.json().catch(() => null)) as { detail?: string; code?: string } | null;
+  return data?.code === FEE_OVERDUE_CODE ? problemError(data) : new Error(String(response.status));
+};
+
 const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(input, {
     ...init,
     cache: "no-store",
     headers: init?.body ? { "content-type": "application/json" } : undefined,
   });
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) throw await refusalOf(response);
   return (await response.json()) as T;
 };
 

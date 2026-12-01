@@ -42,7 +42,7 @@ const names: Record<string, string> = {
   responses: "responses", payments: "payments", deals: "deals", reviews: "reviews", conversations: "conversations", messages: "messages", chatAttachments: "chat_attachments", presence: "presence", tagProposalUses: "tag_proposal_uses",
   telegramLinks: "telegram_links", telegramLinkTokens: "telegram_link_tokens", notificationPreferences: "notification_preferences", notificationLog: "notification_log", channelPosts: "channel_posts", dealPayments: "deal_payments",
   payoutAccounts: "payout_accounts", placementInvoices: "placement_invoices", payoutRequisites: "payout_requisites", dealRequisites: "deal_requisites", requisiteReads: "requisite_reads", dealReleaseCodes: "deal_release_codes",
-  adminTotpState: "admin_totp_state", cryptoProofs: "crypto_proofs", walletChallenges: "wallet_challenges", dealComplaints: "deal_complaints", legalAcceptances: "legal_acceptances", authAttempts: "auth_attempts", moderationActions: "moderation_actions",
+  adminTotpState: "admin_totp_state", cryptoProofs: "crypto_proofs", walletChallenges: "wallet_challenges", dealComplaints: "deal_complaints", feeDisputes: "fee_disputes", legalAcceptances: "legal_acceptances", authAttempts: "auth_attempts", moderationActions: "moderation_actions",
 };
 const tableName = (key: string) => names[key] ?? key;
 const mine = (column: string, id: string) => `where ${column} = '${id}'`;

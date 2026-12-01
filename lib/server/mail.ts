@@ -130,6 +130,7 @@ const noticeTexts = (event: EmailEvent): { lead: string; subject: string } => {
       subject: `Ще актуально? Запит «${title}»`,
     };
   }
+  if (event.type === "fee") return { lead: event.lead, subject: "Оплата комісії платформи у Findlyfy" };
   return { lead: payReminderLead(event.action, event.stageTitle) ?? DEAL_TEXTS[event.action] ?? "Є зміни за вашою угодою.", subject: "Зміни за вашою угодою у Findlyfy" };
 };
 

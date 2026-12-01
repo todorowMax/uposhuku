@@ -23,6 +23,9 @@ const METHOD_NOTE: Record<Deal["method"], { name: string; text: string }> = {
   },
 };
 
+/** Прямий переказ з комісією за фактом: платить замовник, виконавець отримує свою суму повністю. */
+const DIRECT_WITH_FEE = "Замовник переказує гроші вам напряму, без гарантії платформи. Комісію платформи платить замовник, ваша сума не зменшується.";
+
 export const DealTerms = ({ deal }: { deal: Deal }) => {
   const currency = dealCurrency(deal);
   const total = dealTotal(deal);
@@ -31,7 +34,7 @@ export const DealTerms = ({ deal }: { deal: Deal }) => {
   return (
     <div className="mt-2 grid gap-2 text-sm leading-snug text-ink" data-testid="deal-terms">
       <p>
-        <span className="font-semibold">{note.name}.</span> <span className="text-ink-muted">{note.text}</span>
+        <span className="font-semibold">{note.name}.</span> <span className="text-ink-muted">{deal.method === "direct" && deal.fee ? DIRECT_WITH_FEE : note.text}</span>
       </p>
       {deal.description && <p className="text-ink/85">{deal.description}</p>}
       {deal.criteria && (

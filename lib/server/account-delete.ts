@@ -5,8 +5,12 @@
 // пошта `deleted-<id>@deleted.invalid`, ім'я, аватар, Google-id порожні, `deleted_at` стоїть, вхід закритий.
 //
 // Що з кожною таблицею (таблиця з брифу L3, рішення):
-//   users                      обезличити (рядок лишається); телефон: `phone_hash` лишається (номер із боргом чи блоком не віддається новому
-//                              акаунту, без боргу хеш знімає той, хто підтверджує номер), `phone_mask` і `phone_verified_at` очищені
+//   users                      обезличити (рядок лишається); телефон: `phone_hash` лишається (заблокований номер не віддається новому
+//                              акаунту; інакше хеш знімає той, хто підтверджує номер, і забирає борг), `phone_mask` і `phone_verified_at` очищені
+//                              Борг комісії: `fee_email_hash` (HMAC пошти) лише коли баланс більший за нуль; і пошта, і телефон
+//                              передають борг новому акаунту (lib/server/fee-heir.ts)
+//   fee_entries, fee_invoices  лишити (податковий облік і борг)
+//   fee_reminders              видалити
 //   phone_blocks               лишити (блок-лист номерів, не акаунтів)
 //   sessions, email_codes, deal_release_codes, wallet_challenges, admin_totp_state, presence,
 //   telegram_links, telegram_link_tokens, notification_preferences, notification_log,
@@ -18,7 +22,7 @@
 //   conversations, messages, chat_attachments (+ R2 chat/)  з угодою: лишити; без угоди: видалити
 //   deals                      лишити; ім'я й фото виконавця в JSON замінені; ще не прийняті й прийняті без грошей скасовані
 //   deal_requisites, requisite_reads   знімок реквізитів виконавця: закрита без спорів і скарг: видалити; інакше до кінця строку (account-retention)
-//   deal_payments, crypto_proofs, moderation_actions, deal_complaints   лишити
+//   deal_payments, crypto_proofs, moderation_actions, deal_complaints, fee_disputes   лишити
 //   payments, placement_invoices   лишити (податковий облік)
 //   reviews                    лишити; свої відгуки підписані «Замовник»; відгуки про виконавця лишаються в базі, але профілю немає, тож їх ніде не видно
 //   телеметрія (окрема база): user_id → NULL
@@ -39,6 +43,8 @@ import {
   dealRequisites,
   deals,
   emailCodes,
+  feeDisputes,
+  feeReminders,
   legalAcceptances,
   messages,
   notificationLog,
@@ -63,12 +69,14 @@ import {
   users,
   walletChallenges,
 } from "@/db/schema";
-import { complaintBlocker, DELETED_NAME, DELETED_REVIEW_AUTHOR, dealGrip, moneyBlocker, requisitesDeletableNow, tombstoneEmail, type DeleteBlocker, withoutPerformerIdentity } from "@/lib/account/deletion";
+import { complaintBlocker, DELETED_NAME, DELETED_REVIEW_AUTHOR, dealGrip, feeDisputeBlocker, moneyBlocker, requisitesDeletableNow, tombstoneEmail, type DeleteBlocker, withoutPerformerIdentity } from "@/lib/account/deletion";
 import { performerIdOf } from "@/lib/deals/parties";
 import type { Deal } from "@/lib/deals/types";
 import { cleanOutside, collectOutside, type Outside } from "./account-external";
 import { getDb, inChunks } from "./db";
 import { mutateDeal } from "./deal-repo";
+import { bookDueFees } from "./fee-booking";
+import { feeEmailHash } from "./fee-heir";
 
 /** Стани рахунку в банку, коли гроші ще можуть прийти або лежать на холді. */
 const LIVE_PAYMENT_STATUSES = ["creating", "created", "processing", "hold"];
@@ -90,7 +98,8 @@ const conversationIdsOf = async (userId: string): Promise<Map<string, string>> =
 export const hasDeals = async (userId: string): Promise<boolean> => (await getDb().select({ id: deals.id }).from(deals).where(or(eq(deals.ownerUserId, userId), eq(deals.performerId, performerIdOf(userId)))).limit(1)).length > 0;
 
 /**
- * Що заважає видалити: угоди з грошима в русі (за станом етапів, ескроу не закрите, рахунок у банку ще живий) і відкриті скарги.
+ * Що заважає видалити: угоди з грошима в русі (за станом етапів, ескроу не закрите, рахунок у банку ще живий), відкриті
+ * скарги й відкриті спори щодо комісії.
  * Порожній список: можна.
  */
 export const deleteBlockers = async (userId: string): Promise<DeleteBlocker[]> => {
@@ -98,13 +107,15 @@ export const deleteBlockers = async (userId: string): Promise<DeleteBlocker[]> =
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const db = getDb();
-  const [live, complaints, convs] = await Promise.all([
+  const [live, complaints, disputes, convs] = await Promise.all([
     inChunks(ids, (chunk) => db.select({ dealId: dealPayments.dealId }).from(dealPayments).where(and(inArray(dealPayments.dealId, chunk), inArray(dealPayments.status, LIVE_PAYMENT_STATUSES)))),
     inChunks(ids, (chunk) => db.select({ dealId: dealComplaints.dealId }).from(dealComplaints).where(and(inArray(dealComplaints.dealId, chunk), eq(dealComplaints.status, "open")))),
+    inChunks(ids, (chunk) => db.select({ dealId: feeDisputes.dealId }).from(feeDisputes).where(and(inArray(feeDisputes.dealId, chunk), eq(feeDisputes.status, "open")))),
     conversationIdsOf(userId),
   ]);
   const withLive = new Set(live.map((item) => item.dealId));
   const withComplaint = new Set(complaints.map((item) => item.dealId));
+  const withDispute = new Set(disputes.map((item) => item.dealId));
   const blockers: DeleteBlocker[] = [];
   for (const row of rows) {
     const deal = JSON.parse(row.data) as Deal;
@@ -112,6 +123,7 @@ export const deleteBlockers = async (userId: string): Promise<DeleteBlocker[]> =
     if (dealGrip(deal) === "money") blockers.push(moneyBlocker(deal, conversationId));
     else if (withLive.has(row.id)) blockers.push(moneyBlocker(deal, conversationId, "рахунок у банку ще не закрито"));
     if (withComplaint.has(row.id)) blockers.push(complaintBlocker(deal, conversationId));
+    if (withDispute.has(row.id)) blockers.push(feeDisputeBlocker(deal, conversationId));
   }
   return blockers;
 };
@@ -189,11 +201,16 @@ export const deleteAccount = async (userId: string, now = Date.now()): Promise<D
   if (blockers.length > 0) return { kind: "blocked", blockers };
 
   const rows = await dealsOf(userId);
+  // Комісію, чий запис раніше не вдався, дописуємо зараз: від балансу залежить, чи лишати відбиток пошти.
+  for (const row of rows) if (row.ownerUserId === userId) await bookDueFees(row.id, now);
   if (!(await settleDeals(userId, rows, now))) return { kind: "blocked", blockers: await deleteBlockers(userId) };
 
   const doomed = await doomedConversations(userId);
   const outside: Outside = await collectOutside({ userId, conversationIds: doomed });
   const dropRequisites = await requisitesToDrop(rows, userId);
+  const emailHash = await feeEmailHash(user.email);
+  // Умова в самому записі: борг перевіряється тією ж транзакцією, що й видалення.
+  const debtorHash = emailHash ? sql<string>`case when (select coalesce(sum(amount), 0) from fee_entries where user_id = ${userId}) > 0 then ${emailHash} end` : null;
   const acceptances = splitAcceptances(await db.select({ id: legalAcceptances.id, doc: legalAcceptances.doc, acceptedAt: legalAcceptances.acceptedAt }).from(legalAcceptances).where(eq(legalAcceptances.userId, userId)));
 
   const myRequests = db.select({ id: requests.id }).from(requests).where(eq(requests.userId, userId));
@@ -230,13 +247,14 @@ export const deleteAccount = async (userId: string, now = Date.now()): Promise<D
     db.delete(telegramLinkTokens).where(eq(telegramLinkTokens.userId, userId)),
     db.delete(notificationPreferences).where(eq(notificationPreferences.userId, userId)),
     db.delete(notificationLog).where(eq(notificationLog.userId, userId)),
+    db.delete(feeReminders).where(eq(feeReminders.userId, userId)),
     db.delete(tagProposalUses).where(eq(tagProposalUses.userId, userId)),
     db.delete(presence).where(eq(presence.userId, userId)),
     db.delete(emailCodes).where(eq(emailCodes.userId, userId)),
     db.delete(authAttempts).where(eq(authAttempts.key, `email:${user.email}`)),
     db.delete(sessions).where(eq(sessions.userId, userId)),
     // Останнім: рядок користувача лишається, але без особистого.
-    db.update(users).set({ email: tombstoneEmail(userId), displayName: null, avatarUrl: null, googleId: null, emailVerifiedAt: null, lastLoginAt: null, phoneMask: null, phoneVerifiedAt: null, deletedAt: now }).where(and(eq(users.id, userId), sql`${users.deletedAt} is null`)),
+    db.update(users).set({ email: tombstoneEmail(userId), displayName: null, avatarUrl: null, googleId: null, emailVerifiedAt: null, lastLoginAt: null, phoneMask: null, phoneVerifiedAt: null, feeEmailHash: debtorHash, deletedAt: now }).where(and(eq(users.id, userId), sql`${users.deletedAt} is null`)),
   ];
   await db.batch(statements as [(typeof statements)[number], ...(typeof statements)[number][]]);
   await cleanOutside(userId, outside);

@@ -1,14 +1,14 @@
 // lib/server/admin-money.ts
 //
 // Захист грошових рішень модератора: другий фактор (TOTP, секрет ADMIN_TOTP_SECRET) і лист власнику про кожне таке рішення.
-// Грошові: виплата, повернення, часткова виплата безпечної угоди. «На доопрацювання» грошей не рухає й коду не потребує.
+// Грошові: виплата, повернення, часткова виплата безпечної угоди й рішення у спорі щодо комісії. «На доопрацювання» грошей не рухає й коду не потребує.
 // На проді без секрету грошові рішення недоступні; поза продом без секрету код не питаємо (локальна розробка).
 
 import { parseAdminEmails } from "@/lib/admin/access";
 import { sql } from "drizzle-orm";
 import { matchTotp } from "@/lib/admin/totp";
 import { adminTotpState } from "@/db/schema";
-import type { Deal, ModeratorAction } from "@/lib/deals/types";
+import type { Deal, FeeDecision, ModeratorAction } from "@/lib/deals/types";
 import { getDb } from "./db";
 import { isProduction, readVar } from "./env";
 import { sendAdminNotice } from "./mail";
@@ -62,6 +62,26 @@ export const notifyMoneyDecision = async (input: { deal: Deal; action: Moderator
     `Грошове рішення за угодою ${deal.number}`,
     `Модератор ${adminEmail}: ${ACTION_LABEL[action]}${part}, етап на ${stageAmount} ₴ (угода ${deal.number}). Банк: ${bank}.`,
   );
+};
+
+/** Лист власнику про рішення у спорі щодо комісії: воно визначає, чи платить замовник комісію за етап. */
+export const notifyFeeDecision = async (input: { dealNumber: string; decision: FeeDecision; stageAmount: number; adminEmail: string }): Promise<void> => {
+  const emails = parseAdminEmails(readVar("ADMIN_EMAILS"));
+  if (emails.length === 0) return;
+  const { dealNumber, decision, stageAmount, adminEmail } = input;
+  await sendAdminNotice(
+    emails,
+    `Рішення щодо комісії за угодою ${dealNumber}`,
+    `Модератор ${adminEmail}: ${decision === "paid" ? "платіж був" : "платежу не було"}, етап на ${stageAmount} ₴ (угода ${dealNumber}).`,
+  );
+};
+
+/** Лист власнику про ручне коригування комісії. Без пошти боржника: його id, сума й хто записав. */
+export const notifyFeeAdjustment = async (input: { userId: string; amountKop: number; adminEmail: string }): Promise<void> => {
+  const emails = parseAdminEmails(readVar("ADMIN_EMAILS"));
+  if (emails.length === 0) return;
+  const { userId, amountKop, adminEmail } = input;
+  await sendAdminNotice(emails, "Коригування комісії", `Модератор ${adminEmail} записав коригування комісії ${amountKop} коп. користувачу ${userId}.`);
 };
 
 /** Лист власнику про зміну грошового чи крипто-прапорця: що, на який режим, хто. Списку пошт у листі немає. */

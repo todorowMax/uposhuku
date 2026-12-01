@@ -13,6 +13,7 @@ import { CommissionRow } from "@/components/deals/commission-row";
 import { CriteriaField } from "@/components/deals/criteria-field";
 import { DisputeTips } from "@/components/deals/dispute-tips";
 import { EscrowMethodOption } from "@/components/deals/escrow-method-option";
+import { FeeCheckRow } from "@/components/fees/fee-check-row";
 import { PaymentModesHint } from "@/components/fees/payment-modes-hint";
 import { PostpaidFeeRow } from "@/components/fees/postpaid-fee-row";
 import { StagesEditor } from "@/components/deals/stages-editor";
@@ -23,13 +24,25 @@ import type { useTermsForm } from "./use-terms-form";
 
 const CURRENCY_SIGN = { UAH: "₴", USDT: "USDT" } as const;
 
+/** Підказка способу «Прямий переказ»: платнику комісії кажемо про неї, «без комісії» лише коли вона вимкнена. */
+const directHint = (postpaidFee: boolean, freeClaim: boolean): string => {
+  if (postpaidFee) return "Одним платежем або за етапами. Комісія платформи нараховується на ваш рахунок. Без гарантії платформи.";
+  return freeClaim ? "Без комісії, одним платежем або за етапами. Без гарантії платформи." : "Одним платежем або за етапами. Без гарантії платформи.";
+};
+
+/** Пояснення, коли інших способів немає й вибір сховано. */
+const onlyDirectNote = (postpaidFee: boolean, freeClaim: boolean): string => {
+  if (postpaidFee) return "Оплата прямим переказом, одним платежем або за етапами: без гарантії платформи. Комісія платформи нараховується на ваш рахунок.";
+  return freeClaim ? "Оплата прямим переказом, одним платежем або за етапами: без комісії платформи й без її гарантії." : "Оплата прямим переказом, одним платежем або за етапами: без гарантії платформи.";
+};
+
 export namespace TermsFormTypes {
   export type Value = ReturnType<typeof useTermsForm>;
 }
 
 /** Поля умов; кнопка «Надіслати» стоїть у закріпленому низу екрана (terms-screen.tsx). */
 export const TermsForm = ({ form }: { form: TermsFormTypes.Value }) => {
-  const { postpaidFee, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal } = form;
+  const { postpaidFee, freeClaim, feeCheck, retryFee, ready, safeEnabled, fop, methods, escrowAvailable, title, setTitle, description, setDescription, criteria, setCriteria, amount, setAmount, days, setDays, method, setMethod, custom, setCustom, error, amountNumber, daysNumber, stages, problem, total, fee, payTotal } = form;
   return (
     <div className="deal terms-form">
       <p className="auth-lead">
@@ -111,18 +124,13 @@ export const TermsForm = ({ form }: { form: TermsFormTypes.Value }) => {
               }
             />
           )}
-          <RadioCard id="terms-method-direct" value="direct" title="Прямий переказ" hint={postpaidFee ? "Одним платежем або за етапами. Комісія платформи нараховується на ваш рахунок. Без гарантії платформи." : "Без комісії, одним платежем або за етапами. Без гарантії платформи."} />
+          <RadioCard id="terms-method-direct" value="direct" title="Прямий переказ" hint={directHint(postpaidFee, freeClaim)} />
         </RadioGroup>
         {escrowAvailable && <EscrowMethodOption id="terms-escrow" selected={method === "escrow"} onChange={(on) => setMethod(on ? "escrow" : null)} />}
       </fieldset>
       {postpaidFee && <PaymentModesHint />}
       {method === "direct" && <AcceptedMethods methods={methods} />}
-      {!safeEnabled && !escrowAvailable && (
-        <p className="pe-hint">
-          Оплата прямим переказом, одним платежем або за етапами: без комісії
-          платформи й без її гарантії.
-        </p>
-      )}
+      {!safeEnabled && !escrowAvailable && <p className="pe-hint">{onlyDirectNote(postpaidFee, freeClaim)}</p>}
 
       {method !== "safe" && stages.length > 0 && (
         <StagesEditor method={method} stages={stages} amount={amountNumber} days={daysNumber} custom={custom} onCustom={setCustom} />
@@ -134,6 +142,7 @@ export const TermsForm = ({ form }: { form: TermsFormTypes.Value }) => {
             <dt>Вартість роботи (отримає виконавець)</dt>
             <dd className="tabular-nums">{moneyIn(total, currencyOfMethod(method))}</dd>
           </div>
+          {feeCheck && <FeeCheckRow state={feeCheck} onRetry={retryFee} />}
           {method === "direct" && postpaidFee && <PostpaidFeeRow totalUah={total} />}
           {method === "safe" && (
             <>
