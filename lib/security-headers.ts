@@ -3,7 +3,7 @@
 // Захисні заголовки відповідей. X-Content-Type-Options, Referrer-Policy і X-Frame-Options діють одразу.
 // CSP розділено на два заголовки:
 //  - Content-Security-Policy (діє): лише безпечні директиви, які не залежать від джерел скриптів і картинок:
-//    frame-ancestors, object-src, base-uri, form-action;
+//    frame-ancestors, object-src, base-uri, form-action. Виняток це файл запиту: для нього діє requestFilePolicy;
 //  - Content-Security-Policy-Report-Only: повна політика з script-src тощо, нічого не блокує, порушення йдуть
 //    у /api/csp-report. `script-src` лишається тут: сайт тримає 'unsafe-inline', поки Next вставляє inline-скрипти без nonce.
 // HSTS не ставимо: це налаштування зони Cloudflare у власника.
@@ -49,7 +49,9 @@ const ENFORCED_DIRECTIVES: Record<string, string[]> = {
   "frame-ancestors": ["'none'"],
 };
 
-const serialize = (directives: Record<string, string[]>): string => [...Object.entries(directives).map(([name, values]) => `${name} ${values.join(" ")}`), `report-uri ${CSP_REPORT_PATH}`].join("; ");
+const directiveList = (directives: Record<string, string[]>): string[] => Object.entries(directives).map(([name, values]) => [name, ...values].join(" "));
+
+const serialize = (directives: Record<string, string[]>): string => [...directiveList(directives), `report-uri ${CSP_REPORT_PATH}`].join("; ");
 
 /** Origin RPC з налаштувань оплат або null, якщо не задано чи адреса некоректна. */
 export const rpcOrigin = (rpcUrl: string | undefined): string | null => {
@@ -61,7 +63,20 @@ export const rpcOrigin = (rpcUrl: string | undefined): string | null => {
   }
 };
 
+/** Шлях віддачі файлу запиту: шаблон для next.config.ts і той самий шлях для воркера. */
+export const REQUEST_FILE_SOURCE = "/api/request-files/:id";
+const REQUEST_FILE_PATH = /^\/api\/request-files\/[^/]+\/?$/;
+
+/**
+ * CSP відповіді з файлом, який завантажила людина: браузер нічого в ньому не виконує й нічого не підвантажує.
+ * `default-src` не покриває base-uri, form-action і frame-ancestors, тож загальні директиви лишаються.
+ * Без report-uri: тут заборонено все за задумом, звіти про це нічого б не показали.
+ */
+export const requestFilePolicy = (): string => directiveList({ "default-src": ["'none'"], sandbox: [], ...ENFORCED_DIRECTIVES }).join("; ");
+
 export interface HeaderOptions {
+  /** Шлях запиту: від нього залежить, яка CSP діє. */
+  pathname?: string;
   dev?: boolean;
   /** CRYPTO_RPC_URL: його origin потрапляє в connect-src. */
   rpcUrl?: string;
@@ -89,11 +104,11 @@ export const contentSecurityPolicy = (options: HeaderOptions = {}): string => {
   return serialize(directives);
 };
 
-/** Заголовки для кожної відповіді. */
+/** Заголовки для кожної відповіді. Воркер і next.config.ts перекривають ними заголовки маршруту, тож виняток за шляхом задається тут. */
 export const securityHeaders = (options: HeaderOptions = {}): Record<string, string> => ({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
-  "Content-Security-Policy": enforcedPolicy(),
+  "Content-Security-Policy": REQUEST_FILE_PATH.test(options.pathname ?? "") ? requestFilePolicy() : enforcedPolicy(),
   "Content-Security-Policy-Report-Only": contentSecurityPolicy(options),
 });

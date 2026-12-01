@@ -121,7 +121,8 @@ export default {
     const headers = new Headers(response.headers);
     const robots = robotsHeader(env);
     if (robots) headers.set("X-Robots-Tag", robots);
-    for (const [name, value] of Object.entries(securityHeaders({ rpcUrl: env.CRYPTO_RPC_URL }))) headers.set(name, value);
+    const { pathname } = new URL(request.url);
+    for (const [name, value] of Object.entries(securityHeaders({ pathname, rpcUrl: env.CRYPTO_RPC_URL }))) headers.set(name, value);
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 } satisfies ExportedHandler<CloudflareEnv>;

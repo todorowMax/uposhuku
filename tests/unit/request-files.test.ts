@@ -23,6 +23,7 @@ import { parseDraft } from "@/lib/requests/parse-draft";
 import type { PublishedRequest } from "@/lib/requests/types";
 import { getDb } from "@/lib/server/db";
 import { readableRequestFile, saveRequestFile } from "@/lib/server/request-files";
+import { requestFilePolicy } from "@/lib/security-headers";
 import { closeRequest, createRequest, getPublicRequest, saveResponse } from "@/lib/server/request-repo";
 import { pruneOrphanRequestFiles } from "@/lib/server/tick-cleanup";
 import { getBucket } from "@/lib/server/uploads";
@@ -186,6 +187,7 @@ describe("доступ до файлу", () => {
       expect(response.headers.get("content-type")).toBe("application/pdf");
       expect(response.headers.get("content-disposition")).toMatch(/^attachment; filename="brief\.pdf"/);
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("content-security-policy")).toBe(requestFilePolicy());
       expect(response.headers.get("cache-control")).toMatch(/private/);
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(PDF_BYTES);
     }

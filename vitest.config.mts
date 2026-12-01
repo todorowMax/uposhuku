@@ -2,7 +2,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
-    alias: { "@": new URL(".", import.meta.url).pathname },
+    alias: {
+      "@": new URL(".", import.meta.url).pathname,
+      // Воркер OpenNext є лише після збірки: тестам worker/index.ts вистачає заглушки.
+      "../.open-next/worker.js": new URL("./tests/helpers/open-next-worker.ts", import.meta.url).pathname,
+    },
   },
   test: {
     // Тести репозиторіїв піднімають справжні D1 й R2 (miniflare): на завантаженій машині це довше за 10 с.

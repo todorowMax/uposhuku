@@ -16,6 +16,14 @@
   inline-скрипти без nonce. Нове зовнішнє джерело (скрипт, фрейм, мережа) дописується в `contentSecurityPolicy`, а форма з `action`
   на інший хост порушить `form-action`. HSTS не ставимо (зона Cloudflare). Ліміти частоти лежать у `RATE_RULES`.
 
+- Виняток за шляхом: відповіді `/api/request-files/<id>` (файли, які завантажили люди) замість загальної `Content-Security-Policy`
+  отримують `requestFilePolicy()`: `default-src 'none'; sandbox` і ті самі `object-src`, `base-uri`, `form-action`, `frame-ancestors`,
+  без `report-uri`. Решта захисних заголовків і Report-Only однакові з усім сайтом. Заголовки з `next.config.ts` і воркера
+  перекривають заголовки маршруту, тож власна CSP в `new Response` до клієнта не дійде: виняток задається в
+  `lib/security-headers.ts`, а новому шляху потрібні і правило в `next.config.ts` (після загального), і шаблон, який бачить
+  `securityHeaders({ pathname })` (`tests/unit/request-file-csp.test.ts`). Побічний ефект: переглядач картинки в Chrome не може
+  поставити свої inline-стилі, тож маленьке зображення стоїть у лівому верхньому куті вкладки, а не по центру.
+
 - Turnstile на відправці коду входу (`lib/server/turnstile.ts`, `components/auth/use-turnstile.ts`): `TURNSTILE_SITE_KEY` (публічний,
   клієнт бере його з `GET /api/auth/turnstile`) і `TURNSTILE_SECRET` (секрет). Без обох перевірка вимкнена (локально, тести), на проді
   без них у журналі `turnstile_not_configured`. Погана перевірка: 400, siteverify недоступний: 503 (закрито). Для розробки тестові
