@@ -5,6 +5,7 @@
 // DELETE /api/request-files/:id — прибрати власний файл, який ще не додано до збереженого запиту.
 
 import { problem } from "@/lib/api/problem";
+import { requestFilePolicy } from "@/lib/security-headers";
 import { deletePendingRequestFile, readableRequestFile, requestFileBody } from "@/lib/server/request-files";
 import { route } from "@/lib/server/route";
 
@@ -30,7 +31,8 @@ export const GET = route<"user", undefined, { id: string }>({ auth: "user" }, as
       "content-length": String(content.size),
       "cache-control": "private, no-cache",
       "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; sandbox",
+      // До клієнта її доносять next.config.ts і воркер (lib/security-headers.ts).
+      "content-security-policy": requestFilePolicy(),
     },
   });
 });

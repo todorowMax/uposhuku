@@ -1,7 +1,7 @@
 // next.config.ts
 import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-import { securityHeaders } from "./lib/security-headers";
+import { REQUEST_FILE_SOURCE, requestFilePolicy, securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
   // тут AGENTS.md (RULES-1), тож вимикаємо.
   agentRules: false,
   // Захисні заголовки для `next dev` і сторінок Next; воркер ставить ті самі на всі відповіді (worker/index.ts).
-  headers: async () => [{ source: "/:path*", headers: Object.entries(securityHeaders({ dev: process.env.NODE_ENV !== "production", rpcUrl: process.env.CRYPTO_RPC_URL })).map(([key, value]) => ({ key, value })) }],
+  // Заголовки звідси перекривають заголовки маршруту, а з двох правил для одного шляху діє пізніше.
+  headers: async () => [
+    { source: "/:path*", headers: Object.entries(securityHeaders({ dev: process.env.NODE_ENV !== "production", rpcUrl: process.env.CRYPTO_RPC_URL })).map(([key, value]) => ({ key, value })) },
+    { source: REQUEST_FILE_SOURCE, headers: [{ key: "Content-Security-Policy", value: requestFilePolicy() }] },
+  ],
 };
 
 // `next dev` бачить біндинги Cloudflare (D1, R2). Локальна D1 лежить у
