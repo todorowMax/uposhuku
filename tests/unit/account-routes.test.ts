@@ -91,6 +91,7 @@ describe("GET /api/account/export", () => {
         { kind: "adjustment", amountKop: -100, dealId: "ar-fee-deal", stageId: "s1", baseKop: 2_000_000, rateBp: 500, note: "Виправлення", at: "2026-11-11T10:00:00.000Z" },
       ],
       invoices: [{ amountKop: 99_900, status: "success", at: "2026-11-12T10:00:00.000Z", paidAt: "2026-11-12T10:05:00.000Z" }],
+      disputes: [],
     });
     for (const forbidden of ["777000", "888000", "ar-alien-deal", "bank-alien", "bank-secret-mine", "moderator@example.com"]) expect(text, forbidden).not.toContain(forbidden);
   });
@@ -103,6 +104,13 @@ describe("GET /api/account/export", () => {
 });
 
 describe("/api/account/delete", () => {
+  it("боржнику каже суму, яка лишиться після видалення", async () => {
+    await makeUser(ctx.db, "ar-debtor");
+    await getDb().insert(feeEntries).values({ id: "fee_ar_debtor", userId: "ar-debtor", kind: "accrual", amount: 12_300, createdBy: "system", createdAt: 1 });
+    as("ar-debtor");
+    expect(await (await STATUS(request("/api/account/delete"))).json()).toMatchObject({ feeDebtKop: 12_300 });
+  });
+
   it("без входу 401, на всіх трьох маршрутах", async () => {
     expect((await STATUS(request("/api/account/delete"))).status).toBe(401);
     expect((await DELETE(post({ confirm: "ВИДАЛИТИ" }))).status).toBe(401);
@@ -118,7 +126,7 @@ describe("/api/account/delete", () => {
 
   it("людина без угод видаляється одним словом, сесія закривається, повтор не ламається", async () => {
     as("ar-solo");
-    expect(await (await STATUS(request("/api/account/delete"))).json()).toEqual({ blockers: [], needsCode: false });
+    expect(await (await STATUS(request("/api/account/delete"))).json()).toEqual({ blockers: [], needsCode: false, feeDebtKop: 0 });
     const done = await DELETE(post({ confirm: "видалити" }));
     expect(done.status).toBe(200);
     expect(await done.json()).toEqual({ deleted: true });

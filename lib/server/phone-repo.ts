@@ -2,17 +2,18 @@
 //
 // Телефон замовника. Зберігаємо лише HMAC номера (lib/phone/hash.ts), маску й час підтвердження; номер у базу й журнал
 // не потрапляє. Правила: номер у блок-листі (`phone_blocks`) не підтверджується; на другому живому акаунті теж; «могила»
-// видаленого акаунта з боргом комісії тримає номер (він не звільняється), без боргу віддає його новому акаунту.
-// Бану користувачів у проєкті немає, тож «заблокований» це блок-лист і борг.
+// видаленого акаунта віддає номер новому акаунту, а з боргом комісії віддає разом із боргом (lib/server/fee-heir.ts).
+// Бану користувачів у проєкті немає, тож «заблокований» це блок-лист.
 
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { feeEntries, phoneBlocks, users } from "@/db/schema";
+import { phoneBlocks, users } from "@/db/schema";
 import { maskPhone } from "@/lib/phone/format";
 import { phoneHash } from "@/lib/phone/hash";
 import { logServer } from "@/lib/telemetry/log";
 import { getDb } from "./db";
 import { featureEnabledFor } from "./features";
 import { readVar } from "./env";
+import { feeMoveStatements, owingAmong } from "./fee-heir";
 
 export type BindResult = "ok" | "taken" | "blocked" | "locked" | "unavailable";
 
@@ -30,22 +31,11 @@ export const phoneKey = (): string | null => {
   return null;
 };
 
-/** Борг комісії на акаунті: сума журналу більша за нуль. */
-const owesFee = async (userIds: string[]): Promise<boolean> => {
-  if (userIds.length === 0) return false;
-  const [row] = await getDb()
-    .select({ total: sql<number>`coalesce(sum(${feeEntries.amount}), 0)` })
-    .from(feeEntries)
-    .where(inArray(feeEntries.userId, userIds))
-    .groupBy(feeEntries.userId)
-    .having(sql`sum(${feeEntries.amount}) > 0`)
-    .limit(1);
-  return Boolean(row);
-};
-
 /**
- * Прив'язує підтверджений номер (E.164) до акаунта. `taken`: хеш у іншого живого акаунта. `blocked`: блок-лист чи могила з
- * боргом. `locked`: у людини вже підтверджений інший номер, самостійно його не міняємо (інакше боржник перепривʼязав би акаунт і звільнив старий номер). `unavailable`: немає ключа хешу. Могилу без боргу позбавляємо хеша, щоб власник був один.
+ * Прив'язує підтверджений номер (E.164) до акаунта. `taken`: хеш у іншого живого акаунта. `blocked`: блок-лист.
+ * `locked`: у людини вже підтверджений інший номер, самостійно його не міняємо (інакше боржник перепривʼязав би акаунт і
+ * звільнив старий номер). `unavailable`: немає ключа хешу. «Могилу» з цим номером позбавляємо хеша, щоб власник був
+ * один; її борг комісії тим самим batch переходить на цей акаунт.
  */
 export const bindPhone = async (userId: string, e164: string, now = Date.now()): Promise<BindResult> => {
   const key = phoneKey();
@@ -59,10 +49,11 @@ export const bindPhone = async (userId: string, e164: string, now = Date.now()):
   const others = await db.select({ id: users.id, deletedAt: users.deletedAt }).from(users).where(and(eq(users.phoneHash, hash), ne(users.id, userId)));
   if (others.some((row) => row.deletedAt === null)) return "taken";
   const graves = others.map((row) => row.id);
-  if (await owesFee(graves)) return "blocked";
+  const debtors = await owingAmong(graves);
+  const moves = debtors.flatMap((from) => feeMoveStatements({ from, to: userId, key: "phone", now }));
   const bind = db.update(users).set({ phoneHash: hash, phoneMask: maskPhone(e164), phoneVerifiedAt: now }).where(and(eq(users.id, userId), sql`${users.deletedAt} is null`));
   if (graves.length === 0) await bind;
-  else await db.batch([db.update(users).set({ phoneHash: null }).where(inArray(users.id, graves)), bind]);
+  else await db.batch([db.update(users).set({ phoneHash: null }).where(inArray(users.id, graves)), bind, ...moves]);
   return "ok";
 };
 

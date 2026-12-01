@@ -143,14 +143,15 @@ export const payReminderNotice = (input: { dealId: string; stageId: string; stag
   };
 };
 
-export const dealNotice = (input: { dealId: string; action: string; conversationId?: string }): Notice | null => {
+/** `event` відрізняє повтор тієї самої дії (позначка оплати після скасування чи за наступний етап), щоб його не злили з першим. */
+export const dealNotice = (input: { dealId: string; action: string; conversationId?: string; event?: string }): Notice | null => {
   const text = DEAL_TEXTS[input.action];
   if (!text) return null;
   // Розмова за угодою невідома з роуту дій: ведемо у список повідомлень, де угода стоїть угорі.
   const open = input.conversationId ? `chat:${input.conversationId}` : "inbox";
   return {
     kind: "deals",
-    key: `deal:${input.dealId}:${input.action}`,
+    key: `deal:${input.dealId}:${input.action}${input.event ? `:${input.event}` : ""}`,
     html: `Угода: ${escapeHtml(text)}`,
     button: { text: "Відкрити", path: deepLink(open) },
     ...(EMAIL_DEAL_ACTIONS.has(input.action) ? { email: { type: "deal" as const, action: input.action, open } } : {}),

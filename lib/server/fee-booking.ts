@@ -13,6 +13,7 @@ import type { Deal } from "@/lib/deals/types";
 import { logServer } from "@/lib/telemetry/log";
 import { getDb } from "./db";
 import { stampAfter } from "./deal-revision";
+import { feePayerSql } from "./fee-heir";
 
 /** Скільки угод із незаписаною комісією бере один прохід tick. */
 export const FEE_BOOK_LIMIT = 50;
@@ -45,7 +46,7 @@ const write = async (dealId: string, now: number): Promise<Deal | null> => {
         db
           .select({
             id: sql<string>`${`fee_${crypto.randomUUID().slice(0, 12)}`}`.as("id"),
-            userId: sql<string>`${row.ownerUserId}`.as("user_id"),
+            userId: feePayerSql(row.ownerUserId).as("user_id"),
             kind: sql<string>`${"accrual"}`.as("kind"),
             amount: sql<number>`${item.amountKop}`.as("amount"),
             dealId: sql<string>`${item.dealId}`.as("deal_id"),

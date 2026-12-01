@@ -5,7 +5,7 @@
 // Реквізити розшифровуємо лише для власника (aad = id користувача). Будує готовий об'єкт, відповідь робить маршрут.
 
 import { eq, inArray, or } from "drizzle-orm";
-import { conversations, dealComplaints, deals, feeEntries, feeInvoices, legalAcceptances, messages, payments, payoutAccounts, placementInvoices, reviews, sessions, telegramLinks, users } from "@/db/schema";
+import { conversations, dealComplaints, deals, feeDisputes, feeEntries, feeInvoices, legalAcceptances, messages, payments, payoutAccounts, placementInvoices, reviews, sessions, telegramLinks, users } from "@/db/schema";
 import { dealsOnlyOwnSide } from "@/lib/account/export-shape";
 import { performerIdOf } from "@/lib/deals/parties";
 import type { Deal } from "@/lib/deals/types";
@@ -42,18 +42,25 @@ const ownPayout = async (userId: string) => {
 };
 
 /**
- * Комісія платформи: власні записи журналу й рахунки, суми в копійках. Хто писав запис (пошта модератора) і номери
- * рахунків у банку не віддаємо.
+ * Комісія платформи: власні записи журналу, рахунки й спори, суми в копійках. Хто писав запис чи вирішив спір (пошта
+ * модератора), номери рахунків у банку й чужі причини спору не віддаємо.
  */
 const ownPlatformFee = async (userId: string) => {
   const db = getDb();
-  const [entries, invoices] = await Promise.all([
+  const [entries, invoices, disputes] = await Promise.all([
     db.select().from(feeEntries).where(eq(feeEntries.userId, userId)).orderBy(feeEntries.createdAt, feeEntries.id),
     db.select().from(feeInvoices).where(eq(feeInvoices.userId, userId)).orderBy(feeInvoices.createdAt, feeInvoices.id),
+    db
+      .select()
+      .from(feeDisputes)
+      .where(or(eq(feeDisputes.customerUserId, userId), eq(feeDisputes.openedByUserId, userId)))
+      .orderBy(feeDisputes.createdAt, feeDisputes.id),
   ]);
   return {
     entries: entries.map((row) => ({ kind: row.kind, amountKop: row.amount, dealId: row.dealId, stageId: row.stageId, baseKop: row.baseAmount, rateBp: row.rateBp, note: row.note, at: iso(row.createdAt) })),
     invoices: invoices.map((row) => ({ amountKop: row.amount, status: row.status, at: iso(row.createdAt), paidAt: iso(row.paidAt) })),
+    // Причину віддаємо лише тому, хто її написав.
+    disputes: disputes.map((row) => ({ dealId: row.dealId, stageId: row.stageId, side: row.side, ...(row.openedByUserId === userId ? { reason: row.reason } : {}), status: row.status, at: iso(row.createdAt), decidedAt: iso(row.decidedAt), decisionComment: row.decideComment })),
   };
 };
 

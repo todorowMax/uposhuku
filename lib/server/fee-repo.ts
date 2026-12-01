@@ -34,14 +34,18 @@ export const feeTermsFor = async (customerUserId: string, method: DealDraft["met
   return (await featureEnabledFor("postpaid_fee", row?.email)) ? { rateBp: POSTPAID_FEE_BP } : null;
 };
 
-/** Короткі дані угод для рядків рахунку: номер і назви етапів. */
-const dealLabels = async (dealIds: string[]): Promise<Map<string, { number: string; stages: Map<string, string> }>> => {
+/**
+ * Короткі дані угод для рядків рахунку: номер і назви етапів. Назви лише власнику угоди: у перенесеному з видаленого
+ * акаунта борзі (lib/server/fee-heir.ts) лишається тільки номер, бо телефон міг перейти до іншої людини.
+ */
+const dealLabels = async (userId: string, dealIds: string[]): Promise<Map<string, { number: string; stages: Map<string, string> }>> => {
   if (dealIds.length === 0) return new Map();
-  const rows = await getDb().select({ id: deals.id, data: deals.data }).from(deals).where(inArray(deals.id, dealIds));
+  const rows = await getDb().select({ id: deals.id, data: deals.data, ownerUserId: deals.ownerUserId }).from(deals).where(inArray(deals.id, dealIds));
   return new Map(
     rows.map((row) => {
       const deal = JSON.parse(row.data) as Deal;
-      return [row.id, { number: deal.number, stages: new Map(deal.stages.map((stage) => [stage.id, stage.title])) }];
+      const titles = row.ownerUserId === userId ? deal.stages : [];
+      return [row.id, { number: deal.number, stages: new Map(titles.map((stage) => [stage.id, stage.title])) }];
     }),
   );
 };
@@ -84,7 +88,7 @@ export const feeAccount = async (userId: string): Promise<FeeTypes.Account> => {
   const amounts = await feeDueEntries(userId);
   const disputed = new Set(amounts.flatMap((entry) => (entry.disputed && entry.key ? [entry.key] : [])));
   const rows = await db.select().from(feeEntries).where(eq(feeEntries.userId, userId)).orderBy(desc(feeEntries.createdAt), desc(feeEntries.id)).limit(ENTRIES_LIMIT);
-  const labels = await dealLabels([...new Set(rows.flatMap((row) => (row.dealId ? [row.dealId] : [])))]);
+  const labels = await dealLabels(userId, [...new Set(rows.flatMap((row) => (row.dealId ? [row.dealId] : [])))]);
   const entries = rows.map((row): FeeTypes.EntryView => {
     const label = row.dealId ? labels.get(row.dealId) : undefined;
     return {

@@ -16,7 +16,7 @@ import { actAsPerformer, actOnDeal, claimDirectPayment, deliverStage, getDealFor
 import { dealSnapshotMethods } from "@/lib/server/requisites-repo";
 import { isPaymentMethod, METHOD_LABEL, type PaymentMethod } from "@/lib/deals/requisites";
 import { pushUser, userOfPerformer } from "@/lib/server/realtime";
-import type { DealAction, PerformerAction } from "@/lib/deals/types";
+import type { Deal, DealAction, PerformerAction } from "@/lib/deals/types";
 import { EVENTS } from "@/lib/telemetry/events";
 import { serverEvent } from "@/lib/telemetry/log";
 import { notifyLater } from "@/lib/server/notify";
@@ -46,6 +46,10 @@ const OWNER_LINE: Record<DealAction, (number: string) => string> = {
   accept: (n) => `Замовник прийняв умови ${n}`,
   decline: (n) => `Замовник відхилив умови ${n}`,
 };
+
+/** Для позначок оплати час останньої з них: позначка, поставлена знову після скасування, сповіщає ще раз. */
+const markEvent = (deal: Deal, action: DealAction | PerformerAction): string | undefined =>
+  action === "claim_paid" || action === "confirm_paid" ? deal.stages.flatMap((stage) => [stage.claimedAt, stage.fundedAt].filter((at) => at !== undefined)).sort().at(-1) : undefined;
 
 /**
  * Приймання етапу від 10 000 ₴ у безпечній угоді потребує коду з пошти замовника. Повертає відповідь-відмову або null.
@@ -101,7 +105,7 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
     if (done.status === "completed") serverEvent(EVENTS.dealCompleted, { deal_id: done.id, kind: done.method }, user.id, "/api/deals/action");
     const owner = await ownerOfDeal(done.id);
     if (owner) await addSystemMessage(owner, user.id, PERFORMER_LINE[performerAction](done.number), done.id);
-    notifyLater(owner, dealNotice({ dealId: done.id, action: performerAction }));
+    notifyLater(owner, dealNotice({ dealId: done.id, action: performerAction, event: markEvent(done, performerAction) }));
     pushUser(owner, { t: "deal", requestId: done.requestId });
     return Response.json({ deal: done });
   }
@@ -151,7 +155,7 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
   const performerUser = userOfPerformer(result.performer.id);
   const line = OWNER_LINE[action](result.number) + (via ? ` (${METHOD_LABEL[via]})` : "");
   if (performerUser) await addSystemMessage(user.id, performerUser, line, result.id);
-  notifyLater(userOfPerformer(result.performer.id), dealNotice({ dealId: result.id, action: action === "accept" || action === "decline" ? `owner_${action}` : action }));
+  notifyLater(userOfPerformer(result.performer.id), dealNotice({ dealId: result.id, action: action === "accept" || action === "decline" ? `owner_${action}` : action, event: markEvent(result, action) }));
   pushUser(userOfPerformer(result.performer.id), { t: "deal", requestId: result.requestId });
   return Response.json({ deal: result });
 });

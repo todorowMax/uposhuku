@@ -13,6 +13,7 @@ import type { Deal, DealStage, FeeDecision, FeeSide } from "@/lib/deals/types";
 import { getDb } from "./db";
 import { DEAL_CONFLICT } from "./deal-repo";
 import { stampAfter } from "./deal-revision";
+import { feePayerOfDealSql } from "./fee-heir";
 import { bookDueFees } from "./fee-booking";
 
 export type StoredFeeDispute = typeof feeDisputes.$inferSelect;
@@ -53,7 +54,7 @@ export const openFeeDispute = async (input: { userId: string; dealId: string; st
           dealId: deals.id,
           stageId: sql<string>`${stage.id}`.as("stage_id"),
           round: sql<number>`${stage.feeRound ?? 0}`.as("round"),
-          customerUserId: deals.ownerUserId,
+          customerUserId: feePayerOfDealSql().as("customer_user_id"),
           openedByUserId: sql<string>`${userId}`.as("opened_by_user_id"),
           side: sql<FeeSide>`${side}`.as("side"),
           reason: sql<string>`${checked.reason}`.as("reason"),

@@ -12,6 +12,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Screen } from "@/components/ui/screen";
 import { useDeleteAccount } from "@/components/account/use-delete-account";
 import { DELETE_WORD, RETENTION_YEARS } from "@/lib/account/deletion";
+import { formatKop } from "@/lib/deals/price";
 
 const GONE = ["профіль, фото й роботи", "ваші запити та відгуки на чужі запити", "реквізити й ІПН, підключення Telegram, налаштування сповіщень", "листування в розмовах без угод", "вхід у акаунт: нею більше не увійти"];
 const KEPT = [
@@ -27,6 +28,13 @@ const List = ({ items }: { items: string[] }) => (
       <li key={item}>{item}</li>
     ))}
   </ul>
+);
+
+const FeeDebtNote = ({ debtKop }: { debtKop: number }) => (
+  <p className="rounded-xl bg-hover-blue p-3 text-ink">
+    <strong className="block font-semibold">Борг комісії {formatKop(debtKop)} лишиться</strong>
+    Видалення його не скасовує. Замість пошти ми збережемо лише її захищений відбиток. Якщо створити новий акаунт з тією самою поштою або підтвердити в ньому той самий телефон, борг перейде на нього.
+  </p>
 );
 
 export const DeleteAccountScreen = () => {
@@ -61,6 +69,7 @@ export const DeleteAccountScreen = () => {
             </Button>
           </div>
         )}
+        {status && status.feeDebtKop > 0 && <FeeDebtNote debtKop={status.feeDebtKop} />}
         {account.blocked && status && (
           <div className="grid gap-2" role="alert">
             <h3 className="text-base font-semibold text-ink">Зараз видалити не можна</h3>

@@ -11,6 +11,7 @@ vi.mock("@/lib/server/auth", () => ({ getSessionUser: async () => session.user }
 vi.mock("@/lib/server/notify", () => ({ notifyLater: notify }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: log, logServerError: vi.fn(), serverEvent: vi.fn() }));
 
+import { POST as DEAL_ACTION } from "@/app/api/deals/[id]/route";
 import { POST as FEE_MARK } from "@/app/api/deals/[id]/fee-mark/route";
 import { deals, feeEntries } from "@/db/schema";
 import { FEE_UNDO_MS } from "@/lib/fees/marks";
@@ -61,6 +62,21 @@ const entries = (dealId: string) => getDb().select().from(feeEntries).where(and(
 const stageOf = async (dealId: string) => (await getDealById(dealId))!.stages[0];
 
 describe("скасування позначки", () => {
+  it("позначка, поставлена знову після скасування, сповіщає ще раз (інший ключ дедуплікації)", async () => {
+    const { deal, stageId } = await accepted();
+    session.user = { id: "fu-cust", email: "fu-cust@example.com" };
+    const act = async () => {
+      expect((await DEAL_ACTION(jsonRequest("POST", { action: "claim_paid", stageId }), ctxOf({ id: deal.id }))).status).toBe(200);
+      return notify.mock.calls.at(-1)?.[1] as { key: string };
+    };
+    const first = await act();
+    expect(await undo("fu-cust", { deal: deal.id, stageId }, Date.now())).toMatchObject({ side: "customer" });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await act();
+    expect(first.key).toContain(`deal:${deal.id}:claim_paid:`);
+    expect(second.key).not.toBe(first.key);
+  });
+
   it("замовник скасовує за 30 хвилин: етап такий самий, як до позначки, з мітками нагадувань, боргу немає; позначити можна знову", async () => {
     const { deal, stageId } = await accepted();
     await mutateDeal(deal.id, (current) => ({ ...current, stages: current.stages.map((stage) => (stage.id === stageId ? { ...stage, payRemindedAt: "2026-11-19T10:00:00.000Z", payReminders: 1 } : stage)) }), T0 - 100);

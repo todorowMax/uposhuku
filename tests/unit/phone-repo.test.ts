@@ -84,15 +84,37 @@ describe("bindPhone", () => {
     expect((await row("pr-c-new")).phoneHash).not.toBeNull();
   });
 
-  it("могила з боргом комісії тримає номер: blocked", async () => {
+  it("могила з боргом комісії віддає номер разом із боргом, з приміткою й лише один раз", async () => {
     await makeUser(ctx.db, "pr-d-old");
     await makeUser(ctx.db, "pr-d-new");
+    await makeUser(ctx.db, "pr-d-third");
     await bindPhone("pr-d-old", PHONE);
     await owe("pr-d-old", 5000);
     expect(await deleteAccount("pr-d-old")).toEqual({ kind: "deleted" });
-    expect(await bindPhone("pr-d-new", PHONE)).toBe("blocked");
-    expect((await row("pr-d-old")).phoneHash).not.toBeNull();
-    expect((await row("pr-d-new")).phoneHash).toBeNull();
+    expect(await bindPhone("pr-d-new", PHONE, 2000)).toBe("ok");
+    expect((await row("pr-d-old")).phoneHash).toBeNull();
+    expect((await row("pr-d-old")).feeHeirUserId).toBe("pr-d-new");
+    expect((await row("pr-d-new")).phoneHash).not.toBeNull();
+    const moved = await getDb().select().from(feeEntries).where(eq(feeEntries.userId, "pr-d-new")).orderBy(feeEntries.createdAt);
+    expect(moved.map((entry) => [entry.amount, entry.createdAt, entry.note])).toEqual([
+      [5000, 1, null],
+      [0, 2000, "Перенесено борг комісії з видаленого акаунта з тим самим телефоном"],
+    ]);
+    // Той самий номер іншому живому акаунту, як і раніше, зайнятий; борг лишається в одного.
+    expect(await bindPhone("pr-d-third", PHONE)).toBe("taken");
+    expect(await getDb().select().from(feeEntries).where(eq(feeEntries.userId, "pr-d-third"))).toEqual([]);
+  });
+
+  it("заблокований номер боржника не підтверджується, і борг не переноситься", async () => {
+    await makeUser(ctx.db, "pr-f-old");
+    await makeUser(ctx.db, "pr-f-new");
+    await bindPhone("pr-f-old", PHONE);
+    await owe("pr-f-old", 700);
+    await deleteAccount("pr-f-old");
+    await getDb().insert(phoneBlocks).values({ phoneHash: await phoneHash(PHONE, KEY), reason: "шахрайство", createdBy: "mod", createdAt: 1 });
+    expect(await bindPhone("pr-f-new", PHONE)).toBe("blocked");
+    expect(await getDb().select().from(feeEntries).where(eq(feeEntries.userId, "pr-f-old"))).toHaveLength(1);
+    expect((await row("pr-f-old")).phoneHash).not.toBeNull();
   });
 
   it("блок-лист: blocked, навіть якщо номер вільний", async () => {

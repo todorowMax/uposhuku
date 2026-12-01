@@ -1,5 +1,5 @@
 // /api/account/delete — видалення акаунта самою людиною.
-// GET: що заважає (угоди з грошима в русі, відкриті скарги) і чи потрібен код з пошти (були угоди).
+// GET: що заважає (угоди з грошима в русі, відкриті скарги), чи потрібен код з пошти (були угоди) і борг комісії, який лишиться.
 // POST {confirm: "ВИДАЛИТИ", code?}: видалити. Рядок у users лишається «могилою» (lib/server/account-delete.ts).
 
 import { problem, readJson } from "@/lib/api/problem";
@@ -7,6 +7,7 @@ import { isDeleteWord } from "@/lib/account/deletion";
 import { verifyDeletionCode } from "@/lib/server/account-code";
 import { deleteAccount, deleteBlockers, hasDeals } from "@/lib/server/account-delete";
 import { closeSession, getSessionUser } from "@/lib/server/auth";
+import { feeDebtOf } from "@/lib/server/fee-debtors";
 import { rateLimited } from "@/lib/server/rate-limit";
 import { failure } from "@/lib/server/route";
 
@@ -18,8 +19,8 @@ export const GET = async (request: Request) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
   try {
-    const [blockers, needsCode] = await Promise.all([deleteBlockers(user.id), hasDeals(user.id)]);
-    return Response.json({ blockers, needsCode }, { headers: HEADERS });
+    const [blockers, needsCode, debt] = await Promise.all([deleteBlockers(user.id), hasDeals(user.id), feeDebtOf(user.id)]);
+    return Response.json({ blockers, needsCode, feeDebtKop: Math.max(0, debt.balanceKop) }, { headers: HEADERS });
   } catch (error) {
     return failure(error, request);
   }
