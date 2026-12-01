@@ -2,7 +2,7 @@
 
 // components/fees/fees-screen.tsx
 //
-// Екран «Рахунок» (меню акаунта): скільки людина винна платформі за комісію з прямих переказів, до якого дня, кнопка
+// Екран «Комісія платформи» (меню акаунта): скільки людина винна платформі за комісію з прямих переказів, до якого дня, кнопка
 // «Сплатити» і журнал нарахувань та оплат. Поки банк обробляє рахунок, замість «Сплатити» стоїть «Перевірити статус».
 // Логіка в use-fees-screen.ts, модель у docs/tasks/2026-11-14-postpaid-commission.md.
 
@@ -22,7 +22,7 @@ import { useFeesScreen } from "./use-fees-screen";
 const RETURN_TEXT: Record<Exclude<FeesReturnState, "checking">, string> = {
   paid: "Оплату отримано. Дякуємо!",
   failed: "Оплата не пройшла. Гроші не списано, можна спробувати ще раз.",
-  pending: "Оплата ще обробляється. Рахунок оновиться, коли банк підтвердить її.",
+  pending: "Оплата ще обробляється. Сума оновиться, коли банк підтвердить її.",
 };
 
 const ReturnStatus = ({ state, pending }: { state: FeesReturnState | null; pending: FeeTypes.PendingInvoice | null }) => (
@@ -110,7 +110,7 @@ export const FeesScreen = () => {
     <Screen
       open={screen.open}
       onOpenChange={screen.onOpenChange}
-      title="Рахунок"
+      title="Комісія платформи"
       description="Комісія платформи за угоди з прямим переказом: борг, строк оплати й журнал."
       desktop="dialog"
       footer={

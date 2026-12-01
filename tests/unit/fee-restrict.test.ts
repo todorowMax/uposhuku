@@ -168,7 +168,7 @@ describe("відмови боржнику", () => {
     expect((await talk("fr-debtor")).status).toBe(201);
   });
 
-  it("«Рахунок» каже, що обмежено", async () => {
+  it("«Комісія платформи» каже, що обмежено", async () => {
     as("fr-debtor");
     expect(await (await FEES(new Request("https://x/api/fees"), ctxOf({}))).json()).toMatchObject({ restriction: { overdueKop: 5000 } });
     as("fr-clean");

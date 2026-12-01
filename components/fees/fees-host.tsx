@@ -12,7 +12,7 @@ import { dismissFeesReturn, feesReturnStore, useFeesReturn } from "./use-fees-re
 const FeesScreen = dynamic(() => import("./fees-screen").then((module) => module.FeesScreen), { ssr: false });
 const FeeDueSheet = dynamic(() => import("./fee-due-sheet").then((module) => module.FeeDueSheet), { ssr: false });
 
-/** Тримає рахунок комісії в сховищі, відкриває екран «Рахунок» і обробляє повернення з банку. Сам екран у `fees-screen.tsx`, шторка відмови через борг у `fee-due-sheet.tsx`. */
+/** Тримає рахунок комісії в сховищі, відкриває екран «Комісія платформи» і обробляє повернення з банку. Сам екран у `fees-screen.tsx`, шторка відмови через борг у `fee-due-sheet.tsx`. */
 export const FeesHost = () => {
   const session = useStore(sessionStore);
   const open = useStore(feesOpenStore);

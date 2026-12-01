@@ -74,7 +74,7 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
         openMyProfile();
       },
     },
-    showFeesItem(fees) && { id: "fees", icon: icon(Wallet), label: "Рахунок", note: debt > 0 ? formatKop(debt) : undefined, run: () => feesOpenStore.set(true) },
+    showFeesItem(fees) && { id: "fees", icon: icon(Wallet), label: "Комісія платформи", note: debt > 0 ? formatKop(debt) : undefined, run: () => feesOpenStore.set(true) },
     phone !== null && showPhoneItem(phone) && { id: "phone", icon: icon(ShieldCheck), label: "Телефон", note: phoneMenuNote(phone), run: openPhoneSheet },
     { id: "notifications", icon: icon(Bell), label: "Сповіщення", run: () => notificationSettingsStore.set(true) },
     { id: "export", icon: icon(FileText), label: "Завантажити мої дані", run: () => exportScreenStore.set(true) },

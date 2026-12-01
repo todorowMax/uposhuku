@@ -75,7 +75,7 @@ describe("крок tick fee_reminders", () => {
     expect(textOf("rm-debtor").at(-1)).toMatch(/минув 14 січня 2027.*Прострочено 50 ₴.*Поки борг не сплачено/);
   });
 
-  it("лист: тема про комісію, посилання на «Рахунок»", async () => {
+  it("лист: тема про комісію, посилання на «Комісія платформи»", async () => {
     await getDb().insert(feeEntries).values({ id: "acc-rm-next", userId: "rm-paid", kind: "accrual", amount: 700, dealId: "next", stageId: "s1", createdBy: "system", createdAt: Date.parse("2027-02-01T10:00:00Z") });
     await runFeeReminders(at("2027-04-14"));
     const notice = sent().find((item) => item.userId === "rm-paid")?.notice as Notice;

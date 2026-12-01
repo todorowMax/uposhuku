@@ -1,6 +1,6 @@
 // POST /api/admin/fee-debtors/:userId/adjust {amountKop, reason, totp} — ручне коригування комісії: додатна сума
 // збільшує борг, від'ємна зменшує. Грошове рішення: лише адміністратор, код другого фактора до запису й лист власнику.
-// Причину людина бачить у журналі на «Рахунку».
+// Причину людина бачить у журналі на екрані «Комісія платформи».
 
 import { problem, readJson } from "@/lib/api/problem";
 import { checkComment } from "@/lib/admin/decisions";
