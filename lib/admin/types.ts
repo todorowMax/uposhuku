@@ -116,3 +116,16 @@ export interface FeeDisputeView {
   /** Записана комісія за цим нарахуванням, копійки; null, поки в журналі її немає. */
   bookedKop: number | null;
 }
+
+/** Боржник комісії за фактом у списку модератора. Суми в копійках. */
+export interface FeeDebtorRow {
+  userId: string;
+  /** null для видаленого акаунта: його пошти ми не маємо. */
+  email: string | null;
+  name: string | null;
+  deleted: boolean;
+  balanceKop: number;
+  overdueKop: number;
+  /** ISO; null, коли весь борг під спором. */
+  dueAt: string | null;
+}

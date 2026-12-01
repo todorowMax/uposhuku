@@ -76,6 +76,14 @@ export const notifyFeeDecision = async (input: { dealNumber: string; decision: F
   );
 };
 
+/** Лист власнику про ручне коригування комісії. Без пошти боржника: його id, сума й хто записав. */
+export const notifyFeeAdjustment = async (input: { userId: string; amountKop: number; adminEmail: string }): Promise<void> => {
+  const emails = parseAdminEmails(readVar("ADMIN_EMAILS"));
+  if (emails.length === 0) return;
+  const { userId, amountKop, adminEmail } = input;
+  await sendAdminNotice(emails, "Коригування комісії", `Модератор ${adminEmail} записав коригування комісії ${amountKop} коп. користувачу ${userId}.`);
+};
+
 /** Лист власнику про зміну грошового чи крипто-прапорця: що, на який режим, хто. Списку пошт у листі немає. */
 export const notifyFeatureChange = async (input: { feature: string; mode: string; users: number; adminEmail: string }): Promise<void> => {
   const emails = parseAdminEmails(readVar("ADMIN_EMAILS"));

@@ -7,7 +7,9 @@ import { formatMoney, formatStamp, holdLeft, METHOD_LABEL, openFor } from "@/lib
 import { getAdmin } from "@/lib/server/admin";
 import { listDisputes, openComplaintItems, openFeeDisputeItems } from "@/lib/server/admin-repo";
 import { ComplaintList } from "@/components/admin/complaint-list";
+import { FeeDebtorList } from "@/components/admin/fee-debtor-list";
 import { FeeDisputeList } from "@/components/admin/fee-dispute-list";
+import { listFeeDebtors } from "@/lib/server/fee-debtors";
 
 export default async function AdminDisputesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   if (!(await getAdmin())) notFound();
@@ -17,6 +19,7 @@ export default async function AdminDisputesPage({ searchParams }: { searchParams
   const rows = tab === "resolved" ? resolved : open;
   const complaints = await openComplaintItems();
   const feeDisputes = await openFeeDisputeItems();
+  const debtors = tab === "fees" ? await listFeeDebtors() : [];
   const now = Date.now();
   return (
     <>
@@ -38,7 +41,12 @@ export default async function AdminDisputesPage({ searchParams }: { searchParams
       {tab === "complaints" ? (
         <ComplaintList items={complaints} />
       ) : tab === "fees" ? (
-        <FeeDisputeList items={feeDisputes} />
+        <div className="grid gap-3.5">
+          <h2 className="adm-h2">Спори щодо комісії</h2>
+          <FeeDisputeList items={feeDisputes} />
+          <h2 className="adm-h2">Боржники</h2>
+          <FeeDebtorList items={debtors} />
+        </div>
       ) : (
         <DisputeQueue rows={rows} empty={tab === "open" ? "Відкритих спорів немає." : "Розглянутих спорів ще немає."} now={now} />
       )}
