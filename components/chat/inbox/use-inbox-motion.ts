@@ -7,6 +7,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
+import { isDockedNow } from "@/lib/ui/chat-window";
 
 export type InboxSize = "compact" | "wide";
 
@@ -42,9 +43,10 @@ export const useInboxMotion = (open: boolean, setOpen: (open: boolean) => void) 
     };
   }, [open]);
 
-  // Компактне ↔ розгорнуте: вікно росте з поточного розміру, колонки проявляються.
+  // Компактне ↔ розгорнуте: вікно росте з поточного розміру, колонки проявляються. Поруч із панеллю угоди розмір
+  // міняється одразу: панель стає на нове місце тим самим кадром, і між половинами не зʼявляється щілина.
   const toggleSize = () => {
-    sizeFrom.current = panelRef.current?.getBoundingClientRect() ?? null;
+    sizeFrom.current = isDockedNow() ? null : (panelRef.current?.getBoundingClientRect() ?? null);
     setSize((current) => (current === "wide" ? "compact" : "wide"));
   };
   useLayoutEffect(() => {

@@ -38,14 +38,12 @@
 /*
   Панель угоди й чат (lib/ui/chat-window.ts, поріг 1100px той самий у DOCK_QUERY). Від 1100px, коли чат відкритий
   (data-chat="open"), це одне вікно: панель упритул ліворуч, між ними лише лінія, заокруглення й тінь тільки по
-  зовнішньому контуру (clip-path ріже тінь на шві). Вужче панель лягає на чат (позиція за замовчуванням вище), а
-  розгорнутий чат стискається, поки панель відкрита, тож кнопка «Розгорнути» ховається.
+  зовнішньому контуру (clip-path ріже тінь на шві). Розгорнутий чат росте разом із панеллю: вона лишається 420px
+  ліворуч, чат займає решту (не більше 1040px) на всю висоту, а коли йому лишається менше 720px, показує одну
+  колонку. Вужче 1100px панель лягає на чат (позиція за замовчуванням вище), і розгорнутий чат тоді стискається
+  (use-inbox.ts).
 */
 @media (min-width: 768px) {
-  .inbox-panel[data-docked] .inbox-expand {
-    display: none;
-  }
-
   /* Вмістом править .inbox-inner, а саме вікно не обрізає, щоб закладка виступала ліворуч. */
   .inbox-panel[data-size="compact"] {
     overflow: visible;
@@ -84,6 +82,33 @@
   .inbox-panel[data-docked] {
     border-radius: 0 var(--radius-window) var(--radius-window) 0;
     clip-path: inset(-80px -80px -80px 0);
+  }
+
+  .inbox-panel[data-docked][data-size="wide"] {
+    width: var(--chat-docked-wide-width);
+    container: chat / inline-size;
+  }
+
+  .ui-screen[data-desktop="panel"][data-chat="open"][data-chat-wide] {
+    right: calc(16px + var(--chat-docked-wide-width));
+    height: var(--chat-wide-height);
+  }
+}
+
+/* Поруч із панеллю чату тісно для двох колонок: як у компактному вікні, список або переписка. */
+@container chat (width < 720px) {
+  .inbox-panel[data-size="wide"][data-view="thread"] .inbox-side,
+  .inbox-panel[data-size="wide"][data-view="list"] .inbox-main {
+    display: none;
+  }
+
+  .inbox-panel[data-size="wide"] .inbox-side {
+    flex: 1;
+    border-right: 0;
+  }
+
+  .inbox-panel[data-size="wide"][data-view="thread"] .inbox-back {
+    display: grid;
   }
 }
 

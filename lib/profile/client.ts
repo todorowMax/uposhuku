@@ -7,7 +7,7 @@
 import { ApiError, problemError, sessionStore } from "@/lib/auth/client";
 import { setMyPerformer } from "@/lib/map/performers";
 import { forgetPlacement, loadPlacement } from "@/lib/placement/client";
-import { registerCustomAvatar } from "@/lib/map/portrait";
+import { NO_PORTRAIT, withPortrait } from "@/lib/map/portrait";
 import { createStore } from "@/lib/store";
 import { profileToPerformer } from "./to-performer";
 import type { Profile } from "./types";
@@ -54,8 +54,8 @@ export const syncMyMarker = async () => {
     setMyPerformer(null);
     return null;
   }
-  const avatarIndex = profile.photo ? await registerCustomAvatar(profile.photo) : 0;
-  const performer = profileToPerformer(profile, session.user.id, avatarIndex, placement.tier);
+  const draft = profileToPerformer(profile, session.user.id, NO_PORTRAIT, placement.tier);
+  const performer = draft && (await withPortrait(draft));
   setMyPerformer(performer);
   return performer;
 };

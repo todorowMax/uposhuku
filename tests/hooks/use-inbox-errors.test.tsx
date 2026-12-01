@@ -29,6 +29,8 @@ const flush = () =>
   });
 
 beforeEach(() => {
+  // Хук читає ширину вікна (панель угоди поруч чи поверх): jsdom matchMedia не має.
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
   client.fetchConversations.mockReset();
   client.openConversation.mockReset();
   sessionStore.set({ status: "user", user: { id: "u1", email: "u1@example.com" } as never });

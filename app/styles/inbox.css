@@ -49,8 +49,8 @@
 }
 
 .inbox-panel[data-size="wide"] {
-  width: min(1040px, calc(100vw - 32px));
-  height: calc(100dvh - 32px);
+  width: min(var(--chat-wide-width), calc(100vw - 32px));
+  height: var(--chat-wide-height);
 }
 
 @media (min-width: 768px) {
@@ -171,8 +171,11 @@
   transform: rotate(180deg);
 }
 
+/* «#номер · Деталі» завжди в один рядок: переноситься текст події поруч, а не чип. */
 .dm-chip {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   min-height: 28px;
   padding: 2px 8px;

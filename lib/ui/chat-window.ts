@@ -16,7 +16,10 @@ export const CHAT_SELECTOR = ".inbox-panel";
 /** Вікно чату відкрите (ставить `useInbox`). */
 export const chatOpenStore = createStore(false);
 
-/** Скільки панелей угоди відкрито на десктопі (ставить `Screen`): розгорнутий чат за цей час стискається. */
+/** Чат розгорнутий (ставить `useInbox`): панель поруч стає тієї самої висоти й відступає на його ширину. */
+export const chatWideStore = createStore(false);
+
+/** Скільки панелей угоди відкрито на десктопі (ставить `Screen`): вужче 1100px розгорнутий чат за цей час стискається. */
 export const panelCountStore = createStore(0);
 
 export namespace ChatWindowTypes {
@@ -36,6 +39,9 @@ export const screenDock = ({ desktop, wide, roomy, chatOpen }: ChatWindowTypes.I
   if (!chatOpen) return "alone";
   return roomy ? "docked" : "overlay";
 };
+
+/** Панель стоїть упритул до чату: тоді зміна розміру чату рухає обидва вікна одразу, без власного руху чату. */
+export const isDockedNow = (): boolean => panelCountStore.get() > 0 && window.matchMedia(DOCK_QUERY).matches;
 
 /** Лічильник відкритих панелей: +1 при відкритті, −1 при закритті, не нижче нуля. */
 export const bumpPanels = (delta: 1 | -1): void => {
