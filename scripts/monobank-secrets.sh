@@ -32,6 +32,14 @@ KIND=""
 CODE=""
 BODY=""
 
+# «Так» у будь-якій розкладці: «н» стоїть на клавіші «y», ще «д», «да», «так».
+is_yes() {
+  case "$1" in
+    y | Y | yes | н | Н | д | Д | да | Да | так | Так) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Прихований ввід. Повертає 1, якщо нічого не ввели чи це явно не токен.
 read_token() {
   TOKEN=""
@@ -102,7 +110,7 @@ fi
 
 if [[ "$MODE" == "production" ]]; then
   read -r -p "Це ПРОД (findlyfy.com). Продовжити? [y/N] " sure
-  [[ "$sure" == "y" || "$sure" == "Y" ]] || { echo "Скасовано."; exit 0; }
+  is_yes "$sure" || { echo "Скасовано."; exit 0; }
 fi
 
 wanted() {
@@ -110,7 +118,7 @@ wanted() {
   echo
   echo "$name: $hint"
   read -r -p "Оновити $name на $MODE? [y/N] " answer
-  [[ "$answer" == "y" || "$answer" == "Y" ]] || { echo "Пропущено."; return 1; }
+  is_yes "$answer" || { echo "Пропущено."; return 1; }
 }
 
 put_secret() {
