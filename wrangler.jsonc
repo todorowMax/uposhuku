@@ -42,10 +42,10 @@
         "CRYPTO_ESCROW_MODE": "on",
         "NBU_QR_MODE": "on",
         "FOREIGN_LINKS_MODE": "on",
-        // Комісія за фактом: на dev лише для пошт зі списку POSTPAID_FEE_USERS (його задають в /admin/features, у файл не пишемо).
-        "POSTPAID_FEE_MODE": "allowlist",
-        // Обмеження боржника: на dev лише для пошт зі списку FEE_RESTRICT_USERS (його задають в /admin/features).
-        "FEE_RESTRICT_MODE": "allowlist",
+        // Комісія за фактом і обмеження за прострочений борг: увімкнені для всіх, як на проді.
+        // Рядок у таблиці feature_flags (/admin/features) сильніший за ці змінні.
+        "POSTPAID_FEE_MODE": "on",
+        "FEE_RESTRICT_MODE": "on",
         // Телефон замовника через бота: на dev лише для пошт зі списку PHONE_VERIFY_USERS (його задають в /admin/features).
         "PHONE_VERIFY_MODE": "allowlist",
         // dev: шлемо в Telegram, навіть коли сайт відкритий, щоб бота можна було перевіряти двома акаунтами в одному браузері.
@@ -88,7 +88,12 @@
         // Стеля ескроу-угоди, USDT. На проді контракт розгортається з maxAmount 50 000 USDT, але сервер пускає 10 000.
         // Вище 10 000 піднімати лише після аудита контрактів (contracts/README.md). Типове 1000 у коді не міняти:
         // порожня або пропущена змінна не має піднімати ліміт.
-        "CRYPTO_MAX_DEAL_USDT": "10000"
+        "CRYPTO_MAX_DEAL_USDT": "10000",
+        // Комісія за фактом (5 % з прямих переказів) і обмеження за прострочений борг, увімкнені 01.12.2026.
+        // Вимкнення POSTPAID_FEE_MODE не зупиняє нарахування по вже створених угодах. Разом із увімкненням піднята
+        // LEGAL_VERSIONS.terms (lib/legal/config.ts): без розділу в умовах комісію не вмикати.
+        "POSTPAID_FEE_MODE": "on",
+        "FEE_RESTRICT_MODE": "on"
       },
       // Прод: окрема база й бакет. На проді вхід вимкнений, доки немає RESEND_API_KEY
       // (див. lib/server/mail.ts), а MAIL_MODE=dev тут не діє. Перед першим деплоєм:

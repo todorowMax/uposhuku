@@ -56,7 +56,7 @@ export const CUSTOMER_PROFILE_PRIVACY = "2026-12-01";
  * `UPDATED` нижче рахується від цих значень, а не навпаки, тож дата на сторінці й версія в базі не розійдуться.
  */
 export const LEGAL_VERSIONS = {
-  terms: "2026-11-13",
+  terms: "2026-12-01",
   privacy: "2026-12-01",
   offer: "2026-11-13",
   safeDealOffer: "2026-11-13",

@@ -97,9 +97,9 @@ describe("правові тексти", () => {
     expect(`${privacy}\n${terms}`).not.toMatch(/реквізит\S* (?:сервіс|платформа|ми) (?:не знає|не бачить|не зберігає)/i);
   });
 
-  it("дати оновлення: умови й оферти 13 листопада, політика 1 грудня 2026 року", () => {
-    for (const date of [UPDATED.terms, UPDATED.offer, UPDATED.safeDealOffer]) expect(date).toBe("13 листопада 2026 року");
-    expect(UPDATED.privacy).toBe("1 грудня 2026 року");
+  it("дати оновлення: оферти 13 листопада, умови й політика 1 грудня 2026 року", () => {
+    for (const date of [UPDATED.offer, UPDATED.safeDealOffer]) expect(date).toBe("13 листопада 2026 року");
+    for (const date of [UPDATED.terms, UPDATED.privacy]) expect(date).toBe("1 грудня 2026 року");
   });
 
   it("крипти немає в текстах, поки жоден крипто-прапорець не on; з ним з'являються розділ і попередження", () => {
