@@ -92,26 +92,30 @@ export const GroupPreviewPanel = ({ members, requests, listRef, onScroll, onOpen
           </li>
         ))}
       </ul>
-      {active && (
-        <div key={active.id} role="group" aria-label={`Коротко про ${active.name}`} className="group-preview-card">
-          <PerformerShortCard
-            performer={active}
-            cityName={CITIES.find((city) => city.id === active.cityId)?.name}
-            actions={
-              <>
-                <Button variant="quiet" onClick={() => onOpenPerson(active)}>
-                  <UserRound aria-hidden className="size-4" />
-                  Профіль
-                </Button>
-                {!active.mine && (
-                  <Button variant="offer" onClick={() => onWrite(active)}>
-                    <MessageSquareText aria-hidden className="size-4" />
-                    Написати
-                  </Button>
-                )}
-              </>
-            }
-          />
+      {members.length > 0 && (
+        <div className="group-preview-slot">
+          {active && (
+            <div key={active.id} role="group" aria-label={`Коротко про ${active.name}`} className="group-preview-card">
+              <PerformerShortCard
+                performer={active}
+                cityName={CITIES.find((city) => city.id === active.cityId)?.name}
+                actions={
+                  <>
+                    <Button variant="quiet" onClick={() => onOpenPerson(active)}>
+                      <UserRound aria-hidden className="size-4" />
+                      Профіль
+                    </Button>
+                    {!active.mine && (
+                      <Button variant="offer" onClick={() => onWrite(active)}>
+                        <MessageSquareText aria-hidden className="size-4" />
+                        Написати
+                      </Button>
+                    )}
+                  </>
+                }
+              />
+            </div>
+          )}
         </div>
       )}
     </>
