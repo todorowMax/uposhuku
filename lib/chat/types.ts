@@ -43,3 +43,5 @@ export interface ConversationDto {
 
 export const CHAT_TEXT_MAX = 4000;
 export const CHAT_PHOTOS_MAX = 5;
+/** Найбільша вага фото після стиснення в браузері; ту саму межу перевіряє сервер. */
+export const CHAT_PHOTO_MAX_BYTES = 600_000;

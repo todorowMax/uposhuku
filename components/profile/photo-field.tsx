@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Camera, Loader2, Trash2 } from "@/components/icons";
 import { isImageFile } from "@/lib/images/decode";
-import { resizeToSquareJpegDataUrl } from "@/lib/images/resize";
+import { compressSquareDataUrl } from "@/lib/images/compress";
 
 /** Відсікаємо заздалегідь неосяжне: RAW, панорами, знімки екрана 8K. */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
@@ -29,7 +29,7 @@ export function PhotoField({ value, name, onChange }: { value: string; name: str
     }
     setBusy(true);
     try {
-      onChange(await resizeToSquareJpegDataUrl(file));
+      onChange(await compressSquareDataUrl(file));
     } catch {
       setError("Не вдалося прочитати фото. Спробуйте інше.");
     } finally {

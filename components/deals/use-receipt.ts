@@ -8,7 +8,7 @@
 import { useRef, useState } from "react";
 import { callApi, loadDeals } from "@/lib/deals/client";
 import { uploadChatPhoto } from "@/lib/chat/client";
-import { compressForChat } from "@/lib/images/resize";
+import { compressForChat } from "@/lib/images/compress";
 import type { Deal } from "@/lib/deals/types";
 
 export const useReceipt = (deal: Pick<Deal, "id" | "requestId" | "conversationId">, stageId: string) => {

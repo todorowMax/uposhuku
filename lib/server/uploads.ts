@@ -5,6 +5,7 @@
 // випадковий UUID, тож їх можна кешувати назавжди.
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { CHAT_PHOTO_MAX_BYTES } from "@/lib/chat/types";
 import { logServer } from "@/lib/telemetry/log";
 
 export const PHOTO_MAX_BYTES = 300_000;
@@ -72,7 +73,7 @@ export const deleteByUrl = async (url: string, userId: string) => {
 
 // ───────────── фото в чаті (приватні) ─────────────
 
-export const CHAT_PHOTO_MAX_BYTES = 600_000;
+export { CHAT_PHOTO_MAX_BYTES };
 export const CHAT_PHOTOS_PER_MESSAGE = 5;
 /** Скільки фото вміщує одна розмова: далі лише нові за видалення старих, поки що просто стеля. */
 export const CHAT_PHOTOS_PER_CONVERSATION = 200;

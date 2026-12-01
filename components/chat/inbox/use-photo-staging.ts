@@ -7,7 +7,7 @@
 import { useRef, useState } from "react";
 import { uploadChatPhoto } from "@/lib/chat/client";
 import { CHAT_PHOTOS_MAX } from "@/lib/chat/types";
-import { compressForChat } from "@/lib/images/resize";
+import { compressForChat } from "@/lib/images/compress";
 
 /** Фото, додане до повідомлення, що ще не надіслано; id зʼявляється, коли воно вже на сервері. */
 export interface StagedPhoto {
@@ -20,6 +20,7 @@ export const usePhotoStaging = (conversationId: string) => {
   const [photos, setPhotos] = useState<StagedPhoto[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const removed = useRef(new Set<string>());
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -27,12 +28,20 @@ export const usePhotoStaging = (conversationId: string) => {
     const room = CHAT_PHOTOS_MAX - photos.length;
     for (const file of [...files].slice(0, Math.max(0, room))) {
       const tempId = `tmp_${crypto.randomUUID()}`;
+      // Фото зʼявляється ще до стиснення: на телефоні воно триває помітно, і доти надсилати нічого.
+      const picked = URL.createObjectURL(file);
+      setPhotos((current) => [...current, { tempId, preview: picked }]);
       try {
         const blob = await compressForChat(file);
-        setPhotos((current) => [...current, { tempId, preview: URL.createObjectURL(blob) }]);
+        // Прибране під час стиснення не вантажимо.
+        if (removed.current.has(tempId)) continue;
+        const preview = URL.createObjectURL(blob);
+        setPhotos((current) => current.map((photo) => (photo.tempId === tempId ? { ...photo, preview } : photo)));
+        URL.revokeObjectURL(picked);
         const uploaded = await uploadChatPhoto(conversationId, blob);
         setPhotos((current) => current.map((photo) => (photo.tempId === tempId ? { ...photo, id: uploaded.id } : photo)));
       } catch (reason) {
+        URL.revokeObjectURL(picked);
         setPhotos((current) => current.filter((photo) => photo.tempId !== tempId));
         setPhotoError(reason instanceof Error && reason.message ? reason.message : "Не вдалося додати фото.");
       }
@@ -42,6 +51,7 @@ export const usePhotoStaging = (conversationId: string) => {
   };
 
   const removePhoto = (tempId: string) => {
+    removed.current.add(tempId);
     setPhotos((current) => {
       const gone = current.find((photo) => photo.tempId === tempId);
       if (gone) URL.revokeObjectURL(gone.preview);

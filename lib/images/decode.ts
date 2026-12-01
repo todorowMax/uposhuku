@@ -58,6 +58,9 @@ export const isImageFile = async (file: File): Promise<boolean> => {
   );
 };
 
+/** Знімок з телефона лежить боком, а як його повернути, сказано в EXIF: застосовуємо це при читанні. */
+const BITMAP_OPTIONS: ImageBitmapOptions = { imageOrientation: "from-image" };
+
 const heicToJpegBlob = async (file: File): Promise<Blob> => {
   const { heicTo } = await import("heic-to");
   return heicTo({ blob: file, type: "image/jpeg", quality: 0.92 });
@@ -72,9 +75,9 @@ const heicToJpegBlob = async (file: File): Promise<Blob> => {
  */
 export const decodeImage = async (file: File): Promise<ImageBitmap> => {
   try {
-    return await createImageBitmap(file);
+    return await createImageBitmap(file, BITMAP_OPTIONS);
   } catch (cause) {
     if (!(await isHeicLike(file))) throw cause;
-    return createImageBitmap(await heicToJpegBlob(file));
+    return createImageBitmap(await heicToJpegBlob(file), BITMAP_OPTIONS);
   }
 };

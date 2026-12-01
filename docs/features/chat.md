@@ -12,16 +12,32 @@
 - Реальний час: `worker/index.ts` (вхід сокета), `worker/realtime.ts` (Durable Object), `lib/server/realtime.ts` (штовхає події з API), `lib/realtime/client.tsx` і `lib/realtime/types.ts` (браузер).
 - Сповіщення про повідомлення: `lib/telegram/notices.ts` (`messageNotice`), `lib/server/notify.ts`.
 - Положення вікон поруч із чатом: `lib/ui/chat-window.ts`.
-- Тести: `tests/unit/api-chat.test.ts`, `chat-cursor.test.ts`, `chat-links.test.ts`, `send-result.test.ts`, `hardening.test.ts` («довгий розмова»), `tests/hooks/use-remote-chat-earlier.test.tsx`, `use-inbox-errors.test.tsx`, `message-text.test.tsx`, `deal-row-gone.test.tsx`, `conversation-talked.test.ts`, `chat-unread.test.ts`, `chat-unread-label.test.ts`, `notify.test.ts`, `presence.test.ts`, `chat-window.test.ts`.
+- Фото: `components/chat/inbox/use-photo-staging.ts`, `lib/images/` (стиснення в браузері).
+- Тести: `tests/unit/api-chat.test.ts`, `chat-cursor.test.ts`, `chat-links.test.ts`, `send-result.test.ts`, `hardening.test.ts` («довгий розмова»), `tests/hooks/use-remote-chat-earlier.test.tsx`, `use-inbox-errors.test.tsx`, `message-text.test.tsx`, `deal-row-gone.test.tsx`, `conversation-talked.test.ts`, `chat-unread.test.ts`, `chat-unread-label.test.ts`, `notify.test.ts`, `presence.test.ts`, `chat-window.test.ts`, `image-inspect.test.ts`, `webp-wasm.test.ts`, `tests/hooks/image-compress.test.tsx`, `use-photo-staging.test.tsx`.
 
 ## Модель
 
 - Одна розмова на пару «замовник + виконавець» (`conversations`, пара унікальна за `customerUserId` і `performerId` виду `me-<userId>`). Угоди живуть усередині цієї розмови, окремих чатів на угоду немає.
 - Розмову створює `getOrCreateConversation`: з профілю виконавця (`POST /api/conversations {performerId}`), з відгуку на запит, з угоди. Писати можна лише опублікованому профілю іншого акаунта (`performerKnown`); демо-виконавці з сервером не розмовляють.
 - Повідомлення (`messages`): `from` це `customer` або `performer`, `kind` це `text` (репліка людини) або `system` (подія в стрічці: «Угоду запропоновано», «Відгук на…», «Замовник оновив запит»), `contextId` це id угоди чи запиту як мітка. `system`-рядки пише `addSystemMessage` й `noteRequestEdited`, їхні помилки не ламають дію, що їх викликала.
-- Фото (`chat_attachments`): браузер стискає файл до 600 КБ (`CHAT_PHOTO_MAX_BYTES`), до 5 фото в повідомленні (`CHAT_PHOTOS_MAX`), до 200 фото й 60 МБ на розмову, файл лежить в R2. Фото вантажиться окремо (`POST .../attachments`), потім прикріплюється через `attachmentIds`; `claimableAttachments` пропускає лише свої, з цієї розмови й ще не прикріплені. Не прикріплені понад добу прибираються при наступному завантаженні. Адреса фото віддається лише учасникам, кеш приватний.
+- Фото (`chat_attachments`): браузер стискає файл у WebP до 600 КБ (`CHAT_PHOTO_MAX_BYTES`, правила в розділі «Стиснення фото»), до 5 фото в повідомленні (`CHAT_PHOTOS_MAX`), до 200 фото й 60 МБ на розмову, файл лежить в R2. Фото вантажиться окремо (`POST .../attachments`), потім прикріплюється через `attachmentIds`; `claimableAttachments` пропускає лише свої, з цієї розмови й ще не прикріплені. Не прикріплені понад добу прибираються при наступному завантаженні. Адреса фото віддається лише учасникам, кеш приватний.
 - Текст до 4000 знаків (`CHAT_TEXT_MAX`): сервер довший за ліміт не обрізає, а відхиляє відповіддю 413 (після `trim`), клієнт не дає такий надіслати (лічильник «N з 4000» від 3600 знаків, понад ліміт кнопка вимкнена; `lib/chat/draft-limit.ts`), а на 413 показує окремий текст (`SEND_ERROR_TEXTS.tooLong`). Контакти (телефон, @нік, посилання на месенджери) чат не блокує, лише рахує в події `messageSent` (`mentionsContacts`). У публічних місцях (канал, сповіщення) контакти вирізає `stripContacts`.
 - Видалений співрозмовник (`otherSideGone`): писати й виставляти умови не можна, відповідь 409 «Акаунт видалено» (`OTHER_SIDE_GONE`). Рядок `users` у такого акаунта лишається «могилою», див. [account-deletion.md](account-deletion.md).
+
+## Стиснення фото
+
+`lib/images/compress.ts` це один шлях для фото в чаті, чека до етапу (`use-receipt.ts`) і фото профілю. Перевірка форматів і метаданих у `inspect.ts`, кодування в `webp.ts` і `webp-wasm.ts`. Заміри, на яких стоять числа, у [задачі](../tasks/2026-11-30-photo-webp-compression.md).
+
+- Кодувальник один для всіх браузерів: libwebp у WASM (`@jsquash/webp`, близько 350 КБ, вантажиться з першим фото окремим шматком). `canvas.toBlob` не годиться: Safari на запит WebP віддає PNG, а Chromium не кодує без втрат.
+- Скриншот чи графіка (PNG, GIF, WebP без втрат): без втрат у рідному розмірі (до 7,5 Мп і 8192 px по довгій стороні). Результат до 300 КБ береться одразу; важчий порівнюється зі стисненим із втратами (до 4 Мп, q85) і виграє, якщо влазить у 600 КБ і не важчий більш ніж у 1,5 раза.
+- Знімок (JPEG, HEIC, WebP із втратами): до 1600 px по довгій стороні, q88 з `sharp_yuv`. Не влізло в 600 КБ: q80, потім 1280 px і 1024 px.
+- Оригінал іде як є, лише коли він менший за результат, не потребує зменшення, має формат JPEG, PNG чи WebP і в ньому немає нічого, крім зображення й колірного профілю (`ImageInfo.clean`). EXIF, XMP, тексти PNG чи дописане в кінець файла означають перекодування, тож геолокація на сервер не йде.
+- Орієнтація з EXIF застосовується при читанні (`imageOrientation: "from-image"`), прозорість зберігається.
+- Анімація: чистий анімований WebP чи APNG до 600 КБ іде без змін. Важчий і кожен GIF стають першим кадром.
+- Кодувальник не завантажився: графіка йде в PNG, інакше JPEG на білому тлі; помилка пишеться в телеметрію (`webp_encoder_failed`).
+- Фото видно в композері ще під час стиснення, і доки воно не на сервері, «Надіслати» вимкнено; прибране під час стиснення не вантажиться.
+- Сервер нічого не перекодовує: перевіряє вагу й тип за першими байтами (`putChatPhoto`).
+- Фото профілю: квадрат 320 px, WebP q85, data URL у JSON профілю. Файли запиту (`request-files`) не перекодовуються: виконавцю потрібен оригінал.
 
 ## Список розмов
 

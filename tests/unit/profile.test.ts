@@ -88,7 +88,11 @@ describe("профіль виконавця", () => {
     expect(combineTags({ auto: ["a"], manual: ["a"], hidden: ["a"] })).toEqual(["a"]);
   });
 
-  it("відхиляє чужі посилання, не-JPEG фото й невідоме місто", () => {
+  it("приймає нове фото у WebP чи JPEG", () => {
+    for (const type of ["webp", "jpeg"]) expect(parseProfile({ ...complete(), photo: `data:image/${type};base64,UklGRg==` })).toMatchObject({ photo: `data:image/${type};base64,UklGRg==` });
+  });
+
+  it("відхиляє чужі посилання, чужий формат фото й невідоме місто", () => {
     const work = (url: string) => ({ ...complete(), works: [{ ...complete().works[0], url }] });
     expect(parseProfile(work("javascript:alert(1)"))).toMatch(/http/);
     expect(parseProfile({ ...complete(), photo: "data:image/svg+xml;base64,AAAA" })).toMatch(/JPEG/);

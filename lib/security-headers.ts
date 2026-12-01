@@ -19,7 +19,7 @@
 //  - WebSocket чату: той самий хост (wss:/ws:);
 //  - Turnstile на вході (components/auth/use-turnstile.ts): скрипт, iframe і запити з challenges.cloudflare.com
 //    (script-src, frame-src, connect-src);
-//  - heic-to (WASM у браузері): 'wasm-unsafe-eval'; Next вставляє inline-скрипти без nonce: 'unsafe-inline'.
+//  - heic-to і кодувальник WebP для Safari (WASM у браузері): 'wasm-unsafe-eval'; Next вставляє inline-скрипти без nonce: 'unsafe-inline'.
 
 export const CSP_REPORT_PATH = "/api/csp-report";
 
