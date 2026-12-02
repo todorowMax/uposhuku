@@ -13,12 +13,17 @@ export interface TgChat {
   id: number;
   type: "private" | "group" | "supergroup" | "channel";
   title?: string;
+  is_forum?: boolean;
+  active_usernames?: string[];
   username?: string;
 }
 
 export interface TgMessage {
   message_id: number;
   from?: TgUser;
+  sender_chat?: TgChat;
+  is_topic_message?: boolean;
+  message_thread_id?: number;
   chat: TgChat;
   date: number;
   text?: string;

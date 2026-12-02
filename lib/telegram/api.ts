@@ -63,6 +63,7 @@ export const callTelegram = async <T>(method: string, params: Record<string, unk
 
 export interface SendOptions extends CallOptions {
   keyboard?: ReplyMarkup;
+  threadId?: number;
   /** Без звуку: для нічних годин. */
   silent?: boolean;
   /** Не розгортати попередній перегляд посилання. */
@@ -77,6 +78,7 @@ export const sendMessage = (chatId: string | number, text: string, options: Send
       chat_id: chatId,
       text,
       parse_mode: "HTML",
+      ...(options.threadId === undefined ? {} : { message_thread_id: options.threadId }),
       ...(options.keyboard ? { reply_markup: options.keyboard } : {}),
       ...(options.silent ? { disable_notification: true } : {}),
       ...(options.noPreview !== false ? { link_preview_options: { is_disabled: true } } : {}),

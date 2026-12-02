@@ -5,7 +5,7 @@
 // (одноразовий, 15 хвилин) каже, чий це чат. Один Telegram — один акаунт.
 
 import { and, eq, gt, isNull, like, lt, ne } from "drizzle-orm";
-import { telegramLinkTokens, telegramLinks, telegramUpdates } from "@/db/schema";
+import { telegramLinkTokens, telegramLinks, telegramSupportUpdates, telegramUpdates } from "@/db/schema";
 import { sha256Hex } from "@/kit/telemetry/core";
 import { getDb } from "./db";
 
@@ -150,5 +150,6 @@ export const pruneTelegram = async (now = Date.now()): Promise<void> => {
   await db.batch([
     db.delete(telegramLinkTokens).where(lt(telegramLinkTokens.expiresAt, now - DAY_MS)),
     db.delete(telegramUpdates).where(lt(telegramUpdates.receivedAt, now - DAY_MS)),
+    db.delete(telegramSupportUpdates).where(lt(telegramSupportUpdates.claimedAt, now - DAY_MS)),
   ]);
 };

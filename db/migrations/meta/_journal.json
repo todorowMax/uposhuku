@@ -239,6 +239,13 @@
       "when": 1796152913543,
       "tag": "0033_chunky_ego",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796224612424,
+      "tag": "0034_perpetual_mathemanic",
+      "breakpoints": true
     }
   ]
 }

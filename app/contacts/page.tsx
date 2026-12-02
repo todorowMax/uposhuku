@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalDetails, LegalPage } from "@/components/legal/legal-page";
 import { CONTACT_EMAIL, OPERATOR, UPDATED } from "@/lib/legal/config";
+import { botLink, telegramConfig, telegramSupportConfig } from "@/lib/telegram/config";
 
 export const metadata: Metadata = {
   title: "Контакти · Findlyfy",
@@ -12,7 +13,8 @@ export const metadata: Metadata = {
 // Нижня навігація документів залежить від режиму безпечної угоди (змінні воркера), тож сторінка не статична.
 export const dynamic = "force-dynamic";
 
-export default function ContactsPage() {
+const ContactsPage = () => {
+  const supportLink = telegramSupportConfig() ? botLink(telegramConfig(), "support") : null;
   return (
     <LegalPage title="Контакти" updated={UPDATED.contacts}>
       <p>
@@ -27,6 +29,14 @@ export default function ContactsPage() {
           </a>
         </p>
       </section>
+      {supportLink && (
+        <section className="legal-section">
+          <h2>Підтримка в Telegram</h2>
+          <p>
+            <a href={supportLink} className="legal-link">Написати в підтримку</a>
+          </p>
+        </section>
+      )}
       <section className="legal-section">
         <h2>Хто надає сервіс</h2>
         <p><Link href="/pro-servis" className="legal-link">Як знайти виконавця або взяти задачу на Findlyfy</Link></p>
@@ -40,4 +50,6 @@ export default function ContactsPage() {
       />
     </LegalPage>
   );
-}
+};
+
+export default ContactsPage;

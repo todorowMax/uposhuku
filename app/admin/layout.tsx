@@ -18,11 +18,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!admin) notFound();
   return (
     <div className="adm-page">
-      <header className="adm-bar">
+      <header className="adm-bar flex-wrap">
         <Link href="/admin" className="adm-brand">
           Findlyfy <span>Модерація</span>
         </Link>
-        <div className="adm-bar-side">
+        <nav className="adm-bar-side flex-wrap" aria-label="Модерація">
           <span className="adm-who" title={admin.email}>
             {admin.email}
           </span>
@@ -38,10 +38,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/features" className="adm-bar-link">
             Функції
           </Link>
+          <Link href="/admin/errors" className="adm-bar-link">
+            Помилки
+          </Link>
           <Link href="/" className="adm-bar-link">
             На карту
           </Link>
-        </div>
+        </nav>
       </header>
       <main className="adm-main">{children}</main>
     </div>

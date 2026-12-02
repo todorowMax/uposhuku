@@ -20,6 +20,9 @@ TELEGRAM_BOT_TOKEN=
 # openssl rand -hex 32
 TELEGRAM_WEBHOOK_SECRET=
 TELEGRAM_BOT_USERNAME=
+# Приватна супергрупа з темами та список Telegram ID операторів через кому.
+TELEGRAM_SUPPORT_CHAT_ID=
+TELEGRAM_SUPPORT_OPERATOR_IDS=
 # Публічний канал запитів: id каналу (-100…) з'явиться в журналі, коли додасте бота адміном.
 TELEGRAM_CHANNEL_ID=
 CHANNEL_ENABLED=

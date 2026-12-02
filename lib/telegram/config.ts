@@ -43,3 +43,12 @@ export const telegramConfig = (): TelegramConfig => {
 /** Посилання на бота з параметром start: `t.me/<bot>?start=<токен>`. */
 export const botLink = (config: TelegramConfig, start?: string): string | null =>
   config.username ? `https://t.me/${config.username}${start ? `?start=${encodeURIComponent(start)}` : ""}` : null;
+
+export const telegramSupportConfig = () => {
+  const bot = telegramConfig();
+  const chat = text("TELEGRAM_SUPPORT_CHAT_ID") ?? "";
+  const ids = text("TELEGRAM_SUPPORT_OPERATOR_IDS")?.split(",").map((id) => id.trim()) ?? [];
+  if (!bot.enabled || !/^-[1-9]\d*$/.test(chat) || !Number.isSafeInteger(Number(chat))) return null;
+  if (!ids.length || ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) return null;
+  return { chatId: Number(chat), operatorIds: new Set(ids.map(Number)), username: bot.username };
+};

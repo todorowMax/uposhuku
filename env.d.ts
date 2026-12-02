@@ -23,6 +23,8 @@ interface CloudflareEnv {
   DEV_LOGIN_CODE?: string;
   /** Токен бота від @BotFather. Секрет. Без нього бот вимкнений. */
   TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_SUPPORT_CHAT_ID?: string;
+  TELEGRAM_SUPPORT_OPERATOR_IDS?: string;
   /** Секрет вебхука: Telegram шле його в заголовку, ми звіряємо. Секрет. */
   TELEGRAM_WEBHOOK_SECRET?: string;
   /** Username бота без @: для посилань t.me/<username>?start=… Не секрет. */

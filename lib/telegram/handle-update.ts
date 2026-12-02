@@ -1,6 +1,6 @@
 // lib/telegram/handle-update.ts
 //
-// Маршрутизація оновлень Telegram. Бот приватний: у групах мовчить.
+// Маршрутизація оновлень Telegram: особисті повідомлення та група підтримки.
 // Усе, що може піти не так, не кидає: вебхук має відповісти 200, інакше
 // Telegram повторюватиме оновлення.
 
@@ -11,8 +11,9 @@ import { pushUser } from "@/lib/server/realtime";
 import { normalizePhone } from "@/lib/phone/format";
 import { bindPhone, isPhoneRequiredById, phoneStatus } from "@/lib/server/phone-repo";
 import { answerCallbackQuery, editMessageText, sendMessage, TelegramError } from "./api";
-import { telegramConfig } from "./config";
-import { TEXTS, escapeHtml } from "./texts";
+import { telegramConfig, telegramSupportConfig } from "./config";
+import { handleSupportMessage } from "./support";
+import { SUPPORT_TEXTS, TEXTS, escapeHtml } from "./texts";
 import type { InlineKeyboard, ReplyKeyboard, ReplyMarkup, TgCallbackQuery, TgChatMemberUpdated, TgMessage, TgUpdate } from "./types";
 
 const siteKeyboard = (siteUrl: string, label: string = TEXTS.openSite, path = ""): InlineKeyboard => ({ inline_keyboard: [[{ text: label, url: `${siteUrl}${path}` }]] });
@@ -154,7 +155,7 @@ const onContact = async (message: TgMessage, contact: NonNullable<TgMessage["con
 };
 
 const onMessage = async (message: TgMessage) => {
-  // Бот для особистих сповіщень: у групах, супергрупах і каналах не відповідаємо.
+  // Команди сповіщень і підтвердження номера приймаємо лише в особистих чатах.
   if (message.chat.type !== "private") return;
   if (message.contact) return onContact(message, message.contact);
   const chatId = String(message.chat.id);
@@ -168,7 +169,7 @@ const onMessage = async (message: TgMessage) => {
     case "start":
       return onStart(message, parsed.arg);
     case "help":
-      return reply(chatId, TEXTS.help, siteKeyboard(config.siteUrl));
+      return reply(chatId, telegramSupportConfig() ? `${TEXTS.help}\n\n${SUPPORT_TEXTS.help}` : TEXTS.help, siteKeyboard(config.siteUrl));
     case "settings":
       return reply(chatId, (await linkByChat(chatId)) ? TEXTS.settings : TEXTS.notLinked, siteKeyboard(config.siteUrl, TEXTS.openSettings, "/?open=settings"));
     case "stop": {
@@ -209,7 +210,9 @@ const onMemberUpdate = async (update: TgChatMemberUpdated) => {
  */
 export const handleUpdate = async (update: TgUpdate): Promise<boolean> => {
   try {
-    if (update.message) await onMessage(update.message);
+    if (update.message) {
+      if (!(await handleSupportMessage(update.message, update.update_id))) await onMessage(update.message);
+    }
     else if (update.my_chat_member) await onMemberUpdate(update.my_chat_member);
     else if (update.callback_query) await onCallback(update.callback_query);
     return true;
