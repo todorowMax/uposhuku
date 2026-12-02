@@ -107,6 +107,6 @@ describe("політика конфіденційності про зв'язок
   it("каже, що бачить виконавець, і вимагає прийняти нову версію", () => {
     const visible = privacySections().find((section) => section.id === "visible")!;
     expect(visible.items.join("\n")).toContain("Якщо ваш профіль виконавця опубліковано, виконавець у розмові з вами бачить");
-    expect(pendingDocs({ terms: LEGAL_VERSIONS.terms, privacy: "2026-11-13" })).toEqual([{ doc: "privacy", version: "2026-12-01" }]);
+    expect(pendingDocs({ terms: LEGAL_VERSIONS.terms, privacy: "2026-11-13" })).toEqual([{ doc: "privacy", version: LEGAL_VERSIONS.privacy }]);
   });
 });

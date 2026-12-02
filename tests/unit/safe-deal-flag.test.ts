@@ -109,13 +109,15 @@ describe("видимість крипти в юридичних текстах",
     delete process.env.POSTPAID_FEE_USERS;
   });
 
-  it("legalFlags збирає обидва прапорці незалежно", async () => {
+  it("legalFlags збирає прапорці безпечної угоди й окремі способи оплати", async () => {
     delete process.env.SAFE_DEAL_MODE;
     process.env.CRYPTO_ESCROW_MODE = "on";
-    expect(await legalFlags()).toEqual({ safeDeal: false, crypto: true, phone: false, postpaid: false });
+    expect(await legalFlags()).toMatchObject({
+      safeDeal: false, crypto: true, cryptoProof: false, cryptoWallet: false, cryptoEscrow: true,
+    });
     process.env.SAFE_DEAL_MODE = "on";
     delete process.env.CRYPTO_ESCROW_MODE;
-    expect(await legalFlags()).toEqual({ safeDeal: true, crypto: false, phone: false, postpaid: false });
+    expect(await legalFlags()).toMatchObject({ safeDeal: true, crypto: false, cryptoEscrow: false, phone: false, postpaid: false });
     delete process.env.SAFE_DEAL_MODE;
   });
 });

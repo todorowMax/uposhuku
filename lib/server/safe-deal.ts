@@ -5,7 +5,7 @@
 
 import type { FeatureMode } from "@/lib/features/flags";
 import type { LegalFlags } from "@/lib/legal/types";
-import { featureEnabledFor, featureMode } from "./features";
+import { featureEnabledFor, featureMode, featuresFor } from "./features";
 
 export const safeDealMode = (): Promise<FeatureMode> => featureMode("safe_deal");
 
@@ -29,6 +29,11 @@ export const postpaidPublic = async (): Promise<boolean> => (await featureMode("
 
 /** Що з функцій показувати в умовах і політиці. */
 export const legalFlags = async (): Promise<LegalFlags> => {
-  const [safeDeal, crypto, phone, postpaid] = await Promise.all([safeDealPublic(), cryptoPublic(), phonePublic(), postpaidPublic()]);
-  return { safeDeal, crypto, phone, postpaid };
+  const features = await featuresFor(null);
+  const { crypto_proof: cryptoProof, crypto_wallet: cryptoWallet, crypto_escrow: cryptoEscrow } = features;
+  return {
+    safeDeal: features.safe_deal, crypto: cryptoProof || cryptoWallet || cryptoEscrow,
+    phone: features.phone_verify, postpaid: features.postpaid_fee, cryptoProof, cryptoWallet, cryptoEscrow,
+    nbuQr: features.nbu_qr, foreignLinks: features.foreign_links, feeRestrict: features.fee_restrict,
+  };
 };

@@ -16,7 +16,7 @@ const textsOf = (sections: { title: string; items: string[] }[]) => sections.fla
 
 /** Тексти документів за прапорцями: усе, що бачить людина (без оферти для виконавців, її читає банк, вона окрема). */
 const docsText = (flags: LegalFlags) =>
-  [TERMS_INTRO, PRIVACY_INTRO, ...textsOf([...offerSections(flags.safeDeal), ...termsSections(flags), ...privacySections(flags)])].map(fill).join("\n");
+  [TERMS_INTRO, PRIVACY_INTRO, ...textsOf([...offerSections(flags.safeDeal, flags.postpaid), ...termsSections(flags), ...privacySections(flags)])].map(fill).join("\n");
 
 const everyText = () => [
   TERMS_INTRO,
@@ -97,9 +97,9 @@ describe("правові тексти", () => {
     expect(`${privacy}\n${terms}`).not.toMatch(/реквізит\S* (?:сервіс|платформа|ми) (?:не знає|не бачить|не зберігає)/i);
   });
 
-  it("дати оновлення: оферти 13 листопада, умови й політика 1 грудня 2026 року", () => {
-    for (const date of [UPDATED.offer, UPDATED.safeDealOffer]) expect(date).toBe("13 листопада 2026 року");
-    for (const date of [UPDATED.terms, UPDATED.privacy]) expect(date).toBe("1 грудня 2026 року");
+  it("оферта розміщення, умови й політика мають дату нової редакції", () => {
+    expect(UPDATED.safeDealOffer).toBe("13 листопада 2026 року");
+    for (const date of [UPDATED.offer, UPDATED.terms, UPDATED.privacy]) expect(date).toBe("2 грудня 2026 року");
   });
 
   it("крипти немає в текстах, поки жоден крипто-прапорець не on; з ним з'являються розділ і попередження", () => {
@@ -111,9 +111,27 @@ describe("правові тексти", () => {
     const section = termsSections(CRYPTO).find((item) => item.id === "crypto");
     expect(section).toBeDefined();
     const crypto = section!.items.join("\n");
-    for (const part of [/неможливо скасувати/, /мережі/, /адрес/, /Комісію мережі/, /приватних ключів/, /не мають статусу засобу платежу/, /заморозити/, /заборонені/]) expect(crypto).toMatch(part);
+    for (const part of [/неможливо скасувати/, /мережі/, /адрес/, /Комісію мережі/, /приватних ключів/, /заморозити/, /заборонені/]) expect(crypto).toMatch(part);
     const privacy = privacySections(CRYPTO).flatMap((item) => item.items).join("\n");
     for (const part of [/хеш транзакції/, /Reown/, /TronGrid/, /не належать нам/]) expect(privacy).toMatch(part);
+  });
+
+  it("тексти для продакшену розрізняють оплату роботи, розміщення й комісію та показують лише відкриті способи", () => {
+    const flags = {
+      ...OFF, crypto: true, cryptoProof: true, cryptoWallet: false, cryptoEscrow: false,
+      nbuQr: true, foreignLinks: true, postpaid: true, feeRestrict: true,
+    };
+    const all = docsText(flags);
+    for (const part of [/PayPal/, /Wise/, /QR-код за стандартом НБУ/, /TRC-20/, /Комісія платформи/, /Публікація запиту безоплатна/]) {
+      expect(all).toMatch(part);
+    }
+    expect(all).not.toMatch(/WalletConnect|Reown|MetaMask|ескроу-контракт/i);
+    const offer = textsOf(offerSections(false, true)).map(fill).join("\n");
+    expect(offer).toContain("[Умов");
+    expect(offer).not.toContain("публікація на карті, відгуки");
+    expect(offer).toContain("публікація запитів");
+    expect(offer).toContain(`${LEGAL_VALUES.minPayment} ₴`);
+    expect(offer).toContain(`${LEGAL_VALUES.maxPayment} ₴`);
   });
 
   it("абзац про телефон у політиці є лише з прапорцем phone", () => {

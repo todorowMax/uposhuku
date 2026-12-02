@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalDetails, LegalPage, LegalSections } from "@/components/legal/legal-page";
 import { CONTACT_EMAIL, OPERATOR, UPDATED } from "@/lib/legal/config";
 import { offerSections } from "@/lib/legal/offer";
-import { safeDealPublic } from "@/lib/server/safe-deal";
+import { postpaidPublic, safeDealPublic } from "@/lib/server/safe-deal";
 import { numbered } from "@/lib/legal/types";
 
 export const metadata: Metadata = {
@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const OfferPage = async () => {
-  const sections = numbered(offerSections(await safeDealPublic()));
+  const [safeDeal, postpaid] = await Promise.all([safeDealPublic(), postpaidPublic()]);
+  const sections = numbered(offerSections(safeDeal, postpaid));
   return (
     <LegalPage title="Публічна оферта" updated={UPDATED.offer}>
       <p className="font-semibold text-ink">Договір про надання послуги розміщення профілю на карті</p>

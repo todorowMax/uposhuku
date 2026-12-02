@@ -12,14 +12,19 @@ export interface LegalSectionData {
  * Що з функцій публічно ввімкнено (режим `on`): лише про них пишемо в умовах і політиці.
  * `safeDeal`: безпечна угода; `crypto`: будь-який із `crypto_proof`, `crypto_wallet`, `crypto_escrow`;
  * `phone`: підтвердження телефона замовника (`phone_verify`); `postpaid`: комісія за фактом з прямих переказів
- * (`postpaid_fee`).
- * PayPal і Wise (`foreign_links`) у публічних текстах не згадуємо взагалі.
+ * (`postpaid_fee`). Окремі прапорці визначають, які способи оплати й обмеження описуємо.
  */
 export interface LegalFlags {
   safeDeal: boolean;
   crypto: boolean;
   phone: boolean;
   postpaid: boolean;
+  cryptoProof?: boolean;
+  cryptoWallet?: boolean;
+  cryptoEscrow?: boolean;
+  foreignLinks?: boolean;
+  nbuQr?: boolean;
+  feeRestrict?: boolean;
 }
 
 export const NO_LEGAL_FLAGS: LegalFlags = { safeDeal: false, crypto: false, phone: false, postpaid: false };

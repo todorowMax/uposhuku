@@ -252,12 +252,20 @@ describe("грошові дії без прийнятих умов: 409 legal_re
   });
 
   it("нова версія умов знову закриває гроші для того, хто приймав стару", async () => {
-    const id = await termsOnly("bump");
+    const id = await bare("bump");
+    const previous = { ...LEGAL_VERSIONS, terms: "2026-12-01", privacy: "2026-12-01" };
+    await recordAcceptance({ userId: id, docs: REQUIRED_DOCS, versions: previous });
     as(id);
-    await getDb().update(legalAcceptances).set({ version: "2020-01-01" }).where(eq(legalAcceptances.userId, id));
     const response = await REVIEW(post({ dealId: "x", stars: 5 }));
     expect(response.status).toBe(409);
     expect(await code(response)).toBe("legal_reaccept_required");
+    const pending = [
+      { doc: "terms", version: "2026-12-02" },
+      { doc: "privacy", version: "2026-12-02" },
+    ];
+    expect(await (await STATUS(new Request(`${ORIGIN}/x`))).json()).toMatchObject({ pending });
+    expect((await ACCEPT(post({ docs: pending }))).status).toBe(200);
+    expect(await pendingFor(id)).toEqual([]);
   });
 });
 
