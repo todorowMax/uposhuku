@@ -17,7 +17,7 @@ const AdminTeamPage = async ({ searchParams }: Props) => {
     <div className="grid gap-5">
       <header>
         <h1 className="adm-title">Профілі команди</h1>
-        <p className="adm-muted">Опублікований профіль видно на карті з підписом «Команда Findlyfy».</p>
+        <p className="adm-muted">На карті видно назву опублікованого профілю.</p>
         <Link className="adm-bar-link" href="/admin/team/inbox">Усі чати команди</Link>
       </header>
       {people.length === 0 ? <p className="adm-empty">Профілів команди ще немає.</p> : (
