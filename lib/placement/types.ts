@@ -37,6 +37,7 @@ export interface PendingPlacementInvoice {
 export interface PlacementOverview {
   placement: Placement;
   pendingInvoice: PendingPlacementInvoice | null;
+  offerVersion: string;
 }
 
 /** Статуси рахунку від банку; фінальні: success, failure, expired, reversed. */

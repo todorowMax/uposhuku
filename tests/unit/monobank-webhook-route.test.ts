@@ -7,6 +7,7 @@ vi.mock("@/lib/server/placement-paid", () => ({ announcePlacementPaid: announce 
 vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), serverEvent: vi.fn() }));
 
 import { POST } from "@/app/api/monobank/webhook/route";
+import { LEGAL_VERSIONS } from "@/lib/legal/config";
 import { createPlacementInvoice } from "@/lib/server/placement-invoice-repo";
 import { getPlacement } from "@/lib/server/placement-repo";
 import { makeUser, useTestD1 } from "../helpers/d1";
@@ -16,7 +17,9 @@ let ctx: Awaited<ReturnType<typeof useTestD1>>;
 beforeAll(async () => {
   ctx = await useTestD1();
   await makeUser(ctx.db, "hook-user");
-  await createPlacementInvoice({ id: "pin_hook", userId: "hook-user", invoiceId: "inv-hook", amount: 100 }, 1_000);
+  await createPlacementInvoice({
+    id: "pin_hook", userId: "hook-user", invoiceId: "inv-hook", amount: 100, offerVersion: LEGAL_VERSIONS.offer, offerAcceptedAt: 900,
+  }, 1_000);
 });
 afterAll(async () => {
   await ctx.close();

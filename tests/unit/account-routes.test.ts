@@ -15,7 +15,8 @@ import { eq } from "drizzle-orm";
 import { GET as EXPORT } from "@/app/api/account/export/route";
 import { GET as STATUS, POST as DELETE } from "@/app/api/account/delete/route";
 import { POST as SEND_CODE } from "@/app/api/account/delete/code/route";
-import { feeEntries, feeInvoices, users } from "@/db/schema";
+import { feeEntries, feeInvoices, placementInvoices, users } from "@/db/schema";
+import { LEGAL_VERSIONS } from "@/lib/legal/config";
 import { emptyProfile } from "@/lib/profile/types";
 import { getDb } from "@/lib/server/db";
 import { saveProfile } from "@/lib/server/profile-repo";
@@ -94,6 +95,27 @@ describe("GET /api/account/export", () => {
       disputes: [],
     });
     for (const forbidden of ["777000", "888000", "ar-alien-deal", "bank-alien", "bank-secret-mine", "moderator@example.com"]) expect(text, forbidden).not.toContain(forbidden);
+  });
+
+  it("додає згоду з офертою до власного рахунку, якщо її записано", async () => {
+    const recorded = Date.parse("2026-12-02T12:00:00Z");
+    const invoice = { status: "created", createdAt: recorded + 100, updatedAt: recorded + 100 };
+    const consent = { offerVersion: LEGAL_VERSIONS.offer, offerAcceptedAt: recorded };
+    await getDb().insert(placementInvoices).values([
+      { ...invoice, ...consent, id: "ar-place-current", userId: "ar-fee", invoiceId: "place-bank-current", amount: 150 },
+      { ...invoice, id: "ar-place-legacy", userId: "ar-fee", invoiceId: "place-bank-legacy", amount: 100 },
+      { ...invoice, ...consent, id: "ar-place-other", userId: "ar-fee-other", invoiceId: "place-bank-other", amount: 450 },
+    ]);
+    as("ar-fee");
+    const text = await (await EXPORT(request("/api/account/export"))).text();
+    const data = JSON.parse(text) as { placementPayments: unknown[] };
+    const at = "2026-12-02T12:00:00.100Z";
+    expect(data.placementPayments).toHaveLength(2);
+    expect(data.placementPayments).toEqual(expect.arrayContaining([
+      { kind: "invoice", amount: 150, status: "created", at, offerAcceptance: { version: LEGAL_VERSIONS.offer, at: "2026-12-02T12:00:00.000Z" } },
+      { kind: "invoice", amount: 100, status: "created", at },
+    ]));
+    expect(text).not.toContain("place-bank-");
   });
 
   it("не більше трьох виписок на годину", async () => {

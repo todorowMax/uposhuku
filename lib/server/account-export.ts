@@ -95,7 +95,18 @@ export const buildAccountExport = async (userId: string, now = Date.now()): Prom
     complaints: complaintRows.map((row) => ({ id: row.id, dealId: row.dealId, stageId: row.stageId, reason: row.reason, text: row.text, status: row.status, createdAt: iso(row.createdAt), closedAt: iso(row.closedAt), closeComment: row.closeComment })),
     requisites: { methods: requisites.current, pendingChange: requisites.pending, unavailable: requisites.unavailable },
     payoutAccount: payout,
-    placementPayments: [...paymentRows.map((row) => ({ kind: "payment", amount: row.amount, at: iso(row.createdAt) })), ...invoiceRows.map((row) => ({ kind: "invoice", amount: row.amount, status: row.status, at: iso(row.createdAt) }))],
+    placementPayments: [
+      ...paymentRows.map((row) => ({ kind: "payment", amount: row.amount, at: iso(row.createdAt) })),
+      ...invoiceRows.map((row) => ({
+        kind: "invoice",
+        amount: row.amount,
+        status: row.status,
+        at: iso(row.createdAt),
+        ...(row.offerVersion && row.offerAcceptedAt !== null
+          ? { offerAcceptance: { version: row.offerVersion, at: iso(row.offerAcceptedAt) } }
+          : {}),
+      })),
+    ],
     platformFee,
     legalAcceptances: acceptanceRows.map((row) => ({ doc: row.doc, version: row.version, source: row.source, at: iso(row.acceptedAt) })),
     notificationSettings: prefs,

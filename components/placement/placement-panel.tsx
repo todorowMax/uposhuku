@@ -127,6 +127,17 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
   }
 
   if (step === "checkout" || step === "processing") {
+    if (!flow.offerVersion) {
+      return (
+        <PlacementShell
+          title="Оплата"
+          action={back("До рівнів", toTiers)}
+          footer={<Button className="w-full" onClick={flow.retryOverview}>Спробувати ще раз</Button>}
+        >
+          <p role="alert" className="auth-lead">Не вдалося завантажити чинну редакцію оферти. Спробуйте ще раз.</p>
+        </PlacementShell>
+      );
+    }
     const processing = step === "processing";
     return (
       <PlacementShell
@@ -139,7 +150,10 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
           </Button>
         }
       >
-        <PlacementCheckout amount={amount} tierAfter={flow.tierAfter} agreed={flow.agreed} processing={processing} onAgree={flow.setAgreed} />
+        <PlacementCheckout
+          amount={amount} tierAfter={flow.tierAfter} agreed={flow.agreed} processing={processing}
+          offerVersion={flow.offerVersion} offerChanged={flow.offerChanged} onAgree={flow.setAgreed}
+        />
       </PlacementShell>
     );
   }

@@ -41,11 +41,24 @@ export interface NewPlacementInvoice {
   userId: string;
   amount: number;
   invoiceId: string;
+  offerVersion: string;
+  offerAcceptedAt: number;
 }
 
 /** Записує рахунок, який створили в банку. Початковий статус «created»: далі його міняє вебхук. */
 export const createPlacementInvoice = async (input: NewPlacementInvoice, now = Date.now()): Promise<PlacementInvoice> => {
-  const row = { id: input.id, userId: input.userId, invoiceId: input.invoiceId, amount: input.amount, status: "created", modifiedDate: null, createdAt: now, updatedAt: now };
+  const row = {
+    id: input.id,
+    userId: input.userId,
+    invoiceId: input.invoiceId,
+    amount: input.amount,
+    offerVersion: input.offerVersion,
+    offerAcceptedAt: input.offerAcceptedAt,
+    status: "created",
+    modifiedDate: null,
+    createdAt: now,
+    updatedAt: now,
+  };
   await getDb().insert(placementInvoices).values(row);
   return toInvoice(row);
 };

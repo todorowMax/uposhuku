@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LEGAL_VERSIONS } from "@/lib/legal/config";
 import type { InvoiceStatusResponse } from "@/lib/monobank/client";
 import { applyInvoiceStatus, createPlacementInvoice, getPendingPlacementInvoice, getPlacementInvoice } from "@/lib/server/placement-invoice-repo";
 import { getPlacement } from "@/lib/server/placement-repo";
@@ -15,11 +16,14 @@ afterAll(async () => {
 });
 
 const status = (invoiceId: string, state: InvoiceStatusResponse["status"], modifiedDate: string): InvoiceStatusResponse => ({ invoiceId, status: state, amount: 10_000, modifiedDate });
-const open = (id: string, userId: string, invoiceId: string) => createPlacementInvoice({ id, userId, invoiceId, amount: 100 }, 1_000);
+const acceptance = { offerVersion: LEGAL_VERSIONS.offer, offerAcceptedAt: 900 };
+const open = (id: string, userId: string, invoiceId: string) => createPlacementInvoice({ id, userId, invoiceId, amount: 100, ...acceptance }, 1_000);
 
 describe("рахунки за розміщення", () => {
   it("success зараховує оплату один раз, повтор і новіша копія success нічого не додають", async () => {
     await open("pin_a", "pi-a", "inv-a");
+    const row = await ctx.db.prepare("select offer_version, offer_accepted_at, created_at from placement_invoices where id = ?").bind("pin_a").first();
+    expect(row).toEqual({ offer_version: acceptance.offerVersion, offer_accepted_at: 900, created_at: 1_000 });
     expect(await applyInvoiceStatus(status("inv-a", "success", "2026-11-03T10:00:00Z"), 2_000)).toEqual({ credited: true, userId: "pi-a", amount: 100 });
     expect(await applyInvoiceStatus(status("inv-a", "success", "2026-11-03T10:00:00Z"), 2_100)).toMatchObject({ credited: false });
     expect(await applyInvoiceStatus(status("inv-a", "success", "2026-11-03T10:00:05Z"), 2_200)).toMatchObject({ credited: false });
@@ -72,13 +76,19 @@ describe("рахунки за розміщення", () => {
     expect((await getPlacement("pi-d")).total).toBe(0);
   });
 
-  it("повернення (reversed) знімає зараховану оплату", async () => {
-    await open("pin_r", "pi-r", "inv-r");
+  it("старий рахунок без згоди зараховується і повертається", async () => {
+    await ctx.db
+      .prepare("insert into placement_invoices (id, user_id, invoice_id, amount, status, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?)")
+      .bind("pin_r", "pi-r", "inv-r", 100, "created", 1_000, 1_000)
+      .run();
+    expect(await getPlacementInvoice("pin_r", "pi-r")).toMatchObject({ status: "created", amount: 100 });
     await applyInvoiceStatus(status("inv-r", "success", "2026-11-03T10:00:00Z"), 2_000);
     expect((await getPlacement("pi-r")).total).toBe(100);
     expect(await applyInvoiceStatus(status("inv-r", "reversed", "2026-11-04T10:00:00Z"), 3_000)).toMatchObject({ credited: false });
     expect((await getPlacement("pi-r")).total).toBe(0);
     expect((await getPlacementInvoice("pin_r", "pi-r"))?.status).toBe("reversed");
+    const row = await ctx.db.prepare("select offer_version, offer_accepted_at from placement_invoices where id = ?").bind("pin_r").first();
+    expect(row).toEqual({ offer_version: null, offer_accepted_at: null });
   });
 
   it("рахунок бачить лише власник", async () => {
@@ -89,8 +99,8 @@ describe("рахунки за розміщення", () => {
 
   it("показує власнику останній рахунок в обробці й лише його id та суму", async () => {
     await open("pin_pending_old", "pi-owner", "inv-pending-old");
-    await createPlacementInvoice({ id: "pin_pending_new", userId: "pi-owner", invoiceId: "inv-pending-new", amount: 120 }, 2_000);
-    await createPlacementInvoice({ id: "pin_created", userId: "pi-owner", invoiceId: "inv-created", amount: 130 }, 3_000);
+    await createPlacementInvoice({ id: "pin_pending_new", userId: "pi-owner", invoiceId: "inv-pending-new", amount: 120, ...acceptance }, 2_000);
+    await createPlacementInvoice({ id: "pin_created", userId: "pi-owner", invoiceId: "inv-created", amount: 130, ...acceptance }, 3_000);
     await applyInvoiceStatus(status("inv-pending-old", "processing", "2026-11-03T10:00:00Z"));
     await applyInvoiceStatus(status("inv-pending-new", "processing", "2026-11-03T10:00:10Z"));
 

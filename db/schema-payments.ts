@@ -104,6 +104,8 @@ export const placementInvoices = sqliteTable(
     modifiedDate: text("modified_date"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
+    offerVersion: text("offer_version"),
+    offerAcceptedAt: integer("offer_accepted_at"),
   },
   (table) => [uniqueIndex("placement_invoices_invoice_idx").on(table.invoiceId), index("placement_invoices_user_idx").on(table.userId)],
 );
