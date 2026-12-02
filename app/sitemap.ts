@@ -14,7 +14,7 @@ import { catalogPath } from "@/lib/seo/catalog";
 // Профілі беремо з бази під час запиту.
 export const dynamic = "force-dynamic";
 
-const PAGES = ["/", "/pro-servis", "/offer", "/legal/terms", "/legal/privacy", "/contacts"];
+const PAGES = ["/", "/offer", "/legal/terms", "/legal/privacy", "/contacts"];
 
 const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
   const site = siteUrl();
