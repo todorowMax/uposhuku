@@ -12,6 +12,8 @@ export interface ChatMessageDto {
   kind?: "text" | "system";
   /** Про що: id угоди чи запиту. Лише мітка, розмова спільна. */
   contextId?: string;
+  /** Репліку надіслала команда Findlyfy. Особа адміністратора у відкритий DTO не потрапляє. */
+  teamReply?: true;
   /** Фото до повідомлення; адреса віддається лише учасникам розмови. */
   attachments?: { id: string; url: string }[];
 }
@@ -26,6 +28,7 @@ export interface ConversationDto {
     name: string;
     photo?: string;
     specialty?: string;
+    managed?: true;
     /** Замовник без імені: у списку й шапці замість «Замовник» показуємо назву запиту. */
     nameless?: boolean;
     /** Замовник сам виконавець з опублікованим профілем: id профілю (`me-<userId>`) і спеціальність. */

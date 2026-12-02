@@ -15,6 +15,7 @@ import { CUSTOMER_PROFILE_PRIVACY } from "@/lib/legal/config";
 import { newId } from "@/lib/ids";
 import { getDb, inChunks } from "./db";
 import { acceptedSince } from "./legal-repo";
+import { managedTiers } from "./managed-performer-status";
 import { getProfile, getProfileCards, type ProfileCard } from "./profile-repo";
 import { pushUser } from "./realtime";
 import { CHAT_PHOTOS_PER_CONVERSATION, CHAT_PHOTO_BYTES_PER_CONVERSATION, getBucket, putChatPhoto } from "./uploads";
@@ -30,6 +31,7 @@ const toMessage = (row: typeof messages.$inferSelect, attachments: { id: string 
   at: new Date(row.createdAt).toISOString(),
   ...(row.kind === "system" ? { kind: "system" as const } : {}),
   ...(row.contextId ? { contextId: row.contextId } : {}),
+  ...(row.teamActorUserId ? { teamReply: true as const } : {}),
   ...(attachments.length ? { attachments: attachments.map((item) => ({ id: item.id, url: attachmentUrl(row.conversationId, item.id) })) } : {}),
 });
 
@@ -115,10 +117,10 @@ export const listMessagesPage = async (conversationId: string, opts: { since?: n
 /** Лише повідомлення: перше завантаження чи опитування від мітки (див. `listMessagesPage`). */
 export const listMessages = async (conversationId: string, sinceMs = 0): Promise<ChatMessageDto[]> => (await listMessagesPage(conversationId, { since: sinceMs })).messages;
 
-export const addMessage = async (conversationId: string, from: "customer" | "performer", text: string, extra: { kind?: "text" | "system"; contextId?: string; attachmentIds?: string[] } = {}): Promise<ChatMessageDto> => {
+export const addMessage = async (conversationId: string, from: "customer" | "performer", text: string, extra: { kind?: "text" | "system"; contextId?: string; attachmentIds?: string[]; teamActorUserId?: string } = {}): Promise<ChatMessageDto> => {
   const db = getDb();
   const now = Date.now();
-  const row = { id: `msg_${crypto.randomUUID().slice(0, 10)}`, conversationId, from, text, kind: extra.kind ?? "text", contextId: extra.contextId ?? null, createdAt: now };
+  const row = { id: `msg_${crypto.randomUUID().slice(0, 10)}`, conversationId, from, text, kind: extra.kind ?? "text", contextId: extra.contextId ?? null, teamActorUserId: extra.teamActorUserId ?? null, createdAt: now };
   const ids = extra.attachmentIds ?? [];
   await db.batch([
     db.insert(messages).values(row),
@@ -256,7 +258,7 @@ export const listConversations = async (userId: string): Promise<ConversationDto
   const asPerformer = rows.filter((row) => row.performerUserId === userId);
   const customerIds = [...new Set(asPerformer.map((row) => row.customerUserId))];
   const performerUserIds = [...new Set(asCustomer.flatMap((row) => (row.performerUserId ? [row.performerUserId] : [])))];
-  const [lastById, lastHumanById, talked, unreadById, mine, people, cards, linkable, offersAsCustomer, offersAsPerformer] = await Promise.all([
+  const [lastById, lastHumanById, talked, unreadById, mine, people, cards, linkable, offersAsCustomer, offersAsPerformer, team] = await Promise.all([
     lastMessages(rows.map((row) => row.id)),
     lastMessages(rows.map((row) => row.id), true),
     talkedIn(rows.map((row) => row.id)),
@@ -267,6 +269,7 @@ export const listConversations = async (userId: string): Promise<ConversationDto
     acceptedSince(customerIds, "privacy", CUSTOMER_PROFILE_PRIVACY),
     latestOffers((chunk) => and(eq(requests.userId, userId), inArray(responses.performerUserId, chunk)), performerUserIds),
     latestOffers((chunk) => and(eq(responses.performerUserId, userId), inArray(requests.userId, chunk)), customerIds),
+    performerUserIds.length ? managedTiers() : null,
   ]);
   const liveDeals = mine.filter((row) => row.status !== "declined" && row.status !== "cancelled");
   const offerRows = [...offersAsCustomer, ...offersAsPerformer];
@@ -279,7 +282,8 @@ export const listConversations = async (userId: string): Promise<ConversationDto
     if (role === "customer") {
       const profile = row.performerUserId ? cards.get(row.performerUserId) : undefined;
       const gone = people.some((user) => user.id === row.performerUserId && user.deletedAt !== null);
-      other = gone ? { name: DELETED_NAME } : { name: profile?.name ?? "Виконавець", photo: profile?.photo || undefined, specialty: profile?.specialty };
+      const managed = row.performerUserId && team?.has(row.performerUserId) ? true : undefined;
+      other = gone ? { name: DELETED_NAME } : { name: profile?.name ?? "Виконавець", photo: profile?.photo || undefined, specialty: profile?.specialty, ...(managed ? { managed } : {}) };
     } else {
       const customer = people.find((user) => user.id === row.customerUserId);
       other = customerSide(row.customerUserId, customer, linkable.has(row.customerUserId) ? cards.get(row.customerUserId) : undefined);

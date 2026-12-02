@@ -8,6 +8,7 @@ import { useTagLabels } from "@/components/maplibre/use-tag-labels";
 import { avatarBackground } from "@/lib/map/avatar-style";
 import { shortStats } from "@/lib/map/short-card";
 import type { Performer } from "@/lib/map/types";
+import { MANAGED_TEAM_LABEL } from "@/lib/profile/managed";
 import { wheelStripRef } from "@/lib/ui/wheel-strip";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ export const PerformerShortCard = ({ performer, cityName, actions, className, ..
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink">{performer.name}</p>
           <p className="truncate text-xs text-ink-muted">{performer.specialty}</p>
+          {performer.managed && <p className="text-xs font-semibold text-ink">{MANAGED_TEAM_LABEL}</p>}
           <p className="truncate text-xs text-ink-muted">
             {cityName && `${cityName} · `}
             {performer.online ? "Онлайн" : "Не в мережі"}

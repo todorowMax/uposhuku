@@ -48,7 +48,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
     openGraph: { title, description, type: "profile", locale: "uk_UA", url, images: ["/og.png"] },
     // Демо-виконавців з сіда вигадані: в індекс не пускаємо. Ключа `robots` без значення не лишаємо: `undefined` стер би
     // заборону з кореневого layout.
-    ...(isDemo(id) ? { robots: { index: false, follow: true } } : {}),
+    ...(isDemo(id) || profile.managed ? { robots: { index: false, follow: true } } : {}),
   };
 };
 
@@ -60,7 +60,7 @@ const ProfilePage = async ({ params }: Props) => {
   const viewer = await getSessionUser();
   return (
     <>
-      {!isDemo(id) && <JsonLd data={profileJsonLd(profile, `${siteUrl()}/p/${encodeURIComponent(id)}`)} />}
+      {!isDemo(id) && !profile.managed && <JsonLd data={profileJsonLd(profile, `${siteUrl()}/p/${encodeURIComponent(id)}`)} />}
       <ProfilePageView profile={profile} mine={profile.id === `me-${viewer?.id}`} />
     </>
   );

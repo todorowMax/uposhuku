@@ -45,12 +45,15 @@ export const Thread = ({
 }) => {
   const { chat, screen, setScreen, form, resumeForm, finishForm, selectedDeal, shownDeal, dropClosedDeal, response, listRef, onScroll, unseen, live, toBottom, rowRef, closeScreen, photos, photoError, sendError, fileRef, addFiles, removePhoto, deals, ready, apply, reload, draft, type, submit, canSend, viewer, setViewer, sheet, setSheet, toggleDeal, pressDealRow, openScreenAfterClose, attachPhoto, loadEarlier } = useThread(conversation, onRead);
   const role = conversation.role;
+  const managed = conversation.other.managed;
   const emptyChat = chat.lines.length === 0 && !conversation.lastMessage;
 
   return (
     <>
       <ThreadHeader conversation={conversation} typing={chat.typing} size={size} onBack={onBack} onToggleSize={onToggleSize} onClose={onClose} />
-      <DealRow ready={ready} deals={deals} role={role} response={response} panelOpen={Boolean(selectedDeal)} gone={isOtherGone(conversation)} onOpen={pressDealRow} openRef={rowRef} />
+      {(!managed || deals.length > 0) && (
+        <DealRow ready={ready} deals={deals} role={role} response={response} panelOpen={Boolean(selectedDeal)} gone={isOtherGone(conversation)} onOpen={pressDealRow} openRef={rowRef} />
+      )}
       <MessageList
         ref={listRef}
         lines={chat.lines}
@@ -58,6 +61,7 @@ export const Thread = ({
         loaded={chat.loaded}
         error={Boolean(chat.error)}
         empty={emptyChat}
+        managed={managed}
         live={live}
         hasMore={chat.hasMore}
         earlier={chat.earlier}
@@ -89,7 +93,7 @@ export const Thread = ({
         open={sheet === "attach"}
         photoDisabled={photos.length >= CHAT_PHOTOS_MAX}
         onOpenChange={(open) => !open && setSheet(null)}
-        onTerms={() => openScreenAfterClose({ kind: "terms" })}
+        onTerms={managed ? undefined : () => openScreenAfterClose({ kind: "terms" })}
         onPhoto={attachPhoto}
       />
       <DealListSheet
@@ -98,12 +102,12 @@ export const Thread = ({
         role={role}
         onOpenChange={(open) => !open && setSheet(null)}
         onPick={(deal) => openScreenAfterClose({ kind: "deal", id: deal.id })}
-        onNew={() => openScreenAfterClose({ kind: "terms" })}
+        onNew={managed ? undefined : () => openScreenAfterClose({ kind: "terms" })}
       />
 
       {shownDeal && <DealScreen key={shownDeal.id} deal={shownDeal} role={role} open={Boolean(selectedDeal)} onOpenChange={closeScreen} onChanged={apply} onClosed={dropClosedDeal} />}
       {resumeForm && bookmarkSlot && createPortal(<FormBookmark onOpen={resumeForm} />, bookmarkSlot)}
-      {form === "terms" && (
+      {!managed && form === "terms" && (
         <TermsScreen
           open={screen?.kind === "terms"}
           conversation={conversation}
@@ -115,7 +119,7 @@ export const Thread = ({
           }}
         />
       )}
-      {form === "composer" && response && (
+      {!managed && form === "composer" && response && (
         <DealComposerScreen
           open={screen?.kind === "composer"}
           response={response}

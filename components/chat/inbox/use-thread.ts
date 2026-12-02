@@ -81,7 +81,7 @@ export const useThread = (conversation: ConversationDto, onRead: (conversationId
     const only = dealState.deals[0];
     if (only) return showScreen({ kind: "deal", id: only.id });
     // Співрозмовник видалив акаунт: умов не оформити, форма привела б до відмови сервера (409) після заповнення.
-    if (isOtherGone(conversation)) return;
+    if (isOtherGone(conversation) || conversation.other.managed) return;
     showScreen(response ? { kind: "composer" } : { kind: "terms" });
   };
 

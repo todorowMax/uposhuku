@@ -6,6 +6,7 @@ import { initialOf } from "@/lib/profile/letter-avatar";
 import { SiteShell, pageLinkClass } from "@/components/site-page/site-shell";
 import { EDIT_PROFILE_HREF, performerLinkHref } from "@/lib/map/deep-link";
 import type { PublicProfile } from "@/lib/profile/public";
+import { MANAGED_TEAM_LABEL } from "@/lib/profile/managed";
 import { catalogPath } from "@/lib/seo/catalog";
 
 export namespace ProfilePageViewTypes {
@@ -39,6 +40,7 @@ export const ProfilePageView = ({ profile, mine = false }: ProfilePageViewTypes.
           <h1 className="text-2xl font-semibold leading-tight text-ink break-words">{profile.name}</h1>
           <p className="text-base text-ink break-words">{profile.specialty}</p>
           <p className="text-sm text-ink-muted">{profile.city}</p>
+          {profile.managed && <p className="text-sm font-semibold text-ink">{MANAGED_TEAM_LABEL}</p>}
         </div>
       </header>
 

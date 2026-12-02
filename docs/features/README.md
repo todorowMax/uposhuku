@@ -4,6 +4,7 @@
 
 | Фіча | Документ | Правило для агента | Про що |
 | --- | --- | --- | --- |
+| Профілі команди | [managed-performers.md](managed-performers.md) | `.claude/rules/features/managed-performers.md` | Розміщення, вхідні та статистика команди |
 | Чат | [chat.md](chat.md) | `.claude/rules/features/chat.md` | Розмови, повідомлення, фото, опитування, сокети, сповіщення |
 | Запити | [requests.md](requests.md) | `.claude/rules/features/requests.md` | Правка, відновлення закритого, пин без міста |
 | Угоди й оплата | [deals-payments.md](deals-payments.md) | `.claude/rules/features/deals-payments.md` | Безпечна угода (Monobank), крипта й ескроу, допомога у спорах, «перевірена угода» |

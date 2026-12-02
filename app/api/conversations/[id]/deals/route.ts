@@ -11,6 +11,7 @@ import { safeDealEnabledFor } from "@/lib/server/safe-deal";
 import { accessibleConversation, addSystemMessage, OTHER_SIDE_GONE, otherSideGone } from "@/lib/server/chat-repo";
 import { proposeDirectDeal, SELF_DEAL } from "@/lib/server/deal-repo";
 import { notifyLater } from "@/lib/server/notify";
+import { getManagedTier } from "@/lib/server/managed-performer-status";
 import { getProfile } from "@/lib/server/profile-repo";
 import { pushUser } from "@/lib/server/realtime";
 import { cryptoGate, legalGate } from "@/lib/server/legal-gate";
@@ -47,6 +48,9 @@ const methodOf = (body: Record<string, unknown> | null): DealMethod => (body?.me
 const conversationRefusal = async (input: { conversation: Parameters<typeof otherSideGone>[0]; role: "customer" | "performer"; user: { id: string; email: string } }): Promise<Response | null> => {
   const { conversation, role, user } = input;
   if (await otherSideGone(conversation, role)) return problem(409, "Акаунт видалено", OTHER_SIDE_GONE);
+  if (conversation.performerUserId?.startsWith("team-") && await getManagedTier(conversation.performerUserId)) {
+    return problem(409, "Оформлення угоди недоступне", "Щоб обговорити замовлення, напишіть команді Findlyfy у цьому чаті.");
+  }
   return (await feeGate(user)) ?? phoneGateForRole(role, user);
 };
 

@@ -21,6 +21,7 @@ export namespace MessageListTypes {
     loaded: boolean;
     error: boolean;
     empty: boolean;
+    managed?: boolean;
     /** Живий регіон вмикається після першого завантаження, щоб історію не зачитували. */
     live: boolean;
     /** Старіші повідомлення на сервері: показати «Показати раніше» над стрічкою. */
@@ -35,7 +36,7 @@ export namespace MessageListTypes {
   };
 }
 
-export const MessageList = ({ ref, lines, deals, loaded, error, empty, live, hasMore, earlier, onLoadEarlier, unseen, onScroll, onJumpDown, onPhoto, onOpenDeal }: MessageListTypes.Props) => {
+export const MessageList = ({ ref, lines, deals, loaded, error, empty, managed, live, hasMore, earlier, onLoadEarlier, unseen, onScroll, onJumpDown, onPhoto, onOpenDeal }: MessageListTypes.Props) => {
   const feed = useMemo(() => buildFeed(lines, new Date()), [lines]);
   const opener = (group: ChatLine[], number: string) => {
     const id = resolveDealId(group, number, deals);
@@ -51,7 +52,9 @@ export const MessageList = ({ ref, lines, deals, loaded, error, empty, live, has
         </div>
       )}
       {loaded && lines.length === 0 && empty && !error && (
-        <p className="inbox-hint">Опишіть задачу: що потрібно зробити, строки й бюджет. Домовитесь тут, а коли всі умови зійдуться, оформите угоду.</p>
+        <p className="inbox-hint">
+          {managed ? "Опишіть задачу, строки й бюджет. Команда Findlyfy відповість тут." : "Опишіть задачу: що потрібно зробити, строки й бюджет. Домовитесь тут, а коли всі умови зійдуться, оформите угоду."}
+        </p>
       )}
       {feed.map((item) => {
         if (item.type === "day") return <DayDivider key={item.key} label={item.label} />;
@@ -61,6 +64,7 @@ export const MessageList = ({ ref, lines, deals, loaded, error, empty, live, has
         const line = item.line;
         return (
           <div key={item.key} className="dm-bubble" data-from={line.from}>
+            {line.teamReply && <span className="block text-xs font-medium">Команда Findlyfy</span>}
             {line.photos && (
               <div className="dm-photos" data-count={line.photos.length}>
                 {line.photos.map((url) => (

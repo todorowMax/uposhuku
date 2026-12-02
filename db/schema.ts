@@ -6,7 +6,7 @@
 // (docs/plan-mvp.md, «Фундамент»).
 
 import { sql } from "drizzle-orm";
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
@@ -88,6 +88,13 @@ export const authAttempts = sqliteTable(
 );
 
 // ───────────── профілі ─────────────
+
+/** Профілі команди використовують окремий розмір позначки без запису про оплату. */
+export const managedPerformers = sqliteTable("managed_performers", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tier: integer("tier").$type<2 | 3 | 4 | 5 | 6>().notNull(),
+  createdAt: integer("created_at").notNull(),
+}, (table) => [check("managed_performers_tier", sql`${table.tier} BETWEEN 2 AND 6`)]);
 
 /** Один профіль виконавця на користувача. Фото поки data URL (JPEG ~200 КБ), потім R2. */
 export const profiles = sqliteTable("profiles", {
@@ -372,6 +379,8 @@ export const messages = sqliteTable(
     kind: text("kind", { enum: ["text", "system"] }).notNull().default("text"),
     /** Про що повідомлення: id угоди чи запиту. Лише мітка в стрічці, окремих розмов не створює. */
     contextId: text("context_id"),
+    /** Хто з адміністраторів відповів за профіль команди. ID лишається в журналі після видалення акаунта. */
+    teamActorUserId: text("team_actor_user_id"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [index("messages_conversation_idx").on(table.conversationId, table.createdAt)],

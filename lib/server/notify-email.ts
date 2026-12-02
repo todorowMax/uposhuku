@@ -36,7 +36,7 @@ const recipientOf = async (userId: string, notice: Notice, now: number): Promise
   if (!prefs.channels.email || !prefs.kinds[notice.kind]) return "off";
   if (await isOnline(userId, now)) return "online";
   const [user] = await getDb().select({ email: users.email, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).limit(1);
-  if (!user || user.deletedAt !== null) return "no_address";
+  if (!user || user.deletedAt !== null || user.email.endsWith("@findlyfy.invalid")) return "no_address";
   const token = await signUnsubscribeToken(userId);
   return token ? { email: user.email, event, token } : "disabled";
 };

@@ -33,6 +33,7 @@ export interface PublicProfile {
   /** `me-<userId>`: той самий id, що в адресі й на карті. */
   id: string;
   name: string;
+  managed?: true;
   specialty: string;
   cityId: string;
   city: string;

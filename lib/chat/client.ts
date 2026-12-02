@@ -76,11 +76,12 @@ export interface ChatLine {
   kind?: "text" | "system";
   /** Id угоди чи запиту, про який службовий рядок. */
   contextId?: string;
+  teamReply?: true;
   photos?: string[];
 }
 
 export const toLines = (messages: ChatMessageDto[], myRole: "customer" | "performer"): ChatLine[] =>
-  messages.map((message) => ({ id: message.id, from: message.from === myRole ? "me" : "them", text: message.text, at: message.at, ...(message.kind === "system" ? { kind: "system" as const } : {}), ...(message.contextId ? { contextId: message.contextId } : {}), ...(message.attachments?.length ? { photos: message.attachments.map((item) => item.url) } : {}) }));
+  messages.map((message) => ({ id: message.id, from: message.from === myRole ? "me" : "them", text: message.text, at: message.at, ...(message.kind === "system" ? { kind: "system" as const } : {}), ...(message.contextId ? { contextId: message.contextId } : {}), ...(message.teamReply ? { teamReply: true as const } : {}), ...(message.attachments?.length ? { photos: message.attachments.map((item) => item.url) } : {}) }));
 
 /**
  * Розмова з виконавцем-акаунтом: знаходить або створює її, опитує нові

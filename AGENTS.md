@@ -15,6 +15,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 
 | Feature | Doc | Main code |
 | --- | --- | --- |
+| Managed performers and stats | `docs/features/managed-performers.md` | `app/admin/team`, `app/admin/stats`, `lib/server/managed-performer*.ts` |
 | Chat, realtime | `docs/features/chat.md` | `components/chat`, `lib/chat`, `lib/realtime`, `worker/realtime.ts`, `lib/server/chat-repo.ts` |
 | Requests, feed | `docs/features/requests.md` | `components/requests`, `lib/requests`, `lib/feed`, `lib/server/request-repo.ts` |
 | Deals, payments, escrow | `docs/features/deals-payments.md` | `lib/deals`, `components/deals`, `lib/crypto`, `components/wallet`, `lib/monobank` |

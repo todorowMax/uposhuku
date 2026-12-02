@@ -8,6 +8,7 @@ import type { ProfileViewState } from "@/components/profile/use-profile-view";
 import { avatarBackground } from "@/lib/map/avatar-style";
 import type { Performer } from "@/lib/map/types";
 import { TIER_NAMES, isPromoted } from "@/lib/placement/tiers";
+import { MANAGED_TEAM_LABEL } from "@/lib/profile/managed";
 
 export namespace ProfileViewBodyTypes {
   export type Props = Pick<ProfileViewState, "reviews" | "stats" | "city" | "labels" | "tags" | "proven"> & { performer: Performer };
@@ -27,7 +28,8 @@ export const ProfileViewBody = ({ performer, reviews, stats, city, labels, tags,
               {city}
             </span>
           )}
-          {isPromoted(performer.tier) && <span className="offer-promoted">Просування</span>}
+          {performer.managed && <span className="offer-promoted">{MANAGED_TEAM_LABEL}</span>}
+          {!performer.managed && isPromoted(performer.tier) && <span className="offer-promoted">Просування</span>}
           <span>Розміщення: {TIER_NAMES[performer.tier]}</span>
         </div>
       </div>

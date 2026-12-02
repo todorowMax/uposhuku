@@ -45,12 +45,12 @@ const useViewedPerformer = (id: string | null, initial: Performer | null) => {
     void fetch(`/api/performers/${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("not found");
-        return (await response.json()) as { profile: Profile; tier: number; userId: string; stats?: Performer["stats"]; online?: boolean };
+        return (await response.json()) as { profile: Profile; tier: number; userId: string; stats?: Performer["stats"]; online?: boolean; managed?: true };
       })
-      .then(({ profile, tier, userId, stats, online }) => {
+      .then(({ profile, tier, userId, stats, online, managed }) => {
         if (cancelled) return;
         const performer = profileToPerformer({ ...profile, published: true, updatedAt: "" }, userId, 0, tier as Performer["tier"]);
-        setResult({ id, performer: performer ? { ...performer, stats, online: Boolean(online) } : null });
+        setResult({ id, performer: performer ? { ...performer, stats, online: Boolean(online), managed } : null });
       })
       .catch(() => !cancelled && setResult({ id, performer: null }));
     return () => {

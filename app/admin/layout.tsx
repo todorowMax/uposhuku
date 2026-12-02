@@ -26,6 +26,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <span className="adm-who" title={admin.email}>
             {admin.email}
           </span>
+          <Link href="/admin/team" className="adm-bar-link">
+            Профілі команди
+          </Link>
+          <Link href="/admin/team/inbox" className="adm-bar-link">
+            Чати команди
+          </Link>
+          <Link href="/admin/stats" className="adm-bar-link">
+            Статистика
+          </Link>
           <Link href="/admin/payouts" className="adm-bar-link">
             Виплати
           </Link>

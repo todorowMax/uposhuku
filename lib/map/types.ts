@@ -66,6 +66,8 @@ export interface Performer extends GeoPoint {
   photo?: string;
   /** Профіль поточної людини: картка показує «Редагувати» замість «Запропонувати роботу». */
   mine?: boolean;
+  /** Профіль веде команда Findlyfy. */
+  managed?: true;
   /** Цифри профілю з сервера; без них (власний профіль до завантаження) показуємо нулі. */
   stats?: PerformerStats;
   /** Номер портрета на маркерах карти (withPortrait у lib/map/portrait.ts); у демо-даних — комірка атласу облич. */

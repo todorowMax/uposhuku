@@ -21,17 +21,19 @@ export const AttachSheet = ({
   open: boolean;
   photoDisabled: boolean;
   onOpenChange: (open: boolean) => void;
-  onTerms: () => void;
+  onTerms?: () => void;
   onPhoto: () => void;
 }) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent aria-describedby={undefined}>
       <SheetTitle className="ui-sheet-title">Додати</SheetTitle>
       <SheetBody>
-        <Button variant="bare" onClick={onTerms} className={ITEM}>
-          <FileText aria-hidden className="size-5" strokeWidth={1.8} />
-          Оформити умови
-        </Button>
+        {onTerms && (
+          <Button variant="bare" onClick={onTerms} className={ITEM}>
+            <FileText aria-hidden className="size-5" strokeWidth={1.8} />
+            Оформити умови
+          </Button>
+        )}
         <Button variant="bare" onClick={onPhoto} disabled={photoDisabled} className={ITEM}>
           <ImagePlus aria-hidden className="size-5" strokeWidth={1.8} />
           Фото

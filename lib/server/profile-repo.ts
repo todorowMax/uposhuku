@@ -4,12 +4,13 @@
 // projects + project_tags (підтверджені). Збереження одним батчем, щоб
 // профіль не лишився напівзаписаним.
 
-import { and, asc, eq, inArray, notLike } from "drizzle-orm";
-import { profileTags, profiles, projectTags, projects } from "@/db/schema";
+import { and, asc, eq, inArray, isNull, notLike } from "drizzle-orm";
+import { managedPerformers, profileTags, profiles, projectTags, projects } from "@/db/schema";
 import { CITIES } from "@/lib/map/cities";
 import { toPublicProfile, type PublicProfile } from "@/lib/profile/public";
 import { emptyProfile, type Profile, type ProfileWork } from "@/lib/profile/types";
-import { getDb, inChunks } from "./db";
+import { getDb, inChunks, type Db } from "./db";
+import { getManagedTier } from "./managed-performer-status";
 import { reviewsFor } from "./review-repo";
 import { performerStatsOf } from "./stats-repo";
 
@@ -95,8 +96,9 @@ export const getPublicProfile = async (id: string): Promise<PublicProfile | null
   const userId = id.slice(3);
   const profile = userId ? await getProfile(userId) : null;
   if (!profile || !isPublicProfile(profile)) return null;
-  const [reviews, stats] = await Promise.all([reviewsFor(id), performerStatsOf(userId)]);
-  return toPublicProfile({ profile, userId, reviews, stats });
+  const [reviews, stats, tier] = await Promise.all([reviewsFor(id), performerStatsOf(userId), getManagedTier(userId)]);
+  const publicProfile = toPublicProfile({ profile, userId, reviews, stats });
+  return tier ? { ...publicProfile, managed: true } : publicProfile;
 };
 
 /** Профілі за списком користувачів пачкою (без запиту на кожного): userId → профіль; відсутні в мапі. */
@@ -129,11 +131,11 @@ export const listPublishedProfiles = async (): Promise<Map<string, Profile>> => 
 
 /** Id опублікованих профілів без самих профілів: для карти сайту (без фото й робіт). Демо-виконавців з сіда не віддаємо. */
 export const listPublishedProfileIds = async (): Promise<string[]> =>
-  (await getDb().select({ userId: profiles.userId }).from(profiles).where(and(eq(profiles.published, true), notLike(profiles.userId, "demo-%")))).map((row) => row.userId);
+  (await getDb().select({ userId: profiles.userId }).from(profiles)
+    .leftJoin(managedPerformers, eq(managedPerformers.userId, profiles.userId))
+    .where(and(eq(profiles.published, true), notLike(profiles.userId, "demo-%"), isNull(managedPerformers.userId)))).map((row) => row.userId);
 
-export const saveProfile = async (userId: string, profile: Profile): Promise<Profile> => {
-  const db = getDb();
-  const now = Date.now();
+export const profileSaveStatements = async (db: Db, userId: string, profile: Profile) => {
   const row = {
     userId,
     name: profile.name,
@@ -144,14 +146,15 @@ export const saveProfile = async (userId: string, profile: Profile): Promise<Pro
     bio: profile.bio,
     photo: profile.photo,
     published: profile.published,
-    updatedAt: now,
+    updatedAt: Date.now(),
   };
   const existing = await db.select({ id: projects.id }).from(projects).where(eq(projects.userId, userId));
   // Id роботи в базі унікальний на всіх: префікс користувача, який при читанні знімаємо.
   const works = profile.works.map((work, position) => ({ id: `${userId}:${work.id}`, position, work }));
   const own = tagRows(profile.tags, profile.manualTags, profile.hiddenTags);
-  const statements = [
-    db.insert(profiles).values(row).onConflictDoUpdate({ target: profiles.userId, set: row }),
+  const save = db.insert(profiles).values(row).onConflictDoUpdate({ target: profiles.userId, set: row });
+  return [
+    save,
     db.delete(profileTags).where(eq(profileTags.userId, userId)),
     ...(existing.length ? [db.delete(projects).where(inArray(projects.id, existing.map((project) => project.id)))] : []),
     ...(own.length ? [db.insert(profileTags).values(own.map((tag) => ({ userId, ...tag })))] : []),
@@ -160,10 +163,14 @@ export const saveProfile = async (userId: string, profile: Profile): Promise<Pro
       const rows = tagRows(work.tags, work.manualTags, work.hiddenTags);
       return rows.length ? [db.insert(projectTags).values(rows.map((tag) => ({ projectId: id, ...tag })))] : [];
     }),
-  ];
-  await db.batch(statements as [(typeof statements)[number], ...(typeof statements)[number][]]);
+  ] as const;
+};
+
+export const saveProfile = async (userId: string, profile: Profile): Promise<Profile> => {
+  const db = getDb();
+  await db.batch([...await profileSaveStatements(db, userId, profile)]);
   const saved = await getProfile(userId);
-  return saved ?? { ...emptyProfile(), ...profile, updatedAt: iso(now) };
+  return saved ?? { ...emptyProfile(), ...profile, updatedAt: iso(Date.now()) };
 };
 
 export const deleteProfile = async (userId: string) => {

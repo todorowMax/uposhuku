@@ -23,7 +23,7 @@ export const DealListSheet = ({
   role: NextStepTypes.Role;
   onOpenChange: (open: boolean) => void;
   onPick: (deal: Deal) => void;
-  onNew: () => void;
+  onNew?: () => void;
 }) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent aria-describedby={undefined}>
@@ -43,9 +43,7 @@ export const DealListSheet = ({
             </li>
           ))}
         </ul>
-        <Button variant="link" onClick={onNew} className="mt-2 text-sm">
-          Нова угода
-        </Button>
+        {onNew && <Button variant="link" onClick={onNew} className="mt-2 text-sm">Нова угода</Button>}
       </SheetBody>
     </SheetContent>
   </Sheet>

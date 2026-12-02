@@ -14,7 +14,7 @@ export const conversationTitle = (conversation: Shown): string => (conversation.
 export const alsoLabel = (also: NonNullable<ConversationDto["other"]["alsoPerformer"]>): string => `також ${also.specialty || "виконавець"}`;
 
 export const roleLabel = (conversation: Shown): string => {
-  if (conversation.role === "customer") return conversation.other.specialty ?? "виконавець";
+  if (conversation.role === "customer") return conversation.other.managed ? "Команда Findlyfy" : conversation.other.specialty ?? "виконавець";
   const also = conversation.other.alsoPerformer;
   return also ? `замовник · ${alsoLabel(also)}` : "замовник";
 };
