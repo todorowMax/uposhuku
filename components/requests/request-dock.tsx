@@ -34,7 +34,15 @@ import { prefersReducedMotion } from "@/lib/ui/media";
 import { DURATION_MS, EASE_GSAP } from "@/lib/ui/motion-tokens";
 
 /** Один активний запит над мапою; решта доступні у списку, не займаючи екран. */
-export function RequestDock({ requests, active }: { requests: PublishedRequest[]; active: PublishedRequest }) {
+export namespace RequestDockTypes {
+  export type Props = { requests: PublishedRequest[]; active: PublishedRequest };
+}
+
+const focusAfterRender = (id: string) => {
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+};
+
+export const RequestDock = ({ requests, active }: RequestDockTypes.Props) => {
   const observedOffers = useStore(offersCountStore);
   const offersMap = useStore(offersMapStore);
   const offers = offersMap.requestId === active.id ? observedOffers : 0;
@@ -56,12 +64,13 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
   const requestCounts = useStore(requestCountsStore);
   const rootRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const switchButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   // Запит відновили: кнопка «Відновити» зникла, фокус іде на меню відновленого запиту, а не губиться на body (SEM-7).
   useEffect(() => {
-    if (restoredId === active.id && !closed) menuButtonRef.current?.focus();
-  }, [restoredId, active.id, closed]);
+    if (restoredId === active.id && !closed && !listOpen) menuButtonRef.current?.focus();
+  }, [restoredId, active.id, closed, listOpen]);
 
   useEffect(() => {
     if (!showRequestedList) return;
@@ -69,6 +78,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
     setMenuOpen(false);
     setDetailsOpen(false);
     showRequestsListStore.set(false);
+    switchButtonRef.current?.focus();
   }, [showRequestedList]);
 
   useLayoutEffect(() => {
@@ -97,6 +107,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (listRef.current?.contains(document.activeElement)) switchButtonRef.current?.focus();
         setListOpen(false);
         setMenuOpen(false);
         setDetailsOpen(false);
@@ -127,6 +138,15 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
     setListOpen(false);
     setMenuOpen(false);
     setDetailsOpen(false);
+    focusAfterRender("my-requests-switch");
+  };
+
+  const openNewRequest = () => {
+    setListOpen(false);
+    setMenuOpen(false);
+    setDetailsOpen(false);
+    composingStore.set(true);
+    focusAfterRender("request");
   };
 
   const openEdit = () => {
@@ -174,10 +194,11 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
   const facts = requestFacts(active, new Date());
 
   return (
-    <section ref={rootRef} className="request-summary glass-panel" aria-label="Активний запит" data-closed={closed || undefined}>
+    <section ref={rootRef} className="request-summary glass-panel" aria-label={listOpen ? "Мої запити" : "Активний запит"} data-closed={closed || undefined} data-list-open={listOpen || undefined}>
       <div className="request-summary-bar">
-        <button
+        <Button variant="bare"
           type="button"
+          ref={switchButtonRef}
           id="my-requests-switch"
           className="request-summary-switch"
           onClick={() => { setListOpen((value) => !value); setMenuOpen(false); setDetailsOpen(false); }}
@@ -187,10 +208,10 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
           <span>Мої запити</span>
           <span className="request-summary-count">{requests.length}</span>
           <ChevronDown className="size-4 shrink-0 transition-transform" style={{ rotate: listOpen ? "180deg" : "0deg" }} />
-        </button>
+        </Button>
 
-        <div className="request-summary-current">
-          <button
+        <div className="request-summary-current" hidden={listOpen}>
+          <Button variant="bare"
             type="button"
             className="request-summary-title"
             title="Переглянути запит"
@@ -198,11 +219,11 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
             aria-expanded={detailsOpen}
           >
             {active.text}
-          </button>
+          </Button>
           {hasOfferAction ? (
-            <button type="button" className="request-summary-status request-summary-status-action" onClick={openOffers}>
+            <Button variant="bare" type="button" className="request-summary-status request-summary-status-action" onClick={openOffers}>
               {status}<ArrowRight className="size-3.5 shrink-0" />
-            </button>
+            </Button>
           ) : (
             <div className="request-summary-status" role="status">
               {recentlyPublished === active.id && <Check className="size-3.5 shrink-0" />}
@@ -211,7 +232,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
           )}
         </div>
 
-        <div className="request-summary-actions">
+        <div className="request-summary-actions" hidden={listOpen}>
           {closed && canRestore(active, now) && (
             <Button variant="offer" onClick={() => void onRestore(active.id)} disabled={restoringId === active.id}>
               Відновити
@@ -219,7 +240,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
           )}
           {!closed && (
             <div className="relative">
-              <button
+              <Button variant="bare"
                 ref={menuButtonRef}
                 type="button"
                 className="request-summary-icon"
@@ -229,7 +250,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
                 disabled={closing}
               >
                 <MoreHorizontal className="size-4" />
-              </button>
+              </Button>
               {menuOpen && (
                 <div className="request-summary-menu glass-panel">
                   <Button variant="bare" className="account-menu-item" onClick={openEdit}>
@@ -242,15 +263,15 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
               )}
             </div>
           )}
-          <button
+          <Button variant="bare"
             type="button"
             className="request-summary-icon request-summary-add"
-            onClick={() => { setListOpen(false); setMenuOpen(false); setDetailsOpen(false); composingStore.set(true); }}
+            onClick={openNewRequest}
             aria-label="Новий запит"
             title="Новий запит"
           >
             <Plus className="size-5" />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -262,7 +283,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
       {!closed && (phase === "working" || phase === "done") && active.renewalDeadline === null && <ClosePrompt key={active.id} closing={closing} onClose={() => void close()} />}
 
       {/* Поки ніхто не відгукнувся, карта виконавців порожня: пояснюємо це й даємо вихід до всіх. */}
-      {!closed && offers === 0 && phase === "none" && (
+      {!closed && offers === 0 && phase === "none" && !listOpen && (
         <p className="px-3 pb-2 text-xs text-ink-muted">
           Тут з’являться виконавці, які відгукнуться на запит.{" "}
           <Button variant="link" onClick={showAllPerformers} className="inline h-auto p-0 text-xs">
@@ -287,14 +308,13 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
 
       {listOpen && (
         <div ref={listRef} id="my-requests-list" className="request-switcher glass-panel">
-          <div className="request-switcher-heading">Мої запити <span>{requests.length}</span></div>
           <ul className="request-switcher-list" aria-label="Усі мої запити">
             {ordered.map((request) => {
               const count = request.id === active.id ? offers : requestCounts[request.id];
               const subline = requestSubline(request, count, now);
               return (
                 <li key={request.id} className="flex items-center gap-2">
-                  <button
+                  <Button variant="bare"
                     type="button"
                     className="request-switcher-row min-w-0 flex-1"
                     data-active={request.id === active.id || undefined}
@@ -308,7 +328,7 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
                       <span className="request-switcher-meta">{subline}</span>
                     </span>
                     {count !== undefined && count > 0 && request.status === "open" && <span className="request-switcher-offers">{count}</span>}
-                  </button>
+                  </Button>
                   {canRestore(request, now) && (
                     <Button variant="offer" className="shrink-0" onClick={() => void onRestore(request.id)} disabled={restoringId === request.id}>
                       Відновити
@@ -318,15 +338,15 @@ export function RequestDock({ requests, active }: { requests: PublishedRequest[]
               );
             })}
           </ul>
-          <button
+          <Button variant="bare"
             type="button"
             className="request-switcher-new"
-            onClick={() => { setListOpen(false); composingStore.set(true); }}
+            onClick={openNewRequest}
           >
             <Plus className="size-4" /> Новий запит
-          </button>
+          </Button>
         </div>
       )}
     </section>
   );
-}
+};

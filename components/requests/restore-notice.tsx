@@ -43,7 +43,7 @@ export const RestoreNotice = () => {
   };
 
   return (
-    <div role="status" className="flex w-full justify-center">
+    <div role="status" className="request-restore-notice flex w-full justify-center">
       {restoredId !== null && <p className="sr-only">Запит відновлено</p>}
       {shown && (
         <div className="request-summary glass-panel mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">

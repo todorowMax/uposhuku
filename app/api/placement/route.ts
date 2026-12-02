@@ -8,7 +8,7 @@ import { createInvoice, MonobankError } from "@/lib/monobank/client";
 import { MAX_PAYMENT, MIN_PAYMENT } from "@/lib/placement/tiers";
 import { getSessionUser } from "@/lib/server/auth";
 import { legalGate } from "@/lib/server/legal-gate";
-import { readVar } from "@/lib/server/env";
+import { readVar, siteUrl } from "@/lib/server/env";
 import { createPlacementInvoice, getPendingPlacementInvoice, newPlacementInvoiceId } from "@/lib/server/placement-invoice-repo";
 import { getPlacement } from "@/lib/server/placement-repo";
 import { logServer } from "@/lib/telemetry/log";
@@ -43,7 +43,10 @@ export async function POST(request: Request) {
       destination: "Розміщення на карті Findlyfy",
       webHookUrl: `${origin}/api/monobank/webhook`,
       redirectUrl: `${origin}/?placement=${id}`,
-      basketOrder: [{ name: `Розміщення на карті Findlyfy, ${amount} ₴`, qty: 1, sum, code: "placement" }],
+      basketOrder: [{
+        name: `Розміщення на карті Findlyfy, ${amount} ₴`, qty: 1, sum, code: "placement",
+        icon: `${siteUrl()}/monobank/placement.png`,
+      }],
     });
     await createPlacementInvoice({ id, userId: user.id, amount, invoiceId: invoice.invoiceId });
     return Response.json({ id, pageUrl: invoice.pageUrl }, { status: 201 });

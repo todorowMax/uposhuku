@@ -111,7 +111,7 @@ const request = async <T>(path: string, schema: z.ZodType<T>, init: RequestInit 
 };
 
 /** Позиція корзини рахунку: `splitReceiverId` потрібен лише для розщеплення (безпечна угода); розміщення на карті платиться без нього. */
-export type InvoiceItem = Omit<BasketItem, "splitReceiverId"> & { splitReceiverId?: string };
+export type InvoiceItem = Omit<BasketItem, "splitReceiverId"> & { splitReceiverId?: string; icon?: string };
 
 export interface CreateInvoiceInput {
   /** Сума «до оплати» в копійках; має дорівнювати сумі корзини. */

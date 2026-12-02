@@ -108,12 +108,20 @@ describe("нарахування комісії за фактом", () => {
     expect((await account()).balanceKop).toBe(110_000);
 
     bank.create.mockResolvedValue({ invoiceId: "inv-fee-1", pageUrl: "https://pay.example/1" });
+    vi.stubEnv("SITE_URL", "https://findlyfy.test");
     const created = await INVOICE(jsonRequest("POST", {}, "https://findlyfy.test/api/fees/invoice"));
+    vi.unstubAllEnvs();
     expect(created.status).toBe(201);
     const { id, pageUrl } = (await created.json()) as { id: string; pageUrl: string };
     expect(pageUrl).toBe("https://pay.example/1");
     expect(bank.create).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 110_000, hold: false, reference: id, webHookUrl: "https://findlyfy.test/api/monobank/webhook", basketOrder: [{ name: "Комісія платформи Findlyfy", qty: 1, sum: 110_000, code: "platform_fee" }] }),
+      expect.objectContaining({
+        amount: 110_000, hold: false, reference: id, webHookUrl: "https://findlyfy.test/api/monobank/webhook",
+        basketOrder: [{
+          name: "Комісія платформи Findlyfy", qty: 1, sum: 110_000, code: "platform_fee",
+          icon: "https://findlyfy.test/monobank/platform-fee.png",
+        }],
+      }),
     );
     // Банк ще нічого не підтвердив: борг на місці.
     expect((await account()).balanceKop).toBe(110_000);

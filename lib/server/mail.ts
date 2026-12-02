@@ -42,6 +42,35 @@ const deliver = async (message: { to: string; subject: string; text: string; htm
   }
 };
 
+// Поштові клієнти не бачать CSS-змінних сайту, тому тут значення кольорів із tokens.css.
+const loginCodeHtml = (code: string): string => `<!doctype html>
+<html lang="uk">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#dce7e4;color:#102d37;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#dce7e4">
+    <tr>
+      <td align="center" style="padding:24px 16px">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#ffffff;border-radius:14px">
+          <tr>
+            <td style="padding:24px;background:#00364a;border-radius:14px 14px 0 0;color:#ffffff;font-size:21px;font-weight:bold">${SERVICE_NAME}</td>
+          </tr>
+          <tr>
+            <td style="padding:24px">
+              <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3">Код для входу</h1>
+              <p style="margin:0 0 18px;font-size:16px;line-height:1.5">Введіть цей код на сторінці входу:</p>
+              <p style="margin:0 0 18px;padding:14px 8px;background:#fde5d9;border-radius:8px;color:#a53e1b;text-align:center;
+                font-family:Consolas,monospace;font-size:28px;font-weight:bold;letter-spacing:4px">${htmlEscape(code)}</p>
+              <p style="margin:0 0 8px;font-size:16px;line-height:1.5">Код діє 10 хвилин.</p>
+              <p style="margin:0;color:#46646e;font-size:14px;line-height:1.5">Якщо ви не просили код, проігноруйте цей лист.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
 export const sendLoginCode = async (email: string, code: string) => {
   if (mailMode() === "dev" || !readVar("RESEND_API_KEY")) {
     console.log(`[mail:dev] код для ${email}: ${code}`);
@@ -51,6 +80,7 @@ export const sendLoginCode = async (email: string, code: string) => {
     to: email,
     subject: `Код входу: ${code}`,
     text: `Ваш код для входу у Findlyfy: ${code}\n\nВін діє 10 хвилин. Якщо ви не просили код, просто проігноруйте цей лист.`,
+    html: loginCodeHtml(code),
   });
 };
 

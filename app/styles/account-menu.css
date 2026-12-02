@@ -235,7 +235,7 @@
 .request-summary-status-action:hover { text-decoration: underline; text-underline-offset: 3px; }
 .request-summary[data-closed] .request-summary-status { color: var(--ink-muted); }
 
-.request-summary-actions { display: flex; align-items: center; gap: 4px; }
+.request-summary-actions:not([hidden]) { display: flex; align-items: center; gap: 4px; }
 .request-summary-icon {
   display: grid;
   width: 36px;
@@ -250,6 +250,7 @@
 .request-summary-icon:disabled { opacity: .45; cursor: default; }
 .request-summary-add { background: var(--ocean); color: #fff; }
 .request-summary-add:hover:not(:disabled) { background: var(--tide); color: #fff; }
+.request-restore-notice:has(+ .request-summary[data-list-open]) > .request-summary { display: none; }
 .request-summary-error { margin: 0 10px 10px; }
 
 .request-summary-menu,
@@ -289,11 +290,11 @@
 .request-details-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 9px 0; }
 .request-switcher {
   top: calc(100% + 8px);
-  left: 0;
+  /* Абсолютна панель вирівнюється по зовнішніх краях рамки дока. */
+  inset-inline: -1px;
   display: grid;
-  width: min(100%, 560px);
   max-height: min(68dvh, 500px);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   padding: 8px;
 }
 .request-switcher-heading {
@@ -305,7 +306,6 @@
   font-size: 13px;
   font-weight: 700;
 }
-.request-switcher-heading span { color: var(--ink-muted); font-weight: 500; }
 .request-switcher-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .request-switcher-list li + li { margin-top: 3px; }
 .request-switcher-row {
@@ -389,5 +389,4 @@
   .request-summary-switch { justify-self: start; }
   .request-summary-current { grid-column: 1 / -1; grid-row: 2; padding: 1px 8px 4px; }
   .request-summary-actions { grid-column: 2; grid-row: 1; }
-  .request-switcher { width: 100%; }
 }

@@ -10,7 +10,7 @@ import { FEE_ALREADY_PAID_CODE } from "@/lib/fees/codes";
 import { MIN_FEE_PAYMENT_KOP } from "@/lib/fees/fees";
 import { createInvoice, FEE_BANK_TIMEOUT_MS, MonobankError } from "@/lib/monobank/client";
 import { getSessionUser } from "@/lib/server/auth";
-import { readVar } from "@/lib/server/env";
+import { readVar, siteUrl } from "@/lib/server/env";
 import { clearFeeBankFailure, noteFeeBankFailure } from "@/lib/server/fee-bank-down";
 import { closeFeeInvoices, withFeeInvoiceLock } from "@/lib/server/fee-invoice-open";
 import { createFeeInvoice, feeAccount, listUnfinishedFeeInvoices, newFeeInvoiceId } from "@/lib/server/fee-repo";
@@ -72,7 +72,10 @@ const openInvoice = async (request: Request, userId: string): Promise<Response> 
       destination: "Комісія платформи Findlyfy",
       webHookUrl: `${origin}/api/monobank/webhook`,
       redirectUrl: `${origin}/?fees=paid&invoice=${id}`,
-      basketOrder: [{ name: "Комісія платформи Findlyfy", qty: 1, sum: amountKop, code: "platform_fee" }],
+      basketOrder: [{
+        name: "Комісія платформи Findlyfy", qty: 1, sum: amountKop, code: "platform_fee",
+        icon: `${siteUrl()}/monobank/platform-fee.png`,
+      }],
     });
   } catch (error) {
     // Текст банку лише в журнал: людині він нічого не скаже.
