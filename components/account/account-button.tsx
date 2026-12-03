@@ -57,19 +57,21 @@ export const AccountButton = () => {
           <UserRound className="size-4" />
           <span>Увійти</span>
         </Button>
-        <Button
-          variant="bare"
-          onClick={() => {
-            track(EVENTS.performerCtaClicked, { from: "guest" });
-            authFlowStore.set({ mode: "performer" });
-          }}
-          className="account-login account-performer"
-        >
-          <MapPinned className="size-4" />
-          <span className="account-performer-short">На карту</span>
-          <span className="account-performer-full">Зʼявитися на карті</span>
-        </Button>
-        {showFirstSteps && <FirstSteps audience="performer" />}
+        <div className="relative flex shrink-0">
+          <Button
+            variant="bare"
+            onClick={() => {
+              track(EVENTS.performerCtaClicked, { from: "guest" });
+              authFlowStore.set({ mode: "performer" });
+            }}
+            className="account-login account-performer"
+          >
+            <MapPinned className="size-4" />
+            <span className="account-performer-short">На карту</span>
+            <span className="account-performer-full">Зʼявитися на карті</span>
+          </Button>
+          {showFirstSteps && <FirstSteps audience="performer" />}
+        </div>
         <LegendButton />
       </div>
     );
@@ -85,33 +87,35 @@ export const AccountButton = () => {
     <div className="account-slot">
       <AccountMenu initial={initial} name={user.name} email={user.email} />
       {(canEditProfile || canPlaceProfile) && (
-        <Button
-          variant="bare"
-          onClick={() => {
-            if (canPlaceProfile) {
-              placementOpenStore.set(true);
-              return;
-            }
-            track(EVENTS.performerCtaClicked, { from: "banner" });
-            profileEditorStore.set(true);
-          }}
-          className="account-login account-performer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:max-w-24 max-sm:leading-tight max-sm:whitespace-normal"
-        >
-          {canPlaceProfile ? (
-            <>
-              <MapPinned aria-hidden className="size-4 max-sm:hidden" />
-              <span className="account-performer-short">На карту</span>
-              <span className="account-performer-full">Стати на карту</span>
-            </>
-          ) : (
-            <>
-              <Code2 aria-hidden className="size-4 max-sm:hidden" />
-              {label}
-            </>
-          )}
-        </Button>
+        <div className="relative flex shrink-0">
+          <Button
+            variant="bare"
+            onClick={() => {
+              if (canPlaceProfile) {
+                placementOpenStore.set(true);
+                return;
+              }
+              track(EVENTS.performerCtaClicked, { from: "banner" });
+              profileEditorStore.set(true);
+            }}
+            className="account-login account-performer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:max-w-24 max-sm:leading-tight max-sm:whitespace-normal"
+          >
+            {canPlaceProfile ? (
+              <>
+                <MapPinned aria-hidden className="size-4 max-sm:hidden" />
+                <span className="account-performer-short">На карту</span>
+                <span className="account-performer-full">Стати на карту</span>
+              </>
+            ) : (
+              <>
+                <Code2 aria-hidden className="size-4 max-sm:hidden" />
+                {label}
+              </>
+            )}
+          </Button>
+          {canEditProfile && showFirstSteps && <FirstSteps audience="performer" />}
+        </div>
       )}
-      {canEditProfile && showFirstSteps && <FirstSteps audience="performer" />}
       <LegendButton />
     </div>
   );

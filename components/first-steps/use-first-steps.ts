@@ -2,46 +2,60 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { createStore } from "@/lib/store";
-import type { FirstStepsTypes } from "./first-steps-copy";
+import { firstStepsRoles, type FirstStepsTypes } from "./first-steps-copy";
 
-const dismissedSteps = createStore<ReadonlySet<FirstStepsTypes.Role>>(new Set());
+const steps = createStore<ReadonlySet<string>>(new Set());
 
-const storageKey = (role: FirstStepsTypes.Role) => `findlyfy:first-steps:dismissed:${role}`;
+const storageKey = (role: FirstStepsTypes.Role, flag: "dismissed" | "read") => `findlyfy:first-steps:${flag}:${role}`;
 
-const isDismissed = (role: FirstStepsTypes.Role) => {
-  if (dismissedSteps.get().has(role)) return true;
+const isMarked = (key: string) => {
+  if (steps.get().has(key)) return true;
   try {
-    return window.localStorage.getItem(storageKey(role)) === "1";
+    return window.localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 };
 
-const markDismissed = (role: FirstStepsTypes.Role) => {
+const mark = (key: string) => {
   try {
-    window.localStorage.setItem(storageKey(role), "1");
+    window.localStorage.setItem(key, "1");
   } catch {
     // The local store still covers remounts in this tab.
   }
-  dismissedSteps.set(new Set([...dismissedSteps.get(), role]));
+  steps.set(new Set([...steps.get(), key]));
 };
 
 const subscribe = (listener: () => void) => {
   window.addEventListener("storage", listener);
-  const unsubscribe = dismissedSteps.subscribe(listener);
+  const unsubscribe = steps.subscribe(listener);
   return () => {
     window.removeEventListener("storage", listener);
     unsubscribe();
   };
 };
 
+const isRead = (role: FirstStepsTypes.Role) =>
+  isMarked(storageKey(role, "dismissed")) || isMarked(storageKey(role, "read"));
+
+export const markFirstStepRead = (role: FirstStepsTypes.Role) => {
+  if (!isRead(role)) mark(storageKey(role, "read"));
+};
+
+export const useFirstStepRead = (role: FirstStepsTypes.Role) =>
+  useSyncExternalStore(subscribe, () => isRead(role), () => false);
+
+export const useReadFirstStepsCount = () =>
+  useSyncExternalStore(subscribe, () => firstStepsRoles.filter(isRead).length, () => 0);
+
 export const useFirstSteps = (role: FirstStepsTypes.Role) => {
-  const dismissed = useSyncExternalStore(subscribe, () => isDismissed(role), () => true);
+  const key = storageKey(role, "dismissed");
+  const dismissed = useSyncExternalStore(subscribe, () => isMarked(key), () => true);
   const [open, setOpen] = useState(false);
 
   const close = (read: boolean) => {
     setOpen(false);
-    if (read) markDismissed(role);
+    if (read) mark(key);
   };
 
   return { dismissed, open: open && !dismissed, show: () => setOpen(true), close };

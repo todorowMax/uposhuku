@@ -1,11 +1,12 @@
 "use client";
 
 import { useId, useState, type CSSProperties } from "react";
-import { ChevronDown, ListChecks, X } from "lucide-react";
+import { Check, ChevronDown, Compass, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { firstStepsCopy, firstStepsRoles, type FirstStepsTypes } from "./first-steps-copy";
+import { markFirstStepRead, useFirstStepRead, useReadFirstStepsCount } from "./use-first-steps";
 import { useFirstStepsDock } from "./use-first-steps-dock";
 import { useFirstStepsMotion } from "./use-first-steps-motion";
 import "./first-steps.css";
@@ -21,6 +22,8 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<FirstStepsTypes.Role | null>(null);
   const titleId = useId();
+  const readCount = useReadFirstStepsCount();
+  const total = firstStepsRoles.length;
   const motion = useFirstStepsMotion(open);
   const { triggerRef, panelRef, innerRef } = motion;
 
@@ -33,10 +36,11 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
     <div className="first-steps-dock" style={{ "--first-steps-notice-height": noticeHeight === undefined ? undefined : `${noticeHeight}px` } as CSSProperties}>
       <Popover open={open} onOpenChange={(next) => next ? setOpen(true) : close()}>
         <PopoverTrigger asChild>
-          <Button ref={triggerRef} id="first-steps-launcher" variant="bare" className="first-steps-trigger first-steps-launcher">
+          <Button ref={triggerRef} id="first-steps-launcher" variant="bare" className="first-steps-trigger first-steps-launcher"
+            aria-label={`Перші кроки, прочитано ${readCount} з ${total} підказок`}>
             <span className="first-steps-launcher-shape">
-              <ListChecks className="size-4 shrink-0" aria-hidden />
-              Перші кроки
+              <Compass className="size-4 shrink-0" aria-hidden />
+              <span aria-hidden className="text-xs tabular-nums">{readCount}/{total}</span>
             </span>
           </Button>
         </PopoverTrigger>
@@ -48,16 +52,23 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
                 <X className="size-4" aria-hidden />
               </Button>
             </div>
-            <ul className="grid gap-2">
+            <div className="mb-4 grid gap-2">
+              <p className="text-xs text-ink-muted">Прочитано підказок: {readCount} із {total}</p>
+              <progress className="first-steps-progress" aria-label="Прочитані підказки" value={readCount} max={total} />
+            </div>
+            <div className="grid gap-4">
               {firstStepsRoles.map((audience) => (
                 <FirstStepsItem
                   key={audience}
                   audience={audience}
                   expanded={selected === audience}
-                  toggle={() => setSelected(selected === audience ? null : audience)}
+                  toggle={() => {
+                    if (selected !== audience) markFirstStepRead(audience);
+                    setSelected(selected === audience ? null : audience);
+                  }}
                 />
               ))}
-            </ul>
+            </div>
           </div>
         </PopoverContent>
       </Popover>
@@ -68,11 +79,16 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
 const FirstStepsItem = ({ audience, expanded, toggle }: { audience: FirstStepsTypes.Role; expanded: boolean; toggle: () => void }) => {
   const textId = useId();
   const { help, steps } = firstStepsCopy[audience];
+  const read = useFirstStepRead(audience);
 
   return (
-    <li>
+    <section>
+      <p className="mb-1.5 text-xs font-semibold text-ink-muted">{audience === "customer" ? "Замовникам" : "Виконавцям"}</p>
       <Button variant="bare" className="first-steps-item" aria-expanded={expanded} aria-controls={textId} onClick={toggle}>
-        {help}
+        <span className="flex items-center gap-2">
+          {read && <Check className="size-4 shrink-0 text-tide" aria-hidden />}
+          {help}
+        </span>
         <ChevronDown className="size-4 shrink-0" aria-hidden />
       </Button>
       <div id={textId} hidden={!expanded} className="px-3 pt-2 pb-1 text-sm text-ink-muted">
@@ -80,6 +96,6 @@ const FirstStepsItem = ({ audience, expanded, toggle }: { audience: FirstStepsTy
           {steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
       </div>
-    </li>
+    </section>
   );
 };

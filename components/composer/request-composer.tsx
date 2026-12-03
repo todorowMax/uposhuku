@@ -367,6 +367,7 @@ export function RequestComposer() {
             <ArrowUp className="size-[18px]" />
           </button>
         </span>
+        {showFirstSteps && <FirstSteps audience="customer" />}
       </form>
 
       {authFlow ? (
@@ -374,7 +375,6 @@ export function RequestComposer() {
       ) : !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
-          help={showFirstSteps && <FirstSteps audience="customer" />}
           myRequests={requestCount > 0 ? { count: requestCount, onOpen: showMyRequests } : null}
         />
       ) : null}

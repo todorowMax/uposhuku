@@ -8,7 +8,7 @@
 // й відкривають панель з усім: групи, теги, міста, онлайн. Панель на телефоні шторка, від 768 px поповер біля кнопки
 // (DESIGN.md, «Шари»). Стан у `use-specialist-filters.ts` і `use-filter-panel.ts`, чипи й панель у `parts/`.
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ListChecks, SlidersHorizontal } from "@/components/icons";
 import { AddTagChip, GroupChips, PickedTagChips, RequestChips } from "@/components/composer/parts/filter-chips";
 import { FilterPanelBody, FilterPanelFooter } from "@/components/composer/parts/filter-panel";
@@ -26,7 +26,6 @@ import { useMediaQuery } from "@/lib/ui/use-media-query";
 export namespace SpecialistFiltersTypes {
   export type Props = {
     expanded: boolean;
-    help?: ReactNode;
     /** Поки пишеш новий запит: кнопка ліворуч, щоб повернутися до своїх. */
     myRequests: { count: number; onOpen: () => void } | null;
   };
@@ -55,7 +54,7 @@ const FilterPanel = ({ state, desktop, onClose, onPickTags }: { state: ReturnTyp
   );
 };
 
-export const SpecialistFilters = ({ expanded, help, myRequests }: SpecialistFiltersTypes.Props) => {
+export const SpecialistFilters = ({ expanded, myRequests }: SpecialistFiltersTypes.Props) => {
   const state = useSpecialistFilters();
   const { mode, active, pool, groups, selectedGroups } = state;
   const desktop = useMediaQuery("(min-width: 768px)");
@@ -122,7 +121,6 @@ export const SpecialistFilters = ({ expanded, help, myRequests }: SpecialistFilt
             </SheetContent>
           </Sheet>
         ))}
-      {help}
       {!desktop && <TagPicker context="filter" title="Теги спеціалістів" selected={pickedTags} labelOf={tagLabel} onToggle={pickTag} open={tagsOpen} onOpenChange={setTagsOpen} trigger={null} />}
     </div>
   );

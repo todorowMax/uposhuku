@@ -19,7 +19,7 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
   const motion = useFirstStepsMotion(open);
   const { triggerRef, panelRef, innerRef } = motion;
   const returnToList = useRef(false);
-  const [performerOffset, setPerformerOffset] = useState(12);
+  const [sideOffset, setSideOffset] = useState(12);
   const noticeTop = useFirstStepsNoticeTop();
   const { title, body, help, close: closeLabel } = firstStepsCopy[audience];
 
@@ -29,11 +29,26 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
   };
 
   useLayoutEffect(() => {
-    const top = triggerRef.current?.getBoundingClientRect().top;
-    setPerformerOffset(audience === "performer" && noticeTop !== null && top !== undefined
-      ? Math.max(12, top - noticeTop + 12)
-      : 12);
-  }, [audience, noticeTop, triggerRef]);
+    const trigger = triggerRef.current;
+    if (!trigger || !open) return;
+    if (audience === "performer") {
+      const { top } = trigger.getBoundingClientRect();
+      setSideOffset(noticeTop === null ? 12 : Math.max(12, top - noticeTop + 12));
+      return;
+    }
+
+    const form = trigger.closest("form");
+    if (!form) return;
+    const update = () => {
+      const formBottom = form.getBoundingClientRect().bottom;
+      const triggerBottom = trigger.getBoundingClientRect().bottom;
+      setSideOffset(Math.max(12, formBottom - triggerBottom + 12));
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(form);
+    update();
+    return () => observer.disconnect();
+  }, [audience, noticeTop, open, triggerRef]);
 
   return (
     <Popover open={open} onOpenChange={(next) => next ? show() : dismiss(true)}>
@@ -44,6 +59,7 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
           hidden={dismissed}
           aria-label={help}
           className="first-steps-trigger first-steps-point"
+          data-audience={audience}
         >
           <span aria-hidden className="first-steps-dot" />
         </Button>
@@ -52,7 +68,7 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
         ref={panelRef}
         side={audience === "customer" ? "bottom" : "top"}
         align="center"
-        sideOffset={performerOffset}
+        sideOffset={sideOffset}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         className="first-steps-popover"

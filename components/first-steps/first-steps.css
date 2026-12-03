@@ -30,7 +30,8 @@ html:not([data-chrome-ready]) .first-steps-dock {
   opacity: 0;
 }
 
-.first-steps-trigger:focus-visible,
+.first-steps-launcher:focus-visible,
+.first-steps-point:focus-visible .first-steps-dot,
 .first-steps-item:focus-visible,
 .first-steps-popover .auth-icon-button:focus-visible {
   outline: 2px solid var(--tide);
@@ -38,12 +39,22 @@ html:not([data-chrome-ready]) .first-steps-dock {
 }
 
 .first-steps-point {
+  position: absolute;
+  top: -34px;
+  z-index: var(--z-map-overlay);
   display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
+  place-items: end center;
+  width: 44px;
   height: 44px;
   border-radius: 999px;
+}
+
+.first-steps-point[data-audience="customer"] {
+  inset-inline-start: -15px;
+}
+
+.first-steps-point[data-audience="performer"] {
+  inset-inline-end: -17px;
 }
 
 .first-steps-point[hidden] {
@@ -56,30 +67,32 @@ html:not([data-chrome-ready]) .first-steps-dock {
   border: 1px solid var(--first-steps-outline);
   border-radius: 999px;
   background: var(--first-steps-marker);
-  box-shadow: 0 0 0 3px var(--first-steps-surface);
+  box-shadow: 0 0 0 3px var(--panel);
 }
 
 .first-steps-launcher {
-  min-height: 44px;
-  border-radius: 999px;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius);
 }
 
 .first-steps-launcher-shape {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: inherit;
-  padding-inline: 12px;
-  border: 1px solid var(--first-steps-outline);
+  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  border: 1px solid var(--line);
   border-radius: inherit;
-  background: var(--first-steps-surface);
+  background: var(--panel);
   color: var(--ink);
   font-size: 13px;
   font-weight: 600;
 }
 
 .first-steps-launcher-shape svg {
-  color: var(--first-steps-outline);
+  color: var(--tide);
 }
 
 .ui-popover.first-steps-popover[data-state] {
@@ -87,8 +100,8 @@ html:not([data-chrome-ready]) .first-steps-dock {
   width: 340px;
   max-height: var(--radix-popover-content-available-height);
   overflow-y: auto;
-  border-color: var(--first-steps-outline);
-  background: var(--first-steps-surface);
+  border-color: var(--line);
+  background: var(--panel);
   animation: none;
 }
 
@@ -122,9 +135,16 @@ html:not([data-chrome-ready]) .first-steps-dock {
 }
 
 .first-steps-item:hover {
-  background: var(--first-steps-surface);
+  background: var(--hover-blue);
 }
 
-.first-steps-item[aria-expanded="true"] svg {
+.first-steps-item[aria-expanded="true"] > svg {
   rotate: 180deg;
+}
+
+.first-steps-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  accent-color: var(--tide);
 }
