@@ -1,5 +1,10 @@
 # SEO pages
 
+## Іконки та поширення
+
+- Значки вкладки й Apple Touch — `app/favicon.ico`, `app/icon.svg` і `app/apple-icon.png`; значки вебзастосунку й адаптивний maskable варіант перелічені в `app/manifest.ts`. Маніфест не додає автономної роботи або service worker.
+- Зображення для Open Graph і Twitter — `/og-findlyfy-v2.png` (1200 × 630); окремі метадані профілю й запиту явно використовують той самий файл. Версія в імені допомагає сервісам отримати оновлене зображення.
+
 Server-rendered pages for search, outside the map layout (no MapLibre). Indexing as a whole is closed until the owner
 turns it on (see "Switch").
 
@@ -7,7 +12,7 @@ turns it on (see "Switch").
 
 | URL | Route | What it renders |
 | --- | --- | --- |
-| `/pro-servis` | `app/(site)/pro-servis` | Українська сторінка про сервіс. Веде до поля запиту й до стрічки або створення профілю виконавця. Містить `AboutPage` із `Organization`. Заморожена й не входить до sitemap; посилання зі сторінки контактів залишається. |
+| `/pro-servis` | `app/(site)/pro-servis` | Сторінка збережена для доопрацювання, але закрита: прямий запит повертає 404, посилання з контактів прибрано, у sitemap її немає. |
 | `/p/<id>` (direct visit, refresh, search) | `app/(site)/p/[id]` | `h1` with the name, specialty, city, bio, tags (links to the catalog), works, reviews (verified ones marked). `ProfilePage` + `Person` JSON-LD, `knowsAbout` from tags, `aggregateRating` only from verified reviews and only when there is one. Unknown or unpublished profile: 404 |
 | `/p/<id>` (opened from the map) | `app/(map)/@modal/(.)p/[id]` | Intercepting route: the old profile dialog over the map, no reload. Slot `modal` in `app/(map)/layout.tsx` |
 | `/poslugy/<tag>` and `/poslugy/<tag>/<city>` | `app/(site)/poslugy` | `h1` like "Розробка лендингів у Львові", performers visible on the map for the tag (and city), open public requests count, median budget, neighbouring cities, related tags, `BreadcrumbList` + `ItemList`. Unknown tag or city: 404 |

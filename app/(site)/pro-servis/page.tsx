@@ -10,7 +10,7 @@ import { siteUrl } from "@/lib/server/env";
 const TITLE = "Про Findlyfy — виконавці й задачі на карті України";
 const DESCRIPTION = "Опишіть, що потрібно перевірити, виправити чи налаштувати. На Findlyfy виконавці можуть відгукнутися на вашу задачу.";
 const PATH = "/pro-servis";
-const SOCIAL_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Findlyfy" };
+const SOCIAL_IMAGE = { url: "/og-findlyfy-v2.png", width: 1200, height: 630, alt: "Findlyfy" };
 
 // Адреса для JSON-LD відома воркеру під час запиту.
 export const dynamic = "force-dynamic";

@@ -45,7 +45,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
     description,
     alternates: { canonical: url },
     // Свій openGraph замінює кореневий цілком, тож картинку для превью повторюємо.
-    openGraph: { title, description, type: "profile", locale: "uk_UA", url, images: ["/og.png"] },
+    openGraph: { title, description, type: "profile", locale: "uk_UA", url, images: ["/og-findlyfy-v2.png"] },
     // Демо-виконавців з сіда вигадані: в індекс не пускаємо. Ключа `robots` без значення не лишаємо: `undefined` стер би
     // заборону з кореневого layout.
     ...(isDemo(id) || profile.managed ? { robots: { index: false, follow: true } } : {}),

@@ -20,8 +20,8 @@ const SITE_DESCRIPTION =
   "Опиши, що потрібно створити, і побач на карті, хто поруч уже робив схоже. " +
   "Реальні проєкти, реальні люди, з точністю до міста.";
 
-// Картинка для превью посилань: public/og.png, 1200×630. Адреса абсолютна через metadataBase.
-const SOCIAL_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: SITE_TITLE };
+// Картинка для превью посилань: public/og-findlyfy-v2.png, 1200×630. Адреса абсолютна через metadataBase.
+const SOCIAL_IMAGE = { url: "/og-findlyfy-v2.png", width: 1200, height: 630, alt: SITE_TITLE };
 
 // Адреса сайту й індексація приходять зі змінних воркера (SITE_URL, DEPLOY_ENV, SEO_INDEXING), а вони відомі
 // лише під час запиту: connection() не дає зібрати метадані на збірці з адресою за замовчуванням.

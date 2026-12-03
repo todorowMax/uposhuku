@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#f2693c"/><path d="M32 11c-9.4 0-17 7.4-17 16.6 0 12.2 17 27.4 17 27.4s17-15.2 17-27.4C49 18.4 41.4 11 32 11z" fill="#fff"/><circle cx="32" cy="28" r="6.5" fill="#cf4519"/></svg>
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="findlyfy icon"><g transform="translate(-17.4 23.5) scale(1.0)"><g fill="#171828">
+<path d="M94.5 107.2A37.5 37.5 0 1 1 154.3 83.6C140 93.5 118 102 94.5 107.2Z" />
+<path d="M101.2 112.1C119.8 108 139.2 100.2 152.9 91.8A37.5 37.5 0 0 1 101.2 112.1Z" />
+</g>
+<g fill="none" stroke="#171828" stroke-width="2.3" stroke-linecap="round">
+<path d="M74.3 77.4C60.8 88.2 53.2 98.6 56.1 105.5C58.4 111.3 68.1 113.8 83.2 113.4" />
+<path d="M159.8 84.4C180.9 70.8 192.1 56.4 187.9 46.6C187.4 45.5 186.6 44.5 185.6 43.7" />
+<path d="M143.7 40.5C149.8 38.9 154.8 38.4 159.4 38.5" />
+</g>
+<circle cx="174.1" cy="38.8" r="7" fill="#ff6d5a" />
+</g></svg>

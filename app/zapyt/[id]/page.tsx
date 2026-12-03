@@ -58,13 +58,13 @@ export const generateMetadata = async ({
       locale: "uk_UA",
       siteName: "Findlyfy",
       url,
-      images: ["/og.png"],
+      images: ["/og-findlyfy-v2.png"],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og.png"],
+      images: ["/og-findlyfy-v2.png"],
     },
     // Закритий запит і сторінка лише для автора в індекс не йдуть; решту вирішує загальний перемикач (lib/seo/indexing.ts).
     // Ключа `robots` без значення не лишаємо: `undefined` стер би noindex із кореневого layout.
