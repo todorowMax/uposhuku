@@ -62,12 +62,20 @@ html:not([data-chrome-ready]) .first-steps-dock {
 }
 
 .first-steps-dot {
-  width: 13px;
-  height: 13px;
-  border: 1px solid var(--first-steps-outline);
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
   background: var(--first-steps-marker);
-  box-shadow: 0 0 0 3px var(--panel);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .first-steps-dot {
+    transition: transform var(--dur-fast) var(--ease-move);
+  }
+
+  .first-steps-point:hover .first-steps-dot {
+    transform: scale(1.12);
+  }
 }
 
 .first-steps-launcher {
