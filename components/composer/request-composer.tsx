@@ -20,6 +20,8 @@ import { useRequestFiles } from "@/components/composer/use-request-files";
 import { useRequestTags } from "@/components/composer/use-request-tags";
 import { SpecialistFilters } from "@/components/composer/specialist-filters";
 import { EMPTY_PARAMS, RequestParams, type RequestParamsValue } from "@/components/composer/request-params";
+import { FirstSteps } from "@/components/first-steps/first-steps";
+import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { RequestDock } from "@/components/requests/request-dock";
 import { RestoreNotice } from "@/components/requests/restore-notice";
@@ -66,6 +68,7 @@ export function RequestComposer() {
   const activeRequest = useActiveRequest();
   const sidePanelOpen = useSidePanelOpen();
   const sidePanelWide = useSidePanelWide();
+  const { available: showFirstSteps, skipAutomatic } = useFirstStepsAvailability(session.status === "guest");
   const requestCount = session.status === "user" ? (requests?.length ?? 0) : 0;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -371,6 +374,7 @@ export function RequestComposer() {
       ) : !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
+          help={showFirstSteps && <FirstSteps audience="customer" skipAutomatic={skipAutomatic} />}
           myRequests={requestCount > 0 ? { count: requestCount, onOpen: showMyRequests } : null}
         />
       ) : null}

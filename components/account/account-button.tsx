@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { Code2, MapPinned, UserRound } from "@/components/icons";
+import { FirstSteps } from "@/components/first-steps/first-steps";
+import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AccountMenu } from "@/components/account/account-menu";
 import { Button } from "@/components/ui/button";
 import { LegendButton } from "@/components/map/legend";
@@ -24,6 +26,7 @@ export const AccountButton = () => {
   const session = useStore(sessionStore);
   const profileState = useStore(profileStore);
   const placement = useStore(placementStore);
+  const { available: showFirstSteps, skipAutomatic } = useFirstStepsAvailability();
 
   useEffect(() => {
     void loadSession();
@@ -66,6 +69,7 @@ export const AccountButton = () => {
           <span className="account-performer-short">На карту</span>
           <span className="account-performer-full">Зʼявитися на карті</span>
         </Button>
+        {showFirstSteps && <FirstSteps audience="performer" skipAutomatic={skipAutomatic} />}
         <LegendButton />
       </div>
     );
@@ -107,6 +111,7 @@ export const AccountButton = () => {
           )}
         </Button>
       )}
+      {canEditProfile && showFirstSteps && <FirstSteps audience="performer" skipAutomatic={skipAutomatic} />}
       <LegendButton />
     </div>
   );
