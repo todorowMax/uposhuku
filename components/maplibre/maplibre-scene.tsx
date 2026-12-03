@@ -1867,7 +1867,7 @@ export default function MapLibreScene() {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-bg">
-      <div aria-hidden className="space-bg" data-ready={ready || undefined} />
+      <div aria-hidden className="space-surface space-bg" data-ready={ready || undefined} />
       {/* Обгортка тримає розмір: стилі MapLibre ставлять самій карті
           position: relative і перебивають absolute. */}
       <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>

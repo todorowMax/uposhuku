@@ -1,0 +1,50 @@
+.code {
+  position: absolute;
+  inset-block-start: max(2rem, 11svh);
+  inset-inline: 0;
+  color: var(--surface);
+  font-size: 10.5rem;
+  font-weight: 750;
+  letter-spacing: -0.085em;
+  line-height: 0.84;
+  text-indent: -0.085em;
+  text-align: center;
+}
+
+.globe {
+  position: absolute;
+  --globe-top: max(10rem, 23svh);
+
+  /* На широкому екрані нижній край проходить під прозорими кутами кадру. */
+  inset-block: min(var(--globe-top), calc(100% - 16vw)) 0;
+  inset-inline-start: 50%;
+  width: max(100%, 42rem);
+  translate: -50% 0;
+  background: url("/map/not-found-globe.webp") center top / cover no-repeat;
+  filter:
+    drop-shadow(0 -0.15rem 0.35rem color-mix(in srgb, var(--hover-blue) 70%, transparent))
+    drop-shadow(0 -0.45rem 1.05rem color-mix(in srgb, var(--wave) 53%, transparent));
+}
+
+@media (width >= 48rem) {
+  .code {
+    inset-block-start: max(3rem, 9svh);
+    font-size: 18rem;
+  }
+
+  .globe {
+    --globe-top: max(15rem, 29svh);
+    width: max(100%, 60rem);
+  }
+}
+
+@media (width >= 80rem) {
+  .code {
+    inset-block-start: max(2.5rem, 7svh);
+    font-size: 23rem;
+  }
+
+  .globe {
+    --globe-top: max(17rem, 31svh);
+  }
+}
