@@ -1,24 +1,26 @@
 "use client";
 
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { Check, ChevronDown, Compass, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { firstStepsCopy, firstStepsRoles, type FirstStepsTypes } from "./first-steps-copy";
-import { markFirstStepRead, useFirstStepRead, useReadFirstStepsCount } from "./use-first-steps";
+import { completeFirstSteps, markFirstStepRead, useFirstStepRead, useFirstStepsCompleted, useReadFirstStepsCount } from "./use-first-steps";
 import { useFirstStepsDock } from "./use-first-steps-dock";
 import { useFirstStepsMotion } from "./use-first-steps-motion";
 import "./first-steps.css";
 
 export const FirstStepsHub = () => {
   const available = useFirstStepsAvailability();
+  const completed = useFirstStepsCompleted();
   const noticeHeight = useFirstStepsDock();
-  if (!available) return null;
+  if (!available || completed) return null;
   return <FirstStepsLauncher noticeHeight={noticeHeight} />;
 };
 
 const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined }) => {
+  const completing = useRef(false);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<FirstStepsTypes.Role | null>(null);
   const titleId = useId();
@@ -32,6 +34,11 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
     setSelected(null);
   });
 
+  const finish = () => {
+    completing.current = true;
+    completeFirstSteps();
+  };
+
   return (
     <div className="first-steps-dock" style={{ "--first-steps-notice-height": noticeHeight === undefined ? undefined : `${noticeHeight}px` } as CSSProperties}>
       <Popover open={open} onOpenChange={(next) => next ? setOpen(true) : close()}>
@@ -44,7 +51,17 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
             </span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent ref={panelRef} side="top" className="first-steps-popover first-steps-hub" aria-labelledby={titleId}>
+        <PopoverContent
+          ref={panelRef}
+          side="top"
+          className="first-steps-popover first-steps-hub"
+          aria-labelledby={titleId}
+          onCloseAutoFocus={(event) => {
+            if (!completing.current) return;
+            event.preventDefault();
+            document.querySelector<HTMLButtonElement>(".legend-button")?.focus({ preventScroll: true });
+          }}
+        >
           <div ref={innerRef} className="p-4">
             <div className="mb-2 flex items-center justify-between gap-3">
               <p id={titleId} className="font-semibold">Перші кроки</p>
@@ -68,6 +85,11 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
                   }}
                 />
               ))}
+            </div>
+            <div className="mt-4 flex justify-end border-t border-line pt-3">
+              <Button variant="secondary" className="px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tide" onClick={finish}>
+                Завершити
+              </Button>
             </div>
           </div>
         </PopoverContent>

@@ -6,6 +6,8 @@ import { firstStepsRoles, type FirstStepsTypes } from "./first-steps-copy";
 
 const steps = createStore<ReadonlySet<string>>(new Set());
 
+const completionKey = "findlyfy:first-steps:completed";
+
 const storageKey = (role: FirstStepsTypes.Role, flag: "dismissed" | "read") => `findlyfy:first-steps:${flag}:${role}`;
 
 const isMarked = (key: string) => {
@@ -41,6 +43,11 @@ const isRead = (role: FirstStepsTypes.Role) =>
 export const markFirstStepRead = (role: FirstStepsTypes.Role) => {
   if (!isRead(role)) mark(storageKey(role, "read"));
 };
+
+export const completeFirstSteps = () => mark(completionKey);
+
+export const useFirstStepsCompleted = () =>
+  useSyncExternalStore(subscribe, () => isMarked(completionKey), () => false);
 
 export const useFirstStepRead = (role: FirstStepsTypes.Role) =>
   useSyncExternalStore(subscribe, () => isRead(role), () => false);

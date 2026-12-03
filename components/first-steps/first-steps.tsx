@@ -88,7 +88,10 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (returnToList.current) document.getElementById("first-steps-launcher")?.focus();
+          if (returnToList.current) {
+            const target = document.getElementById("first-steps-launcher") ?? document.querySelector<HTMLButtonElement>(".legend-button");
+            target?.focus({ preventScroll: true });
+          }
           returnToList.current = false;
         }}
       >
