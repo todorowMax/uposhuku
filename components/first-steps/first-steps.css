@@ -1,24 +1,99 @@
-[data-slot="button"].first-steps-trigger {
-  width: 44px;
-  height: 44px;
+.first-steps-dock {
+  --first-steps-dock-bottom: 16px;
+  position: absolute;
+  z-index: var(--z-controls);
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(calc(var(--first-steps-dock-bottom) + env(safe-area-inset-bottom)), calc(var(--first-steps-notice-height, 0px) + 12px));
+}
+
+html:not([data-chrome-ready]) .first-steps-dock {
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .first-steps-dock {
+    --first-steps-dock-bottom: 80px;
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  .map-page:has(.offers-tab) .first-steps-dock {
+    --first-steps-dock-bottom: 148px;
+  }
+}
+
+.first-steps-trigger {
   flex: none;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  cursor: pointer;
 }
 
-.first-steps-trigger::after {
-  inset: 0;
+.first-steps-trigger[aria-expanded="true"] > span {
+  opacity: 0;
 }
 
-[data-slot="button"].first-steps-trigger:hover {
-  background: var(--hover-blue);
+.first-steps-trigger:focus-visible,
+.first-steps-item:focus-visible,
+.first-steps-popover .auth-icon-button:focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: 2px;
+}
+
+.first-steps-point {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 44px;
+  border-radius: 999px;
+}
+
+.first-steps-point[hidden] {
+  display: none;
+}
+
+.first-steps-dot {
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--first-steps-outline);
+  border-radius: 999px;
+  background: var(--first-steps-marker);
+  box-shadow: 0 0 0 3px var(--first-steps-surface);
+}
+
+.first-steps-launcher {
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+.first-steps-launcher-shape {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: inherit;
+  padding-inline: 12px;
+  border: 1px solid var(--first-steps-outline);
+  border-radius: inherit;
+  background: var(--first-steps-surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.first-steps-launcher-shape svg {
+  color: var(--first-steps-outline);
 }
 
 .ui-popover.first-steps-popover[data-state] {
+  z-index: var(--z-map-help);
   width: 340px;
   max-height: var(--radix-popover-content-available-height);
   overflow-y: auto;
+  border-color: var(--first-steps-outline);
+  background: var(--first-steps-surface);
   animation: none;
+}
+
+.ui-popover.first-steps-hub[data-state] {
+  width: 380px;
 }
 
 .first-steps-body {
@@ -28,4 +103,28 @@
   gap: 12px;
   padding: 16px;
   white-space: normal;
+}
+
+.first-steps-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.first-steps-item:hover {
+  background: var(--first-steps-surface);
+}
+
+.first-steps-item[aria-expanded="true"] svg {
+  rotate: 180deg;
 }

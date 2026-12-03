@@ -14,7 +14,7 @@ import { useStore } from "@/lib/store";
 /**
  * Про сервіс: коротке пояснення та позначки карти на вимогу.
  */
-export function LegendButton() {
+export const LegendButton = () => {
   const [open, setOpen] = useState(false);
   const mode = useStore(mapModeStore);
   const allPerformers = useStore(allPerformersStore);
@@ -60,7 +60,7 @@ export function LegendButton() {
       )}
     </div>
   );
-}
+};
 
 const LegendBody = ({ mode, allPerformers, title, close }: { mode: string; allPerformers: boolean; title: ReactNode; close: ReactNode }) => (
   <div className="legend-body">
@@ -108,7 +108,7 @@ const LegendBody = ({ mode, allPerformers, title, close }: { mode: string; allPe
               />
             </span>
             <span>
-              <b>Колір показує стан.</b> Золотий: під ваші теги. Темний:
+              <b>Колір показує стан.</b> Помаранчевий: під ваші теги. Темний:
               ваш запит. Зелений: ви вже відгукнулись.
             </span>
           </li>

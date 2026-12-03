@@ -68,7 +68,7 @@ export function RequestComposer() {
   const activeRequest = useActiveRequest();
   const sidePanelOpen = useSidePanelOpen();
   const sidePanelWide = useSidePanelWide();
-  const { available: showFirstSteps, skipAutomatic } = useFirstStepsAvailability(session.status === "guest");
+  const showFirstSteps = useFirstStepsAvailability(session.status === "guest");
   const requestCount = session.status === "user" ? (requests?.length ?? 0) : 0;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -374,7 +374,7 @@ export function RequestComposer() {
       ) : !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
-          help={showFirstSteps && <FirstSteps audience="customer" skipAutomatic={skipAutomatic} />}
+          help={showFirstSteps && <FirstSteps audience="customer" />}
           myRequests={requestCount > 0 ? { count: requestCount, onOpen: showMyRequests } : null}
         />
       ) : null}

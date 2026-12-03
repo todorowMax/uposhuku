@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
-import type { FirstStepsTypes } from "./first-steps";
+import { useState, useSyncExternalStore } from "react";
+import { createStore } from "@/lib/store";
+import type { FirstStepsTypes } from "./first-steps-copy";
 
-const shown = new Set<FirstStepsTypes.Role>();
+const dismissedSteps = createStore<ReadonlySet<FirstStepsTypes.Role>>(new Set());
 
-const storageKey = (role: FirstStepsTypes.Role) => `findlyfy:first-steps:${role}`;
+const storageKey = (role: FirstStepsTypes.Role) => `findlyfy:first-steps:dismissed:${role}`;
 
-const wasShown = (role: FirstStepsTypes.Role) => {
-  if (shown.has(role)) return true;
+const isDismissed = (role: FirstStepsTypes.Role) => {
+  if (dismissedSteps.get().has(role)) return true;
   try {
     return window.localStorage.getItem(storageKey(role)) === "1";
   } catch {
@@ -16,43 +17,32 @@ const wasShown = (role: FirstStepsTypes.Role) => {
   }
 };
 
-const markShown = (role: FirstStepsTypes.Role) => {
-  shown.add(role);
+const markDismissed = (role: FirstStepsTypes.Role) => {
   try {
     window.localStorage.setItem(storageKey(role), "1");
   } catch {
-    // The in-memory record still covers remounts in this tab.
+    // The local store still covers remounts in this tab.
   }
+  dismissedSteps.set(new Set([...dismissedSteps.get(), role]));
 };
 
-export const useFirstSteps = (role: FirstStepsTypes.Role, skipAutomatic: RefObject<boolean>) => {
-  const [opening, setOpening] = useState<"automatic" | "manual" | null>(null);
+const subscribe = (listener: () => void) => {
+  window.addEventListener("storage", listener);
+  const unsubscribe = dismissedSteps.subscribe(listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    unsubscribe();
+  };
+};
 
-  useEffect(() => {
-    if (skipAutomatic.current || wasShown(role)) return;
-    const root = document.documentElement;
-    let frame: number | undefined;
-    const show = () => {
-      if (!root.hasAttribute("data-chrome-ready") || frame !== undefined) return;
-      frame = window.requestAnimationFrame(() => {
-        if (wasShown(role)) return;
-        markShown(role);
-        setOpening("automatic");
-      });
-    };
-    const observer = new MutationObserver(show);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-chrome-ready"] });
-    show();
-    return () => {
-      observer.disconnect();
-      if (frame !== undefined) window.cancelAnimationFrame(frame);
-    };
-  }, [role, skipAutomatic]);
+export const useFirstSteps = (role: FirstStepsTypes.Role) => {
+  const dismissed = useSyncExternalStore(subscribe, () => isDismissed(role), () => true);
+  const [open, setOpen] = useState(false);
 
-  const changeOpen = (open: boolean) => {
-    if (open) markShown(role);
-    setOpening(open ? "manual" : null);
+  const close = (read: boolean) => {
+    setOpen(false);
+    if (read) markDismissed(role);
   };
 
-  return { opening, changeOpen };
+  return { dismissed, open: open && !dismissed, show: () => setOpen(true), close };
 };

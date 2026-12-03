@@ -26,7 +26,7 @@ export const AccountButton = () => {
   const session = useStore(sessionStore);
   const profileState = useStore(profileStore);
   const placement = useStore(placementStore);
-  const { available: showFirstSteps, skipAutomatic } = useFirstStepsAvailability();
+  const showFirstSteps = useFirstStepsAvailability();
 
   useEffect(() => {
     void loadSession();
@@ -69,7 +69,7 @@ export const AccountButton = () => {
           <span className="account-performer-short">На карту</span>
           <span className="account-performer-full">Зʼявитися на карті</span>
         </Button>
-        {showFirstSteps && <FirstSteps audience="performer" skipAutomatic={skipAutomatic} />}
+        {showFirstSteps && <FirstSteps audience="performer" />}
         <LegendButton />
       </div>
     );
@@ -111,7 +111,7 @@ export const AccountButton = () => {
           )}
         </Button>
       )}
-      {canEditProfile && showFirstSteps && <FirstSteps audience="performer" skipAutomatic={skipAutomatic} />}
+      {canEditProfile && showFirstSteps && <FirstSteps audience="performer" />}
       <LegendButton />
     </div>
   );

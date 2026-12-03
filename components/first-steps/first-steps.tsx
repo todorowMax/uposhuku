@@ -1,74 +1,87 @@
 "use client";
 
-import { useId, type RefObject } from "react";
-import { CircleHelp, X } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { firstStepsCopy, type FirstStepsTypes } from "./first-steps-copy";
 import { useFirstSteps } from "./use-first-steps";
+import { useFirstStepsNoticeTop } from "./use-first-steps-dock";
+import { useFirstStepsMotion } from "./use-first-steps-motion";
 import "./first-steps.css";
 
-export namespace FirstStepsTypes {
-  export type Role = "customer" | "performer";
-  export type Props = {
-    audience: Role;
-    skipAutomatic: RefObject<boolean>;
-  };
-}
+const appControl = "button, a[href], input, textarea, select, [aria-haspopup], [data-slot], .maplibregl-marker";
 
-const copy = {
-  customer: {
-    title: "Опишіть, що потрібно зробити",
-    body: "Натисніть «Знайти виконавців» і увійдіть, щоб опублікувати запит. Ми збережемо опис, поки ви входите. Для публікації можемо попросити підтвердити номер телефону.",
-    help: "Як опублікувати запит",
-    close: "Закрити підказку про запит",
-  },
-  performer: {
-    title: "Як стати виконавцем",
-    body: "Увійдіть, створіть профіль і додайте приклад роботи, щоб замовники бачили, що ви вмієте. Після публікації відкрийте «Запити для вас» у меню акаунта, щоб відгукнутися. Для позначки на карті оберіть розміщення.",
-    help: "Як створити профіль виконавця",
-    close: "Закрити підказку для виконавця",
-  },
-} as const;
-
-export const FirstSteps = ({ audience, skipAutomatic }: FirstStepsTypes.Props) => {
+export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => {
   const titleId = useId();
   const bodyId = useId();
-  const { opening, changeOpen } = useFirstSteps(audience, skipAutomatic);
-  const { title, body, help, close } = copy[audience];
+  const { dismissed, open, show, close } = useFirstSteps(audience);
+  const motion = useFirstStepsMotion(open);
+  const { triggerRef, panelRef, innerRef } = motion;
+  const returnToList = useRef(false);
+  const [performerOffset, setPerformerOffset] = useState(12);
+  const noticeTop = useFirstStepsNoticeTop();
+  const { title, body, help, close: closeLabel } = firstStepsCopy[audience];
+
+  const dismiss = (focusList: boolean) => {
+    returnToList.current = focusList;
+    motion.close(() => close(true));
+  };
+
+  useLayoutEffect(() => {
+    const top = triggerRef.current?.getBoundingClientRect().top;
+    setPerformerOffset(audience === "performer" && noticeTop !== null && top !== undefined
+      ? Math.max(12, top - noticeTop + 12)
+      : 12);
+  }, [audience, noticeTop, triggerRef]);
 
   return (
-    <Popover open={opening !== null} onOpenChange={changeOpen}>
+    <Popover open={open} onOpenChange={(next) => next ? show() : dismiss(true)}>
       <PopoverTrigger asChild>
-        <Button variant="icon" aria-label={help} className="first-steps-trigger">
-          <CircleHelp className="size-4" aria-hidden />
+        <Button
+          ref={triggerRef}
+          variant="bare"
+          hidden={dismissed}
+          aria-label={help}
+          className="first-steps-trigger first-steps-point"
+        >
+          <span aria-hidden className="first-steps-dot" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        ref={panelRef}
         side={audience === "customer" ? "bottom" : "top"}
         align="center"
-        sideOffset={12}
+        sideOffset={performerOffset}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         className="first-steps-popover"
-        onOpenAutoFocus={(event) => {
-          if (opening === "automatic") event.preventDefault();
+        onEscapeKeyDown={(event) => {
+          event.preventDefault();
+          dismiss(true);
         }}
         onInteractOutside={(event) => {
+          event.preventDefault();
           const target = event.target;
-          if (target instanceof Element && target.closest(".first-steps-popover, .first-steps-trigger")) {
-            event.preventDefault();
+          if (!(target instanceof Element) || triggerRef.current?.contains(target)) return;
+          if (event.detail.originalEvent.type === "focusin" || target.closest(appControl)) {
+            close(false);
+            return;
           }
-          if (opening === "automatic" && event.detail.originalEvent.type === "focusin") {
-            event.preventDefault();
-          }
+          dismiss(false);
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (returnToList.current) document.getElementById("first-steps-launcher")?.focus();
+          returnToList.current = false;
         }}
       >
-        <div className="first-steps-body">
+        <div ref={innerRef} className="first-steps-body">
           <div className="min-w-0">
             <p id={titleId} className="font-semibold">{title}</p>
             <p id={bodyId} className="mt-1 text-sm text-ink-muted">{body}</p>
           </div>
-          <Button variant="icon" aria-label={close} className="shrink-0" onClick={() => changeOpen(false)}>
+          <Button variant="icon" aria-label={closeLabel} className="shrink-0" onClick={() => dismiss(true)}>
             <X className="size-4" aria-hidden />
           </Button>
         </div>
