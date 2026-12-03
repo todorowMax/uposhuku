@@ -7,7 +7,7 @@ import { NotificationSettings } from "@/components/account/notification-settings
 import { DeleteAccountScreen } from "@/components/account/delete-account-screen";
 import { ExportDataScreen } from "@/components/account/export-data-screen";
 import { TabBadge } from "@/components/account/tab-badge";
-import { FirstStepsHub } from "@/components/first-steps/first-steps-hub";
+import { FirstStepsHub } from "@/components/first-steps/lazy-first-steps";
 import { ChromeReveal } from "@/components/map/chrome-reveal";
 import { MapModeSwitch } from "@/components/map/mode-switch";
 import { DeepLinkSync } from "@/components/map/deep-link-sync";

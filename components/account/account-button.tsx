@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { Code2, MapPinned, UserRound } from "@/components/icons";
-import { FirstSteps } from "@/components/first-steps/first-steps";
+import { FirstSteps } from "@/components/first-steps/lazy-first-steps";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AccountMenu } from "@/components/account/account-menu";
 import { Button } from "@/components/ui/button";

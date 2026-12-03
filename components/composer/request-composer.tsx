@@ -20,7 +20,7 @@ import { useRequestFiles } from "@/components/composer/use-request-files";
 import { useRequestTags } from "@/components/composer/use-request-tags";
 import { SpecialistFilters } from "@/components/composer/specialist-filters";
 import { EMPTY_PARAMS, RequestParams, type RequestParamsValue } from "@/components/composer/request-params";
-import { FirstSteps } from "@/components/first-steps/first-steps";
+import { FirstSteps } from "@/components/first-steps/lazy-first-steps";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { RequestDock } from "@/components/requests/request-dock";
