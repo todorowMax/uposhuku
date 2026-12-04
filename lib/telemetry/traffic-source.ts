@@ -37,6 +37,9 @@ const RULES: [TrafficChannel, RegExp][] = [
   ["search", /(^|\.)(google|bing|duckduckgo|yahoo|yandex|ecosia|brave|baidu)(\.|$)|^(google|bing|duckduckgo|yahoo|organic)$/],
 ];
 
+/** Домени, з яких людина повертається після входу, а не приходить. */
+const AUTH_REDIRECTS: ReadonlySet<string> = new Set(["accounts.google.com"]);
+
 const match = (value: string | null | undefined): TrafficChannel | null => {
   const text = value?.trim().toLowerCase();
   if (!text) return null;
@@ -55,6 +58,7 @@ export const classifySource = (utmSource: string | null | undefined, referrer: s
   const utm = utmSource?.trim().toLowerCase() || null;
   if (utm) return { channel: match(utm) ?? "other", label: utm };
   const domain = referrer?.trim().toLowerCase() || null;
-  if (domain) return { channel: match(domain) ?? "other", label: domain };
+  // Повернення зі входу через Google не джерело: людина вже була на сайті.
+  if (domain && !AUTH_REDIRECTS.has(domain)) return { channel: match(domain) ?? "other", label: domain };
   return { channel: "direct", label: "—" };
 };

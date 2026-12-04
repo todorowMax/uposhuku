@@ -50,6 +50,7 @@ describe("classifySource", () => {
     expect(classifySource(null, "t.co").channel).toBe("x");
     expect(classifySource(null, "t.me").channel).toBe("telegram");
     expect(classifySource(null, null).channel).toBe("direct");
+    expect(classifySource(null, "accounts.google.com").channel).toBe("direct");
     expect(classifySource(null, "example.org")).toEqual({ channel: "other", label: "example.org" });
   });
 
