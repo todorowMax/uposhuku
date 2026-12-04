@@ -29,6 +29,8 @@ export interface PortfolioWork {
   description?: string;
   /** Посилання на живий проєкт. */
   url?: string;
+  /** Картинка роботи (наш /api/uploads/…): показуємо замість умовної мініатюри. */
+  image?: string;
   /** Теги роботи: підтверджують навички з профілю. */
   tags?: string[];
 }

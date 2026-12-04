@@ -13,7 +13,7 @@ beforeAll(async () => {
   await saveProfile("pp-a", {
     ...base,
     photo: "data:image/jpeg;base64,AAAA",
-    works: [{ id: "w1", title: "Сайт кав'ярні", description: "Лендинг для кав'ярні", url: "https://example.com", tags: ["landing"], manualTags: [], hiddenTags: [] }],
+    works: [{ id: "w1", title: "Сайт кав'ярні", description: "Лендинг для кав'ярні", url: "https://example.com", image: "", tags: ["landing"], manualTags: [], hiddenTags: [] }],
   });
   await saveProfile("pp-b", { ...base, name: "Іван", photo: "/api/uploads/photos/pp-b/x.jpg" });
   await saveProfile("pp-draft", { ...base, published: false });

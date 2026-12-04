@@ -17,6 +17,8 @@ export interface PublicProfileWork {
   title: string;
   description: string;
   url: string | null;
+  /** Картинка роботи (наш /api/uploads/…) або null. */
+  imageUrl: string | null;
   tags: string[];
 }
 
@@ -82,6 +84,7 @@ export const toPublicProfile = ({
     title: work.title.trim() || "Без назви",
     description: work.description.trim(),
     url: work.url.trim() || null,
+    imageUrl: publicPhotoUrl(work.image),
     tags: work.tags,
   })),
   photoUrl: publicPhotoUrl(profile.photo),

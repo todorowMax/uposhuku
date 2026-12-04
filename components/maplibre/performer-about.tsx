@@ -53,7 +53,7 @@ export function PerformerAbout({ performer, onOpenWork, full = false }: { perfor
   }, [open]);
 
   const pickWork = (work: PortfolioWork) => {
-    if (work.description || work.url) setOpenId((current) => (current === work.id ? null : work.id));
+    if (work.description || work.url || work.image) setOpenId((current) => (current === work.id ? null : work.id));
     else onOpenWork(work);
   };
 
@@ -95,6 +95,10 @@ export function PerformerAbout({ performer, onOpenWork, full = false }: { perfor
           </ul>
           {open && (
             <div className="work-detail">
+              {open.image && (
+                // eslint-disable-next-line @next/next/no-img-element -- R2 через наш /api/uploads
+                <img src={open.image} alt={`Картинка роботи «${open.title}»`} loading="lazy" decoding="async" className="mb-2 max-h-56 w-full rounded-lg object-cover" />
+              )}
               <p className="text-[13px] font-semibold text-ink">{open.title}</p>
               {open.description && <p className="mt-1 text-[12px] leading-snug text-ink/85">{open.description}</p>}
               {Boolean(open.tags?.length) && (
@@ -127,7 +131,11 @@ export function PerformerAbout({ performer, onOpenWork, full = false }: { perfor
 function WorkThumb({ work }: { work: PortfolioWork }) {
   return (
     <span aria-hidden className="work-thumb" data-kind={work.kind} style={{ "--h": work.hue } as React.CSSProperties}>
-      {work.kind === "site" && (
+      {work.image && (
+        // eslint-disable-next-line @next/next/no-img-element -- R2 через наш /api/uploads, next/image тут нічого не дає
+        <img src={work.image} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+      )}
+      {!work.image && work.kind === "site" && (
         <span className="work-window">
           <span className="work-dots" />
           <span className="work-hero" />
@@ -135,7 +143,7 @@ function WorkThumb({ work }: { work: PortfolioWork }) {
           <span className="work-line w-3/5" />
         </span>
       )}
-      {work.kind === "dashboard" && (
+      {!work.image && work.kind === "dashboard" && (
         <span className="work-window work-window-row">
           <span className="work-sidebar" />
           <span className="work-bars">
@@ -145,7 +153,7 @@ function WorkThumb({ work }: { work: PortfolioWork }) {
           </span>
         </span>
       )}
-      {work.kind === "app" && (
+      {!work.image && work.kind === "app" && (
         <span className="work-phone">
           <span className="work-hero" />
           <span className="work-line w-4/5" />
@@ -153,14 +161,14 @@ function WorkThumb({ work }: { work: PortfolioWork }) {
           <span className="work-pill" />
         </span>
       )}
-      {work.kind === "bot" && (
+      {!work.image && work.kind === "bot" && (
         <span className="work-chat">
           <span className="work-bubble" />
           <span className="work-bubble work-bubble-own" />
           <span className="work-bubble w-3/5" />
         </span>
       )}
-      {work.kind === "design" && (
+      {!work.image && work.kind === "design" && (
         <span className="work-swatches">
           <span className="work-aa">Aa</span>
           <span className="work-swatch-row">

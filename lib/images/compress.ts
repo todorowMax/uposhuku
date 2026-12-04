@@ -83,43 +83,43 @@ const webpAt = async (bitmap: ImageBitmap, bounds: Bounds, quality: WebpQuality)
   }
 };
 
-const firstWebpThatFits = async (bitmap: ImageBitmap, steps: Step[]): Promise<Blob | null> => {
+const firstWebpThatFits = async (bitmap: ImageBitmap, steps: Step[], maxBytes: number): Promise<Blob | null> => {
   for (const step of steps) {
     const blob = await webpAt(bitmap, step, step.quality);
     if (!blob) return null;
-    if (blob.size <= CHAT_PHOTO_MAX_BYTES) return blob;
+    if (blob.size <= maxBytes) return blob;
   }
   return null;
 };
 
-const webpGraphic = async (bitmap: ImageBitmap): Promise<Blob | null> => {
+const webpGraphic = async (bitmap: ImageBitmap, maxBytes: number): Promise<Blob | null> => {
   const exact = await webpAt(bitmap, LOSSLESS_BOUNDS, "lossless");
   if (exact && exact.size <= LOSSLESS_GOOD_BYTES) return exact;
-  const lossy = await firstWebpThatFits(bitmap, GRAPHIC_STEPS);
-  if (exact && exact.size <= CHAT_PHOTO_MAX_BYTES && (!lossy || exact.size <= lossy.size * LOSSLESS_PREMIUM)) return exact;
+  const lossy = await firstWebpThatFits(bitmap, GRAPHIC_STEPS, maxBytes);
+  if (exact && exact.size <= maxBytes && (!lossy || exact.size <= lossy.size * LOSSLESS_PREMIUM)) return exact;
   return lossy;
 };
 
 /** Запас, коли WebP зробити не вдалося: графіка в PNG (з прозорістю), інакше JPEG на білому тлі. */
-const withoutWebp = async (bitmap: ImageBitmap, graphic: boolean): Promise<Blob | null> => {
+const withoutWebp = async (bitmap: ImageBitmap, graphic: boolean, maxBytes: number): Promise<Blob | null> => {
   if (graphic) {
     const canvas = draw(bitmap, whole(bitmap), fitSize(bitmap.width, bitmap.height, LOSSLESS_BOUNDS));
     const png = await canvasBlob(canvas, "image/png");
     release(canvas);
-    if (png && png.size <= CHAT_PHOTO_MAX_BYTES) return png;
+    if (png && png.size <= maxBytes) return png;
   }
   for (const step of graphic ? GRAPHIC_STEPS : PHOTO_STEPS) {
     const canvas = draw(bitmap, whole(bitmap), { ...fitSize(bitmap.width, bitmap.height, step), background: "#ffffff" });
     const jpeg = await canvasBlob(canvas, "image/jpeg", step.quality);
     release(canvas);
-    if (jpeg && jpeg.size <= CHAT_PHOTO_MAX_BYTES) return jpeg;
+    if (jpeg && jpeg.size <= maxBytes) return jpeg;
   }
   return null;
 };
 
 /** Сам файл, якщо його можна відправити без перекодування: формат, який приймає сервер, без метаданих і в межах ліміту. */
-const sendableAsIs = (file: File, info: ImageInfo): Blob | null => {
-  if (!info.clean || info.format === "gif" || info.format === "other" || file.size > CHAT_PHOTO_MAX_BYTES) return null;
+const sendableAsIs = (file: File, info: ImageInfo, maxBytes: number): Blob | null => {
+  if (!info.clean || info.format === "gif" || info.format === "other" || file.size > maxBytes) return null;
   return file.slice(0, file.size, `image/${info.format}`);
 };
 
@@ -127,17 +127,17 @@ const sendableAsIs = (file: File, info: ImageInfo): Blob | null => {
  * Фото для чату й чека: якнайменше без видимої втрати якості, не більше `CHAT_PHOTO_MAX_BYTES`.
  * Анімацію канвас не зберігає, тому анімований WebP чи PNG, що влазить у ліміт, іде як є; інакше лишається перший кадр.
  */
-export const compressForChat = async (file: File): Promise<Blob> => {
+export const compressForChat = async (file: File, maxBytes = CHAT_PHOTO_MAX_BYTES): Promise<Blob> => {
   const info = inspectImage(new Uint8Array(await file.arrayBuffer()));
-  const original = sendableAsIs(file, info);
+  const original = sendableAsIs(file, info, maxBytes);
   if (original && info.animated) return original;
   const bitmap = await decodeImage(file);
   try {
-    const result = (await (info.graphic ? webpGraphic(bitmap) : firstWebpThatFits(bitmap, PHOTO_STEPS))) ?? (await withoutWebp(bitmap, info.graphic));
+    const result = (await (info.graphic ? webpGraphic(bitmap, maxBytes) : firstWebpThatFits(bitmap, PHOTO_STEPS, maxBytes))) ?? (await withoutWebp(bitmap, info.graphic, maxBytes));
     const bounds = info.graphic ? LOSSLESS_BOUNDS : PHOTO_STEPS[0];
     const originalFits = fitSize(bitmap.width, bitmap.height, bounds).width === bitmap.width;
     if (original && originalFits && (!result || original.size <= result.size)) return original;
-    if (!result) throw new Error("Не вдалося стиснути фото до 600 КБ. Спробуйте інше.");
+    if (!result) throw new Error(`Не вдалося стиснути фото до ${Math.round(maxBytes / 1000)} КБ. Спробуйте інше.`);
     return result;
   } finally {
     bitmap.close();
@@ -151,6 +151,9 @@ const toDataUrl = (blob: Blob) =>
     reader.onerror = () => reject(new Error("не вдалося стиснути"));
     reader.readAsDataURL(blob);
   });
+
+/** Картинка роботи: той самий шлях, що для чату (WebP, скриншоти без втрат, якщо влазять), але в ліміт сервера для фото. */
+export const compressWorkImageDataUrl = async (file: File, maxBytes = 300_000): Promise<string> => toDataUrl(await compressForChat(file, maxBytes));
 
 /**
  * Фото профілю: кадр по центру в квадрат, бо аватар скрізь круглий. Повертаємо data URL: ~20 КБ спокійно їдуть

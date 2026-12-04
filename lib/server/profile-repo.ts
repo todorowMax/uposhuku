@@ -43,7 +43,7 @@ const assemble = (
   specialty: row.specialty,
   bio: row.bio,
   ...splitTags(tags),
-  works: works.map(({ project, tags: workTags }): ProfileWork => ({ id: project.id.slice(project.userId.length + 1), title: project.title, description: project.description, url: project.url, ...splitTags(workTags) })),
+  works: works.map(({ project, tags: workTags }): ProfileWork => ({ id: project.id.slice(project.userId.length + 1), title: project.title, description: project.description, url: project.url, image: project.image, ...splitTags(workTags) })),
   photo: row.photo,
   published: row.published,
   updatedAt: iso(row.updatedAt),
@@ -158,7 +158,7 @@ export const profileSaveStatements = async (db: Db, userId: string, profile: Pro
     db.delete(profileTags).where(eq(profileTags.userId, userId)),
     ...(existing.length ? [db.delete(projects).where(inArray(projects.id, existing.map((project) => project.id)))] : []),
     ...(own.length ? [db.insert(profileTags).values(own.map((tag) => ({ userId, ...tag })))] : []),
-    ...works.map(({ id, position, work }) => db.insert(projects).values({ id, userId, position, title: work.title, description: work.description, url: work.url })),
+    ...works.map(({ id, position, work }) => db.insert(projects).values({ id, userId, position, title: work.title, description: work.description, url: work.url, image: work.image })),
     ...works.flatMap(({ id, work }) => {
       const rows = tagRows(work.tags, work.manualTags, work.hiddenTags);
       return rows.length ? [db.insert(projectTags).values(rows.map((tag) => ({ projectId: id, ...tag })))] : [];

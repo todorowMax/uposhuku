@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `image` text DEFAULT '' NOT NULL;

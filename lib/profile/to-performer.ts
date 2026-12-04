@@ -33,6 +33,7 @@ const toWork = (work: ProfileWork): PortfolioWork => ({
   hue: hueOf(work.id + work.title),
   description: work.description.trim() || undefined,
   url: work.url.trim() || undefined,
+  image: work.image.startsWith("/api/uploads/") ? work.image : undefined,
   tags: work.tags,
 });
 

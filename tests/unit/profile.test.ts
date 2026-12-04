@@ -18,7 +18,7 @@ const complete = (): Profile => ({
   tags: ["telegram-bot", "n8n"],
   manualTags: ["n8n"],
   photo: PHOTO,
-  works: [{ id: "w1", title: "Бот", description: "Бот запису", url: "https://example.com", tags: ["telegram-bot", "online-booking"], manualTags: [], hiddenTags: [] }],
+  works: [{ id: "w1", title: "Бот", description: "Бот запису", url: "https://example.com", image: "", tags: ["telegram-bot", "online-booking"], manualTags: [], hiddenTags: [] }],
 });
 
 describe("профіль виконавця", () => {

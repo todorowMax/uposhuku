@@ -36,11 +36,16 @@ const work = (value: unknown, index: number): ProfileWork | null => {
   if (url && !/^https?:\/\//i.test(url)) return null;
   const title = text(raw.title, PROFILE_LIMITS.workTitle);
   const description = text(raw.description, PROFILE_LIMITS.workDescription);
+  const image = typeof raw.image === "string" ? raw.image : "";
+  // Або нова картинка data URL (сервер покладе її в R2), або вже завантажена адреса /api/uploads/…
+  if (image && !/^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image) && !/^\/api\/uploads\/photos\/[\w-]+\/[\w-]+\.(jpg|png|webp)$/.test(image)) return null;
+  if (image.startsWith("data:") && image.length > PROFILE_LIMITS.workImageBytes * 1.4) return null;
   return {
     id: text(raw.id, 40) || `work-${index}`,
     title,
     description,
     url,
+    image,
     ...resolveTags(`${title}\n${description}`, raw, { total: PROFILE_LIMITS.workTags, manual: PROFILE_LIMITS.workManualTags }),
   };
 };
@@ -70,7 +75,7 @@ export const parseProfile = (body: Record<string, unknown> | null): Profile | st
   if (photo.startsWith("data:") && photo.length > PROFILE_LIMITS.photoBytes * 1.4) return "Фото завелике.";
   const rawWorks = Array.isArray(body.works) ? body.works.slice(0, PROFILE_LIMITS.works) : [];
   const works = rawWorks.map(work);
-  if (works.includes(null)) return "Посилання на роботу має починатися з http:// або https://.";
+  if (works.includes(null)) return "Перевірте роботи: посилання має починатися з http:// або https://, а картинка бути у форматі WebP чи JPEG до 300 КБ.";
   const specialty = text(body.specialty, PROFILE_LIMITS.specialty);
   const bio = text(body.bio, PROFILE_LIMITS.bio);
   const profile: Profile = {

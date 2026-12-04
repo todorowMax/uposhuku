@@ -80,7 +80,7 @@ const seedRich = async (an: string) => {
     { id: `${an}-l3`, userId: an, doc: "privacy", version: "2026-11-13", acceptedAt: 20, source: "signup", ipHash: "iphash" },
   ]);
   // Профіль з роботою, фото й файлами в R2.
-  await saveProfile(an, { ...emptyProfile("Анна Профі"), cityId: "lviv", specialty: "Дизайн", bio: "Роблю логотипи.", tags: ["logo"], photo: photoUrl(an), published: true, works: [{ id: "w1", title: "Лого", description: "Для кафе", url: "https://x.test", tags: ["logo"], manualTags: [], hiddenTags: [] }] });
+  await saveProfile(an, { ...emptyProfile("Анна Профі"), cityId: "lviv", specialty: "Дизайн", bio: "Роблю логотипи.", tags: ["logo"], photo: photoUrl(an), published: true, works: [{ id: "w1", title: "Лого", description: "Для кафе", url: "https://x.test", image: "", tags: ["logo"], manualTags: [], hiddenTags: [] }] });
   await getBucket().put(`photos/${an}/a.jpg`, bytes);
   await getBucket().put(`photos/${an}/b.jpg`, bytes);
   // Запит із тегами, файлами, постом у каналі й відгуком чужого виконавця; її відгук на чужий запит.

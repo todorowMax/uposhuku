@@ -11,6 +11,8 @@ export interface ProfileWork {
   /** Що зроблено, для кого, чим: з цього розбираємо теги роботи. */
   description: string;
   url: string;
+  /** Картинка роботи: адреса /api/uploads/photos/… або (лише в запиті) data URL нової; порожньо, якщо немає. */
+  image: string;
   /** Підсумок: знайдені в тексті й додані вручну, без прихованих. */
   tags: string[];
   /** Додані людиною пошуком чи сірою «+», яких може й не бути в тексті. */
@@ -52,6 +54,8 @@ export const PROFILE_LIMITS = {
   url: 200,
   /** Фото стискаємо в браузері до ~320px, тож понад це — вже не наше. */
   photoBytes: 200_000,
+  /** Картинка роботи після стиснення; той самий стеля, що в сервера (PHOTO_MAX_BYTES). */
+  workImageBytes: 300_000,
   minTags: 2,
   /** Усього заявлених тегів профілю, з тексту й вручну разом. */
   tags: 30,
@@ -98,4 +102,4 @@ export const emptyProfile = (name = ""): Profile => ({
   updatedAt: new Date(0).toISOString(),
 });
 
-export const emptyWork = (id: string): ProfileWork => ({ id, title: "", description: "", url: "", tags: [], manualTags: [], hiddenTags: [] });
+export const emptyWork = (id: string): ProfileWork => ({ id, title: "", description: "", url: "", image: "", tags: [], manualTags: [], hiddenTags: [] });

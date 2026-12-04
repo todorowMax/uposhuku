@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Trash2 } from "@/components/icons";
+import { WorkImageField } from "@/components/profile/work-image-field";
 import { TagChips } from "@/components/profile/tag-chips";
 import { TagPicker } from "@/components/tags/tag-picker";
 import { TaggedField } from "@/components/profile/tagged-field";
@@ -99,6 +100,8 @@ export function WorkEditor({
         className="auth-input w-full"
         aria-invalid={Boolean(work.url) && !/^https?:\/\//i.test(work.url) ? true : undefined}
       />
+
+      <WorkImageField id={`${id}-image`} value={work.image} title={work.title} onChange={(image) => onChange({ image })} />
 
       <div className="mt-3">
         <TagChips

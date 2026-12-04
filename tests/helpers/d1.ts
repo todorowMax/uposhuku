@@ -83,7 +83,7 @@ export const seedProfiles = async (items: { userId: string; profile: Profile }[]
       db.insert(profiles).values(chunk.map(({ userId, profile }) => ({ userId, name: profile.name, cityId: profile.cityId, lat: profile.location?.lat ?? null, lng: profile.location?.lng ?? null, specialty: profile.specialty, bio: profile.bio, photo: profile.photo, published: profile.published, updatedAt: now }))),
     ),
     ...rowChunks(items.flatMap(({ userId, profile }) => profile.tags.map((tagId) => ({ userId, tagId, source: tagSource(tagId, profile.manualTags) }))), 3).map((chunk) => db.insert(profileTags).values(chunk)),
-    ...rowChunks(items.flatMap(({ userId, profile }) => profile.works.map((work, position) => ({ id: `${userId}:${work.id}`, userId, position, title: work.title, description: work.description, url: work.url }))), 6).map((chunk) => db.insert(projects).values(chunk)),
+    ...rowChunks(items.flatMap(({ userId, profile }) => profile.works.map((work, position) => ({ id: `${userId}:${work.id}`, userId, position, title: work.title, description: work.description, url: work.url }))), 7).map((chunk) => db.insert(projects).values(chunk)),
     ...rowChunks(items.flatMap(({ userId, profile }) => profile.works.flatMap((work) => work.tags.map((tagId) => ({ projectId: `${userId}:${work.id}`, tagId, source: tagSource(tagId, work.manualTags) })))), 3).map((chunk) => db.insert(projectTags).values(chunk)),
   ];
   if (seed.length) await db.batch(seed as [(typeof seed)[number], ...(typeof seed)[number][]]);

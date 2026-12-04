@@ -50,8 +50,8 @@ const profile = (name: string, published = true) => ({
   photo: "data:image/jpeg;base64,AAAA",
   published,
   works: [
-    { id: "w1", title: "Сайт кав'ярні", description: "Лендинг для кав'ярні", url: "https://example.com", tags: ["landing"], manualTags: [], hiddenTags: [] },
-    { id: "w2", title: "Бот", description: "Telegram-бот", url: "", tags: ["telegram-bot", "automation"], manualTags: ["automation"], hiddenTags: [] },
+    { id: "w1", title: "Сайт кав'ярні", description: "Лендинг для кав'ярні", url: "https://example.com", image: "", tags: ["landing"], manualTags: [], hiddenTags: [] },
+    { id: "w2", title: "Бот", description: "Telegram-бот", url: "", image: "", tags: ["telegram-bot", "automation"], manualTags: ["automation"], hiddenTags: [] },
   ],
 });
 
@@ -79,7 +79,7 @@ describe("профіль на D1", () => {
 
   it("повторне збереження замінює теги й роботи, а не множить їх; id робіт стабільні", async () => {
     await saveProfile("p1", profile("Олена"));
-    const again = await saveProfile("p1", { ...profile("Олена Коваль"), tags: ["website"], works: [{ id: "w1", title: "Інше", description: "", url: "", tags: [], manualTags: [], hiddenTags: [] }] });
+    const again = await saveProfile("p1", { ...profile("Олена Коваль"), tags: ["website"], works: [{ id: "w1", title: "Інше", description: "", url: "", image: "", tags: [], manualTags: [], hiddenTags: [] }] });
     expect(again).toMatchObject({ name: "Олена Коваль", tags: ["website"] });
     expect(again.works).toHaveLength(1);
     expect(again.works[0].id).toBe("w1");

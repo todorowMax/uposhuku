@@ -138,6 +138,8 @@ export const projects = sqliteTable(
     title: text("title").notNull().default(""),
     description: text("description").notNull().default(""),
     url: text("url").notNull().default(""),
+    /** Адреса картинки роботи в R2 (/api/uploads/photos/…); порожньо, якщо картинки немає. */
+    image: text("image").notNull().default(""),
   },
   (table) => [index("projects_user_idx").on(table.userId)],
 );

@@ -31,7 +31,7 @@ const draft = (over: Record<string, unknown> = {}) => ({ name: "Олена", ...
 
 beforeAll(async () => {
   ctx = await useTestD1();
-  for (const id of ["up-a", "up-b", "up-c", "up-d"]) await makeUser(ctx.db, id);
+  for (const id of ["up-a", "up-b", "up-c", "up-d", "up-e"]) await makeUser(ctx.db, id);
 });
 afterAll(async () => {
   await ctx.close();
@@ -129,6 +129,50 @@ describe("/api/profile", () => {
     const photo = ((await body(response)).profile as { photo: string }).photo;
     expect(photo).toMatch(/^\/api\/uploads\/photos\/up-c\/[\w-]+\.jpg$/);
     expect(await getBucket().get(photo.replace("/api/uploads/", ""))).not.toBeNull();
+  });
+
+  describe("картинка роботи", () => {
+    const work = (image: string) => ({ id: "w1", title: "Сайт", description: "", url: "https://example.com", image, tags: [], manualTags: [], hiddenTags: [] });
+    const keyOf = (url: string) => url.replace("/api/uploads/", "");
+    const imageOf = async (response: Response) => ((await body(response)).profile as { works: { image: string }[] }).works[0].image;
+
+    it("нова картинка data URL лягає в R2 під префікс власника, адреса зберігається й віддається", async () => {
+      as("up-e");
+      const response = await PUT(jsonRequest("PUT", draft({ works: [work(DATA_URL)] })));
+      expect(response.status).toBe(200);
+      const image = await imageOf(response);
+      expect(image).toMatch(/^\/api\/uploads\/photos\/up-e\/[\w-]+\.jpg$/);
+      expect((await getProfile("up-e"))?.works[0].image).toBe(image);
+      const served = await PUBLIC_FILE(new Request(`https://findlyfy.test${image}`), ctxOf({ key: keyOf(image).split("/") } as never));
+      expect(served.status).toBe(200);
+    });
+
+    it("заміна й видалення прибирають стару картинку з R2", async () => {
+      as("up-e");
+      const first = await imageOf(await PUT(jsonRequest("PUT", draft({ works: [work(DATA_URL)] }))));
+      const second = await imageOf(await PUT(jsonRequest("PUT", draft({ works: [work(DATA_URL)] }))));
+      expect(second).not.toBe(first);
+      expect(await getBucket().get(keyOf(first))).toBeNull();
+      expect(await getBucket().get(keyOf(second))).not.toBeNull();
+      await PUT(jsonRequest("PUT", draft({ works: [work("")] })));
+      expect(await getBucket().get(keyOf(second))).toBeNull();
+    });
+
+    it("чужа адреса, зовнішня адреса й не картинка відхиляються, профіль не змінюється", async () => {
+      as("up-b");
+      expect((await PUT(jsonRequest("PUT", draft({ name: "Перша", works: [work("")] })))).status).toBe(200);
+      for (const image of ["/api/uploads/photos/up-a/x.jpg", "https://evil.example/x.jpg", "data:image/svg+xml;base64,PHN2Zz4=", "data:text/html;base64,PGI+"]) {
+        expect((await PUT(jsonRequest("PUT", draft({ name: "Підмінене", works: [work(image)] })))).status, image).toBe(400);
+      }
+      expect((await getProfile("up-b"))?.name).toBe("Перша");
+    });
+
+    it("файл не картинка під виглядом JPEG відхиляється, у R2 нічого не лишається", async () => {
+      as("up-d");
+      const fake = `data:image/jpeg;base64,${btoa("this is not an image")}`;
+      expect((await PUT(jsonRequest("PUT", draft({ works: [work(fake)] })))).status).toBe(400);
+      expect((await getBucket().list({ prefix: "photos/up-d/" })).objects).toHaveLength(0);
+    });
   });
 
   it("DELETE знімає лише власний профіль", async () => {
