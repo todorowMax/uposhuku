@@ -40,6 +40,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/stats" className="adm-bar-link">
             Статистика
           </Link>
+          <Link href="/admin/analytics" className="adm-bar-link">
+            Аналітика
+          </Link>
           <Link href="/admin/payouts" className="adm-bar-link">
             Виплати
           </Link>

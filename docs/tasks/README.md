@@ -9,6 +9,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-04 | [Глобальная аналитика сайта](2026-12-04-site-analytics.md) | in progress |
 | 2026-12-03 | [Иконки и превью ссылок Findlyfy](2026-12-03-brand-icons-social.md) | in progress |
 | 2026-12-03 | [Страница 404 с картой](2026-12-03-not-found.md) | in progress |
 | 2026-12-03 | [Первые шаги в Findlyfy](2026-12-03-first-steps.md) | partly done |
