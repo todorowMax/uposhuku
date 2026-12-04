@@ -55,7 +55,7 @@ export const PUT = async (request: Request) => {
   if (!checked.ok) return problem(400, "Реквізити не збережено", checked.error);
   const cryptoRefused = await cryptoFieldsRefusal(user, checked.value);
   if (cryptoRefused) return cryptoRefused;
-  if (!(await featureEnabledFor("foreign_links", user.email)) && (checked.value.paypalUrl || checked.value.wiseUrl)) return problem(409, "PayPal і Wise недоступні", "Ці способи ще не відкриті для вашого акаунта.");
+  if (!(await featureEnabledFor("foreign_links", user.email)) && (checked.value.paypalUrl || checked.value.wiseUrl || checked.value.wiseTag)) return problem(409, "PayPal і Wise недоступні", "Ці способи ще не відкриті для вашого акаунта.");
   try {
     // Адреса гаманця підтверджується лише підписом: з форми її не приймаємо, а раніше підтверджену зберігаємо.
     const own = await getOwnRequisites(user.id);

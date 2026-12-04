@@ -19,6 +19,8 @@ export interface Requisites {
   paypalUrl?: string;
   /** Посилання Wise (pay/me). Лише коли ввімкнено прапорець `foreign_links`. */
   wiseUrl?: string;
+  /** Wisetag для переказу в Wise. */
+  wiseTag?: string;
   /** Адреса USDT у мережі TRON (TRC-20). Лише коли ввімкнено прапорець `crypto_proof`. */
   usdtTrc20?: string;
   /** Binance ID (цифри) для переказу всередині Binance. Перевірити оплату на ньому неможливо. */
@@ -61,13 +63,13 @@ export const paymentMethods = (value: Requisites): PaymentMethod[] => {
     wallet: Boolean(value.walletAddress),
     binance: Boolean(value.binanceId),
     paypal: Boolean(value.paypalUrl),
-    wise: Boolean(value.wiseUrl),
+    wise: Boolean(value.wiseUrl || value.wiseTag),
   };
   return PAYMENT_METHODS.filter((method) => has[method]);
 };
 
 /** Ключ поля форми, до якого належить помилка (`bank`: група не заповнена повністю). */
-export type RequisitesField = "bank" | "recipient" | "iban" | "taxCode" | "payUrl" | "usdtTrc20" | "binanceId" | "paypalUrl" | "wiseUrl";
+export type RequisitesField = "bank" | "recipient" | "iban" | "taxCode" | "payUrl" | "usdtTrc20" | "binanceId" | "paypalUrl" | "wiseUrl" | "wiseTag";
 
 export type RequisitesFailure = { ok: false; error: string; field?: RequisitesField };
 export type RequisitesResult = { ok: true; value: Requisites } | RequisitesFailure;
@@ -138,7 +140,7 @@ export const maskOf = (value: Requisites): string => {
   if (value.walletAddress) return `Гаманець ${tail(value.walletAddress)}`;
   if (value.binanceId) return `Binance ${tail(value.binanceId)}`;
   if (value.paypalUrl) return "PayPal";
-  if (value.wiseUrl) return "Wise";
+  if (value.wiseUrl || value.wiseTag) return "Wise";
   return "—";
 };
 
@@ -195,7 +197,7 @@ export const normalizeWiseUrl = (value: string): string | null => normalizeServi
 
 /** Зарубіжні посилання показуються й зберігаються лише там, де ввімкнено `foreign_links`. */
 export const withoutForeign = (value: Requisites): Requisites => {
-  const { paypalUrl: _paypal, wiseUrl: _wise, ...rest } = value;
+  const { paypalUrl: _paypal, wiseUrl: _wise, wiseTag: _wiseTag, ...rest } = value;
   return rest;
 };
 
@@ -284,6 +286,11 @@ const validateForeign = (raw: Record<string, unknown>): { ok: true; value: Requi
     const url = normalizeWiseUrl(wise);
     if (!url) return { ok: false, error: "Посилання Wise: лише https://wise.com/pay/me/<ім'я>.", field: "wiseUrl" };
     value.wiseUrl = url;
+  }
+  const wiseTag = str(raw.wiseTag);
+  if (wiseTag) {
+    if (!/^@[\p{L}\p{N}._-]{1,60}$/u.test(wiseTag)) return { ok: false, error: "Wisetag: вкажіть @ та ім’я без пробілів.", field: "wiseTag" };
+    value.wiseTag = wiseTag;
   }
   return { ok: true, value };
 };

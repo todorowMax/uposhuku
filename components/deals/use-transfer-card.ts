@@ -53,6 +53,7 @@ export const useTransferCard = (dealId: string, dealNumber: string, amount: numb
   const purpose = transferPurpose(dealNumber);
   const bank = state.kind === "ready" && state.qr ? bankOf(state.requisites) : null;
   const qrLink = bank ? nbuQrLink({ ...bank, amount, purpose }) : null;
+  const qrUnavailable = Boolean(bank && !qrLink);
   // Вибрана вкладка переживає перезавантаження сторінки (повернення з застосунку банку): тримаємо її в sessionStorage.
   const [picked, setPickedState] = useState<PaymentMethod | null>(() => readPickedVia(dealId));
   const setPicked = (method: PaymentMethod) => {
@@ -77,5 +78,5 @@ export const useTransferCard = (dealId: string, dealNumber: string, amount: numb
     timer.current = setTimeout(() => setCopied(null), COPIED_MS);
   };
 
-  return { state, copied, copyError, purpose, qrLink, via, setPicked, copy, reload };
+  return { state, copied, copyError, purpose, qrLink, qrUnavailable, via, setPicked, copy, reload };
 };

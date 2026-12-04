@@ -12,14 +12,14 @@ import { validateRequisites, type Requisites, type RequisitesField } from "@/lib
 import { fetchOwnRequisites, saveOwnRequisites, type OwnRequisitesDto } from "@/lib/requisites/client";
 
 export namespace RequisitesFormTypes {
-  export type Fields = { recipient: string; iban: string; taxCode: string; payUrl: string; usdtTrc20: string; binanceId: string; paypalUrl: string; wiseUrl: string };
+  export type Fields = { recipient: string; iban: string; taxCode: string; payUrl: string; usdtTrc20: string; binanceId: string; paypalUrl: string; wiseUrl: string; wiseTag: string };
   export type Method = "bank" | "usdt" | "binance" | "paypal" | "wise";
   export type Enabled = Record<Method, boolean>;
   export type Errors = Partial<Record<RequisitesField, string>>;
   export type Load = "loading" | "ready" | "error";
 }
 
-const EMPTY: RequisitesFormTypes.Fields = { recipient: "", iban: "", taxCode: "", payUrl: "", usdtTrc20: "", binanceId: "", paypalUrl: "", wiseUrl: "" };
+const EMPTY: RequisitesFormTypes.Fields = { recipient: "", iban: "", taxCode: "", payUrl: "", usdtTrc20: "", binanceId: "", paypalUrl: "", wiseUrl: "", wiseTag: "" };
 
 /** Які поля форми належать якому способу: вимкнений спосіб не зберігається. */
 const METHOD_FIELDS: Record<RequisitesFormTypes.Method, (keyof RequisitesFormTypes.Fields)[]> = {
@@ -27,7 +27,7 @@ const METHOD_FIELDS: Record<RequisitesFormTypes.Method, (keyof RequisitesFormTyp
   usdt: ["usdtTrc20"],
   binance: ["binanceId"],
   paypal: ["paypalUrl"],
-  wise: ["wiseUrl"],
+  wise: ["wiseUrl", "wiseTag"],
 };
 const METHODS = Object.keys(METHOD_FIELDS) as RequisitesFormTypes.Method[];
 

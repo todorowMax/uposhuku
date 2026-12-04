@@ -49,6 +49,23 @@ describe("способи оплати: чиста частина", () => {
     expect(validateRequisites({ recipient: "ФОП Іваненко", usdtTrc20: USDT })).toMatchObject({ ok: false, field: "iban" });
   });
 
+  it("Wisetag окремо або разом із посиланням: нормалізація, спосіб і доступ", () => {
+    const tag = validateRequisites({ wiseTag: " @max123 " });
+    expect(tag).toEqual({ ok: true, value: { wiseTag: "@max123" } });
+    expect(paymentMethods({ wiseTag: "@max123" })).toEqual(["wise"]);
+    expect(maskOf({ wiseTag: "@max123" })).toBe("Wise");
+    expect(visibleRequisites({ wiseTag: "@max123" }, { crypto: false, wallet: false, foreign: false })).toEqual({});
+    expect(validateRequisites({ wiseTag: "@max123", wiseUrl: "https://wise.com/pay/me/max" })).toEqual({ ok: true, value: { wiseUrl: "https://wise.com/pay/me/max", wiseTag: "@max123" } });
+    for (const bad of ["@", "@hello world", "@wrong/path", "<script>"]) {
+      expect(validateRequisites({ wiseTag: bad })).toMatchObject({ ok: false, field: "wiseTag" });
+    }
+  });
+
+  it("Wisetag не зберігається при вимкненому foreign_links", async () => {
+    delete process.env.FOREIGN_LINKS_MODE;
+    expect((await put("pm-bank", { ...OLD, wiseTag: "@max123" })).status).toBe(409);
+  });
+
   it("PayPal і Wise: точні хости й шляхи", () => {
     expect(normalizePaypalUrl("https://paypal.me/max.dev-1")).toBe("https://paypal.me/max.dev-1");
     expect(normalizePaypalUrl("https://www.paypal.com/paypalme/max/")).toBe("https://www.paypal.com/paypalme/max");
@@ -80,7 +97,7 @@ let ctx: Awaited<ReturnType<typeof useTestD1>>;
 beforeAll(async () => {
   process.env.REQUISITES_KEY = KEY;
   ctx = await useTestD1();
-  for (const id of ["pm-cust", "pm-usdt", "pm-none", "pm-bank"]) await makeUser(ctx.db, id);
+  for (const id of ["pm-cust", "pm-usdt", "pm-none", "pm-bank", "pm-wise"]) await makeUser(ctx.db, id);
 });
 afterAll(async () => {
   delete process.env.CRYPTO_PROOF_MODE;
@@ -123,6 +140,17 @@ describe("способи оплати: сервер", () => {
     expect((await put("pm-bank", { ...OLD, paypalUrl: "https://paypal.me/max" })).status).toBe(409);
     process.env.FOREIGN_LINKS_MODE = "on";
     expect((await put("pm-bank", { ...OLD, paypalUrl: "https://paypal.me/max" })).status).toBe(200);
+  });
+
+  it("Wisetag зберігається і потрапляє до знімка угоди", async () => {
+    process.env.FOREIGN_LINKS_MODE = "on";
+    expect((await put("pm-wise", { wiseTag: "@max123" })).status).toBe(200);
+    const deal = await acceptedDeal("pm-wise", "pm-r-wise");
+    session.user = { id: "pm-cust", email: "pm-cust@example.com" };
+    const response = await DEAL_REQUISITES(new Request("https://findlyfy.test/x"), ctxOf(deal.id));
+    const view = await response.json() as { requisites: Requisites; methods: string[] };
+    expect(view.methods).toEqual(["wise"]);
+    expect(view.requisites.wiseTag).toBe("@max123");
   });
 
   it("/api/deals/config?performer= віддає лише назви способів", async () => {

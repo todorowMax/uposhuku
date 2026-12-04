@@ -53,6 +53,7 @@ const BankPanel = ({ requisites, card, amount }: { requisites: Requisites; card:
         </a>
       )}
       {card.qrLink && <QrImage value={card.qrLink} label={`QR-код для переказу ${PRICE.format(amount)} гривень`} />}
+      {card.qrUnavailable && <p className="pe-hint">Не вдалося створити QR-код для цих реквізитів. Скопіюйте реквізити й оплатіть у своєму банку.</p>}
       <p className="pe-hint">Банк може обмежити суму переказів на місяць: перевірте свій ліміт заздалегідь.</p>
     </div>
   );
@@ -80,6 +81,11 @@ export const MethodPanel = ({ method, requisites, card, dealId, requestId, stage
     case "paypal":
       return requisites.paypalUrl ? <LinkPanel method="paypal" url={requisites.paypalUrl} /> : null;
     case "wise":
-      return requisites.wiseUrl ? <LinkPanel method="wise" url={requisites.wiseUrl} /> : null;
+      return requisites.wiseUrl || requisites.wiseTag ? (
+        <div className="grid gap-3">
+          {requisites.wiseTag && <dl><CopyRow label="Wisetag" value={requisites.wiseTag} copied={card.copied === "wiseTag"} onCopy={() => void card.copy("wiseTag", requisites.wiseTag!)} /></dl>}
+          {requisites.wiseUrl ? <LinkPanel method="wise" url={requisites.wiseUrl} /> : <p className="pe-hint">Знайдіть одержувача за Wisetag у Wise. Суму у валюті сторін узгодьте в чаті. Після оплати натисніть «Я оплатив(ла)».</p>}
+        </div>
+      ) : null;
   }
 };

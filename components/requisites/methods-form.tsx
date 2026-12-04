@@ -73,8 +73,11 @@ export const MethodsForm = ({ form, crypto, foreign }: { form: Form; crypto: boo
             </Field>
           </MethodCard>
           <MethodCard id="pe-m-wise" title="Wise" on={enabled.wise} onChange={(on) => form.setMethod("wise", on)}>
-            <Field label="Посилання Wise" htmlFor="pe-req-wise" hint="Приклад: https://wise.com/pay/me/ваше-імя" error={errors.wiseUrl}>
+            <Field label="Посилання Wise" htmlFor="pe-req-wise" optional hint="Приклад: https://wise.com/pay/me/ваше-імя" error={errors.wiseUrl}>
               <Input id="pe-req-wise" type="url" autoComplete="off" maxLength={200} {...input("wiseUrl")} />
+            </Field>
+            <Field label="Wisetag" htmlFor="pe-req-wise-tag" optional hint="Наприклад, @ivan123. Вкажіть посилання або Wisetag." error={errors.wiseTag}>
+              <Input id="pe-req-wise-tag" autoComplete="off" maxLength={61} {...input("wiseTag")} />
             </Field>
           </MethodCard>
         </Zone>

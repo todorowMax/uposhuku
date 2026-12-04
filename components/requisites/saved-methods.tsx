@@ -11,7 +11,7 @@ const valueOf = (requisites: Requisites, mask: string | null): Record<string, st
   wallet: requisites.walletAddress,
   binance: requisites.binanceId,
   paypal: requisites.paypalUrl,
-  wise: requisites.wiseUrl,
+  wise: requisites.wiseUrl || requisites.wiseTag,
 });
 
 const ZONES: { title: string; methods: readonly string[] }[] = [

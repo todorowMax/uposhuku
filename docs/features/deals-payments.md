@@ -12,6 +12,8 @@
 
 ## Опис
 
+- Wise в реквізитах: посилання `wise.com/pay/me/...`, Wisetag `@...` або обидва. Замовник бачить посилання та може скопіювати Wisetag; доступ контролює `foreign_links`. Старі реквізити лише з посиланням залишаються чинними.
+
 - Wallets: wagmi 3 + viem + react-query (`components/wallet`, `lib/crypto/pay-flow.ts`). They load only through
   `next/dynamic` in the payment and requisites panels; nothing imports them on the home page or the map. The
   end-to-end check against a local Hardhat node is `npm run test:chain` (needs `contracts` built).
