@@ -11,6 +11,7 @@ export type JsonLd = Record<string, unknown>;
 export const serializeJsonLd = (data: JsonLd): string => JSON.stringify(data).replace(/</g, "\\u003c");
 
 const CONTEXT = "https://schema.org";
+const SITE_DESCRIPTION = "Findlyfy — сервіс, де можна описати задачу, отримати відгуки виконавців і переглянути їхні роботи.";
 
 /** `ProfilePage` з `Person`: прежні поля плюс `knowsAbout` із тегів; `aggregateRating` лише з перевірених відгуків і лише коли вони є. */
 export const profileJsonLd = (profile: PublicProfile, url: string): JsonLd => ({
@@ -56,6 +57,7 @@ export const itemListJsonLd = (items: { name: string; url: string }[]): JsonLd =
 const organization = (site: string) => ({
   "@type": "Organization",
   name: "Findlyfy",
+  description: SITE_DESCRIPTION,
   url: site,
   logo: `${site}/apple-icon.png`,
 });
@@ -84,6 +86,7 @@ export const websiteJsonLd = (site: string): JsonLd => ({
   "@context": CONTEXT,
   "@type": "WebSite",
   name: "Findlyfy",
+  description: SITE_DESCRIPTION,
   url: site,
   inLanguage: "uk",
 });
