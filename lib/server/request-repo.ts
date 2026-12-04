@@ -17,13 +17,13 @@ import { deleteRequestFileKeys, toRequestFile } from "./request-files";
 type Row = typeof requests.$inferSelect;
 
 /** Кінець доби на відновлення (ms) для закритого запиту; null, якщо відновлювати нічого або вже пізно. */
-const restoreDeadline = (row: Pick<Row, "status" | "closedAt" | "closeReason">, now: number): number | null => {
-  if (row.status !== "closed" || row.closedAt === null) return null;
+const restoreDeadline = (row: Pick<Row, "status" | "closedAt" | "closeReason" | "hiddenAt">, now: number): number | null => {
+  if (row.status !== "closed" || row.closedAt === null || row.hiddenAt !== null) return null;
   const until = row.closedAt + restoreWindowMs(row.closeReason, RESTORE_WINDOW_MS);
   return until > now ? until : null;
 };
 
-const restoreUntilIso = (row: Pick<Row, "status" | "closedAt" | "closeReason">, now: number): string | null => {
+const restoreUntilIso = (row: Pick<Row, "status" | "closedAt" | "closeReason" | "hiddenAt">, now: number): string | null => {
   const until = restoreDeadline(row, now);
   return until === null ? null : new Date(until).toISOString();
 };
@@ -154,7 +154,7 @@ export const updateRequest = async (userId: string, id: string, draft: RequestDr
 export const getPublicRequest = async (id: string, viewerId: string | null): Promise<PublicRequest | null> => {
   const db = getDb();
   const [row] = await db.select().from(requests).where(eq(requests.id, id)).limit(1);
-  if (!row) return null;
+  if (!row || row.hiddenAt !== null) return null;
   const own = viewerId !== null && row.userId === viewerId;
   if (!row.channelOptIn && !own) return null;
   const [tagRows, counts] = await Promise.all([db.select().from(requestTags).where(eq(requestTags.requestId, id)), responseCounts([id])]);

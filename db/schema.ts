@@ -187,6 +187,12 @@ export const requests = sqliteTable(
     renewalAskedAt: integer("renewal_asked_at"),
     /** Чому закрито: `expired` — не відповів на «Ще актуально?»; null — закрив сам автор (або запит відкритий). */
     closeReason: text("close_reason", { enum: ["expired"] }),
+    /** Коли адмін сховав запит; null — не ховали. Прихований запит закритий (`status = closed`), автор його не відновлює, публічна сторінка дає 404. */
+    hiddenAt: integer("hidden_at"),
+    hiddenByEmail: text("hidden_by_email"),
+    hiddenReason: text("hidden_reason"),
+    /** Яким був запит до приховування: від цього залежить, відкритим чи закритим він повертається. */
+    hiddenFrom: text("hidden_from", { enum: ["open", "closed"] }),
   },
   (table) => [index("requests_user_idx").on(table.userId), index("requests_status_idx").on(table.status, table.createdAt)],
 );
