@@ -72,3 +72,4 @@
 
 - [Доступ команды к админке и личный authenticator](2026-12-03-admin-access-2fa.md)
 - [Заглушка карты без WebGL2](2026-12-04-map-webgl-fallback.md)
+- [Разбор незакоммиченного в рабочей папке](2026-12-04-uncommitted-audit.md)
