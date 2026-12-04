@@ -4,6 +4,8 @@ import { AccountMenu } from "@/components/account/account-menu";
 
 vi.mock("@/components/account/use-account-menu", () => ({ useAccountMenu: () => [] }));
 vi.mock("@/lib/telegram/use-telegram", () => ({ useTelegramMissing: () => false }));
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/kit/telemetry/client", () => ({ reportError }));
 vi.mock("@/lib/fees/client", () => ({ refreshFees: vi.fn() }));
 vi.mock("@/lib/ui/use-media-query", () => ({ useMediaQuery: () => true }));
 vi.mock("@/lib/ui/use-layer-history", () => ({ openAfterLayers: (run: () => void) => run() }));
@@ -28,6 +30,7 @@ describe("кнопка акаунта", () => {
     const image = container.querySelector("img");
     expect(image?.getAttribute("referrerpolicy")).toBe("no-referrer");
     fireEvent.error(image as HTMLImageElement);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ event: "account_photo_failed", detail: expect.objectContaining({ source: "google" }) }));
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("button", { name: /Акаунт/ }).textContent).toContain("О");
   });

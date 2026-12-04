@@ -6,6 +6,8 @@
 // у вузьке меню влучати важко. Пункти спільні (`use-account-menu.ts`). Пункт, що відкриває екран, спершу закриває шторку.
 
 import { useId, useState } from "react";
+import { reportError } from "@/kit/telemetry/client";
+import { errorContext } from "@/lib/ui/chunk-reload";
 import { useAccountMenu, type AccountMenuTypes } from "@/components/account/use-account-menu";
 import { Button } from "@/components/ui/button";
 import { refreshFees } from "@/lib/fees/client";
@@ -44,7 +46,11 @@ export const AccountMenu = ({ initial, photo, name, email }: AccountMenuScreenTy
     <Button variant="bare" aria-label={`Акаунт ${email}`} aria-describedby={telegramMissing ? dotId : undefined} className="account-avatar relative">
       {photo && photo !== brokenPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element -- R2 через наш /api/uploads або аватарка Google
-        <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBrokenPhoto(photo)} className="size-full rounded-full object-cover" />
+        <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => {
+            setBrokenPhoto(photo);
+            // Без адреси: у ній id людини. Різниця «своє фото чи Google» вже каже, де шукати.
+            reportError({ event: "account_photo_failed", level: "warn", message: "Фото в кружку акаунта не завантажилось", detail: { source: photo.startsWith("/api/uploads/") ? "upload" : "google", ...errorContext() } });
+          }} className="size-full rounded-full object-cover" />
       ) : (
         initial
       )}
