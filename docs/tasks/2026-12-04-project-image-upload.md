@@ -29,6 +29,7 @@
 | 5 | Показ на странице профиля | `components/profile-page/parts/profile-page-works.tsx`, при необходимости `use-profile-view`/превью | done | см. коммит |
 | 6 | Тесты, lint, typecheck, budget | unit на валидацию и маршрут, hooks на поле | done | см. коммит |
 | 7 | Документация и деплой на dev | `docs/features/`, миграция и `cf:deploy:development` | done | см. коммит |
+| 8 | Дополнение владельца: счётчик «0/500» (общий `.pe-counter`, им же «Про себе») заходил на рамку поля; заглушку-мініатюру в превью заменяет загруженная картинка, без неё остаётся нейтральная мініатюра, подпись «Без назви» оставлена | done | `app/styles/profile-editor.css`, `performer-about.tsx` |
 
 ## Решения
 
