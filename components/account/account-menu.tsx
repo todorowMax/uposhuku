@@ -19,6 +19,8 @@ import { useTelegramMissing } from "@/lib/telegram/use-telegram";
 export namespace AccountMenuScreenTypes {
   export type Props = {
     initial: string;
+    /** Фото профілю (наш /api/uploads/…); без нього кружечок з літерою. */
+    photo?: string;
     name: string | null;
     email: string;
   };
@@ -31,7 +33,7 @@ const Note = ({ item }: { item: AccountMenuTypes.Item }) => (
   </>
 );
 
-export const AccountMenu = ({ initial, name, email }: AccountMenuScreenTypes.Props) => {
+export const AccountMenu = ({ initial, photo, name, email }: AccountMenuScreenTypes.Props) => {
   const items = useAccountMenu();
   const desktop = useMediaQuery("(min-width: 768px)");
   const [open, setOpen] = useState(false);
@@ -39,7 +41,12 @@ export const AccountMenu = ({ initial, name, email }: AccountMenuScreenTypes.Pro
   const dotId = useId();
   const trigger = (
     <Button variant="bare" aria-label={`Акаунт ${email}`} aria-describedby={telegramMissing ? dotId : undefined} className="account-avatar relative">
-      {initial}
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- R2 через наш /api/uploads
+        <img src={photo} alt="" className="size-full rounded-full object-cover" />
+      ) : (
+        initial
+      )}
       {telegramMissing && <NoticeDot id={dotId} label="Telegram не підключено" className="absolute top-0 right-0" />}
     </Button>
   );
