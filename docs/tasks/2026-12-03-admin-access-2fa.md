@@ -57,8 +57,8 @@
 
 | # | Item | Status |
 | --- | --- | --- |
-| 6 | Объединить с платёжным пакетом: перенумеровать 0038/0039 в следующие свободные номера после коммита 0038–0043 из основной копии, обновить журнал и snapshot | blocked: платёжный пакет не закоммичен |
-| 7 | Перенести requireAdminPage на новые страницы админки (placements/invoices, users, stats и др.) | blocked: те же файлы не в development |
+| 6 | Объединить с платёжным пакетом: миграция пересоздана как 0044_admin_access | done: ребейз на 3b000dc, 219 файлов / 2002 теста, typecheck и lint без ошибок (2026-12-04) |
+| 7 | Перенести requireAdminPage на новые страницы админки | done: stats, placements, placements/invoices, users, errors |
 | 8 | Проверка UI на 375 px и desktop, клавиатура, первый вход и замена TOTP | todo: нужен авторизованный запуск и ADMIN_FACTOR_KEY |
 | 9 | Dev: секрет ADMIN_FACTOR_KEY, миграции, деплой, затем проверка | todo, нужен явный go владельца |
 
