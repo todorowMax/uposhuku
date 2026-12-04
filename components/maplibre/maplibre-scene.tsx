@@ -34,6 +34,7 @@ import { DEADLINES, type PublishedRequest } from "@/lib/requests/types";
 import { avatarBackground } from "@/lib/map/avatar-style";
 import { performerStats } from "@/lib/map/stats";
 import { TIER_PX } from "@/lib/placement/tiers";
+import { markMapUnsupported } from "@/lib/map/map-unsupported";
 import { setMapReady } from "@/lib/map/ready";
 import { getRequestTags, getServerRequestTags, subscribeRequestTags } from "@/lib/map/request-tags";
 import type { Performer, PlacementTier } from "@/lib/map/types";
@@ -555,7 +556,10 @@ export default function MapLibreScene() {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const map = new maplibregl.Map({
+    // Браузер без WebGL2 тут кидає виняток: показуємо заглушку замість екрана помилки.
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
       container,
       style: buildMapStyle(window.location.origin),
       bounds: UKRAINE_BOUNDS,
@@ -582,7 +586,11 @@ export default function MapLibreScene() {
           zoom: clamp(zoom, minZoomRef.current, MAX_ZOOM),
         };
       },
-    });
+      });
+    } catch {
+      markMapUnsupported("init-failed");
+      return;
+    }
     mapRef.current = map;
     // Safari на ретині малює глобус у повному 2–3× і гальмує на зумі та перетягуванні.
     // Знижуємо щільність до 1.5: пікселів майже вдвічі менше, на око різниця невелика.

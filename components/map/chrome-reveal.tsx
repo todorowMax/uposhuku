@@ -30,16 +30,16 @@ const reveal = () => {
 export function ChromeReveal() {
   useEffect(() => {
     const root = document.documentElement;
-    if (root.dataset.mapReady) {
+    if (root.dataset.mapReady || root.dataset.mapUnsupported) {
       reveal();
       return;
     }
     const observer = new MutationObserver(() => {
-      if (!root.dataset.mapReady) return;
+      if (!root.dataset.mapReady && !root.dataset.mapUnsupported) return;
       observer.disconnect();
       reveal();
     });
-    observer.observe(root, { attributes: true, attributeFilter: ["data-map-ready"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-map-ready", "data-map-unsupported"] });
     const timer = window.setTimeout(() => {
       observer.disconnect();
       reveal();

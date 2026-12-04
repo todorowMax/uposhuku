@@ -38,6 +38,7 @@ export const RATE_RULES = {
   adminComplaint: { max: 30, windowMs: 10 * MINUTE },
   adminTotp: { max: 10, windowMs: 10 * MINUTE },
   cspReport: { max: 60, windowMs: 10 * MINUTE },
+  mapUnsupported: { max: 20, windowMs: 10 * MINUTE },
   // Щедрі для живої людини, але не безмежні: стеля проти скриптів.
   message: { max: 60, windowMs: MINUTE },
   // Мітка прочитання йде при відкритті розмови й з кожним новим повідомленням: ліміт вищий за ліміт відправки.
