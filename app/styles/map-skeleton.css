@@ -341,14 +341,14 @@ html[data-map-unsupported] .map-skeleton::before {
   position: absolute;
   left: 50%;
   /* Під полем запиту й чипами, над плашкою cookie та доком: на телефоні внизу вони перекривали кнопку. */
-  top: 8.5rem;
+  top: 9.5rem;
   z-index: calc(var(--z-map-overlay) + 1);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.75rem;
   width: min(92vw, 26rem);
-  max-height: calc(100dvh - 17.5rem);
+  max-height: calc(100dvh - 19rem);
   overflow-y: auto;
   padding: 1rem 1.25rem;
   translate: -50% 0;
