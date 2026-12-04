@@ -11,6 +11,7 @@ import { GET as PAY_STATE } from "@/app/api/deals/[id]/pay/route";
 import { actAsPerformer, getDealForOwner, mutateDeal } from "@/lib/server/deal-repo";
 import { settleStage } from "@/lib/server/deal-money";
 import { findPaymentByInvoice, getPayment } from "@/lib/server/payment-repo";
+import { logServer } from "@/lib/telemetry/log";
 import { makeUser, type useTestD1 } from "../helpers/d1";
 import { bank, session } from "../helpers/money-mocks";
 import { act, ctxFor, delivered, funded, initMoneyDb, newDeal, OWNER, pay, setupMoneyEnv, stageOf, teardownMoneyEnv, TOTAL, webhook } from "../helpers/money-harness";
@@ -128,6 +129,34 @@ describe("статус від банку: вебхук тільки сигнал
     bank.setStatus(invoiceId, "hold", { amount: TOTAL - 100 });
     await webhook(invoiceId);
     expect((await stageOf(deal.id)).status).toBe("pending");
+  });
+
+  it("недоступний статус має власника й локальний ID у журналі, платіж не змінюється", async () => {
+    const { deal, invoiceId } = await funded();
+    const payment = (await findPaymentByInvoice("monobank", invoiceId))!;
+    const secret = "secret bank response";
+    const fallback = bank.fetchMock;
+    vi.stubGlobal("fetch", (raw: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const address = String(raw);
+      return address.includes("/invoice/status")
+        ? Promise.resolve(Response.json({ errCode: "raw_provider_code", errText: `${secret} ${invoiceId}` }, { status: 500 }))
+        : fallback(address, init ?? {});
+    });
+    vi.mocked(logServer).mockClear();
+
+    const response = await PAY_STATE(new Request("https://findlyfy.test/x"), ctxFor(deal.id));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "hold" });
+    await expect(webhook(invoiceId)).rejects.toThrow("Не вдалося обробити вебхук безпечної угоди");
+    for (const event of ["deal_invoice_check_failed", "deal_webhook_failed"]) {
+      expect(logServer).toHaveBeenCalledWith(expect.objectContaining({
+        event, userId: OWNER.id, detail: { operationId: payment.id, status: 500, code: "bank_http" },
+      }));
+    }
+    const diagnostic = JSON.stringify(vi.mocked(logServer).mock.calls);
+    expect(diagnostic).not.toContain(invoiceId);
+    expect(diagnostic).not.toContain(secret);
+    expect(diagnostic).not.toContain("raw_provider_code");
   });
 
   it("старе подія за modifiedDate відкидається без запиту до банку", async () => {

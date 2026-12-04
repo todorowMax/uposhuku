@@ -34,6 +34,7 @@ export const RATE_RULES = {
   payoutApply: { max: 5, windowMs: 60 * MINUTE },
   releaseCode: { max: 5, windowMs: 60 * MINUTE },
   adminDecision: { max: 30, windowMs: 10 * MINUTE },
+  adminCaseMessage: { max: 30, windowMs: 10 * MINUTE },
   adminComplaint: { max: 30, windowMs: 10 * MINUTE },
   adminTotp: { max: 10, windowMs: 10 * MINUTE },
   cspReport: { max: 60, windowMs: 10 * MINUTE },

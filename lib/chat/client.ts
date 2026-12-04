@@ -69,7 +69,7 @@ export const fetchConversations = async () => (await call<{ conversations: Conve
 /** Репліка в тому вигляді, як її малює чат: me — це я, them — співрозмовник. */
 export interface ChatLine {
   id: string;
-  from: "me" | "them";
+  from: "me" | "them" | "support";
   text: string;
   at: string;
   /** system — подія в стрічці, малюється по центру без бульбашки. */
@@ -81,7 +81,7 @@ export interface ChatLine {
 }
 
 export const toLines = (messages: ChatMessageDto[], myRole: "customer" | "performer"): ChatLine[] =>
-  messages.map((message) => ({ id: message.id, from: message.from === myRole ? "me" : "them", text: message.text, at: message.at, ...(message.kind === "system" ? { kind: "system" as const } : {}), ...(message.contextId ? { contextId: message.contextId } : {}), ...(message.teamReply ? { teamReply: true as const } : {}), ...(message.attachments?.length ? { photos: message.attachments.map((item) => item.url) } : {}) }));
+  messages.map((message) => ({ id: message.id, from: message.from === "support" ? "support" : message.from === myRole ? "me" : "them", text: message.text, at: message.at, ...(message.kind === "system" ? { kind: "system" as const } : {}), ...(message.contextId ? { contextId: message.contextId } : {}), ...(message.teamReply ? { teamReply: true as const } : {}), ...(message.attachments?.length ? { photos: message.attachments.map((item) => item.url) } : {}) }));
 
 /**
  * Розмова з виконавцем-акаунтом: знаходить або створює її, опитує нові

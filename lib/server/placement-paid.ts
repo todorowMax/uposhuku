@@ -10,6 +10,6 @@ import { pushGlobal } from "./realtime";
 
 export const announcePlacementPaid = async (userId: string, amount: number, path: string): Promise<void> => {
   const placement = await getPlacement(userId);
-  serverEvent(EVENTS.placementPaid, { tier: placement.tier, amount }, userId, path);
+  serverEvent(EVENTS.placementPaid, { tier: placement.paidTier, amount }, userId, path);
   pushGlobal({ t: "map" });
 };

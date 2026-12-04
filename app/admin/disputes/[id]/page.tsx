@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ModeratorMessageForm } from "@/components/admin/moderator-message-form";
 import { ChatLog } from "@/components/admin/chat-log";
 import { DecisionForm } from "@/components/admin/decision-form";
 import { EscrowResolveForm } from "@/components/admin/escrow-resolve-form";
@@ -92,6 +93,12 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
             Переписка
           </h2>
           <ChatLog dealId={deal.id} messages={card.messages} customer={card.customer.name} performer={card.performer.name} hasConversation={Boolean(card.conversationId)} />
+          {openStage?.disputedAt && card.conversationId && (
+            <ModeratorMessageForm
+              key={`${openStage.id}:${openStage.disputedAt}`}
+              target={{ dealId: deal.id, kind: "stage", caseId: openStage.id, openedAt: openStage.disputedAt }}
+            />
+          )}
         </section>
         <section id="decision" className="adm-card" style={{ gridArea: "decision" }} aria-labelledby="adm-decision">
           <h2 id="adm-decision" className="adm-h2">

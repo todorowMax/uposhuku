@@ -23,6 +23,7 @@ import { notifyLater } from "@/lib/server/notify";
 import { addSystemMessage } from "@/lib/server/chat-repo";
 import { dealNotice } from "@/lib/telegram/notices";
 import { route } from "@/lib/server/route";
+import { logPaymentIssue, paymentFailureResponse } from "@/lib/server/payment-failure-log";
 
 const ACTIONS: DealAction[] = ["fund", "claim_paid", "release", "dispute", "cancel", "accept", "decline"];
 /** Способи оплати «Я оплатив(ла)», що йдуть криптою. */
@@ -77,7 +78,9 @@ const claimVia = async (input: { userId: string; dealId: string; via: unknown })
   if (input.via !== undefined && !isPaymentMethod(input.via)) return problem(400, "Невідомий спосіб оплати");
   const methods = await dealSnapshotMethods(input.dealId);
   if (input.via === undefined) return methods.length > 0 ? problem(400, "Оберіть спосіб оплати", "Вкажіть, яким способом ви заплатили.") : undefined;
-  return methods.includes(input.via) ? input.via : problem(409, "Цього способу немає в угоді", "Виконавець не вказав такий спосіб оплати для цієї угоди.");
+  if (methods.includes(input.via)) return input.via;
+  logPaymentIssue("direct_payment_claim_failed", { id: deal.id, userId: input.userId }, { status: 409, code: "claim_rejected" });
+  return problem(409, "Цього способу немає в угоді", "Виконавець не вказав такий спосіб оплати для цієї угоди.");
 };
 
 export const POST = route<"user", undefined, { id: string }>({ auth: "user", rate: "dealAction" }, async ({ request, user, params }) => {
@@ -96,9 +99,17 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
     // Результат (пояснення, посилання) прикладається лише до «здати етап»; у інших діях ці поля ігноруємо.
     const delivery = performerAction === "deliver" ? checkDelivery(body?.deliveryText, body?.deliveryLink) : null;
     if (delivery && !delivery.ok) return problem(400, "Результат не прийнято", delivery.error);
-    const done = delivery ? await deliverStage({ performerUserId: user.id, dealId, stageId, delivery: delivery.value }) : await actAsPerformer(user.id, dealId, performerAction, stageId);
+    const done = delivery ? await deliverStage({ performerUserId: user.id, dealId, stageId, delivery: delivery.value }) : await actAsPerformer(user.id, dealId, performerAction, stageId)
+      .catch((error: unknown) => {
+        if (performerAction !== "confirm_paid") throw error;
+        return paymentFailureResponse("direct_payment_claim_failed", { id: null, userId: user.id }, error);
+      });
+    if (done instanceof Response) return done;
     if (done === null) return problem(404, "Угоду не знайдено");
-    if (typeof done === "string") return problem(409, "Дію не виконано", done);
+    if (typeof done === "string") {
+      if (performerAction === "confirm_paid") logPaymentIssue("direct_payment_claim_failed", { id: dealId, userId: user.id }, { status: 409, code: "claim_rejected" });
+      return problem(409, "Дію не виконано", done);
+    }
     // Прийняв, підтвердив оплату чи здав роботу: кроки угоди, за якими видно, куди рухається воронка угоди.
     if (performerAction === "accept") serverEvent(EVENTS.dealAccepted, { deal_id: done.id, kind: done.method }, user.id, "/api/deals/action");
     if (performerAction === "confirm_paid") serverEvent(EVENTS.dealPaid, { deal_id: done.id, kind: done.method }, user.id, "/api/deals/action");
@@ -133,14 +144,22 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
   }
   let via: PaymentMethod | undefined;
   if (action === "claim_paid") {
-    const checked = await claimVia({ userId: user.id, dealId, via: body?.via });
+    const checked = await claimVia({ userId: user.id, dealId, via: body?.via })
+      .catch((error: unknown) => paymentFailureResponse("direct_payment_claim_failed", { id: null, userId: user.id }, error));
     if (checked === null) return problem(404, "Угоду не знайдено");
     if (checked instanceof Response) return checked;
     via = checked;
   }
-  const accepted = action === "claim_paid" ? await claimDirectPayment({ userId: user.id, dealId, stageId, via }) : await actOnDeal(user.id, dealId, action, stageId);
+  const accepted = action === "claim_paid"
+    ? await claimDirectPayment({ userId: user.id, dealId, stageId, via })
+      .catch((error: unknown) => paymentFailureResponse("direct_payment_claim_failed", { id: dealId, userId: user.id }, error))
+    : await actOnDeal(user.id, dealId, action, stageId);
+  if (accepted instanceof Response) return accepted;
   if (accepted === null) return problem(404, "Угоду не знайдено");
-  if (typeof accepted === "string") return problem(409, "Дію не виконано", accepted);
+  if (typeof accepted === "string") {
+    if (action === "claim_paid") logPaymentIssue("direct_payment_claim_failed", { id: dealId, userId: user.id }, { status: 409, code: "claim_rejected" });
+    return problem(409, "Дію не виконано", accepted);
+  }
   // Приймання безпечної угоди: намір вже записано (releasing), тепер просимо банк. Підсумок «виплачено» поставить сам банк.
   let result = accepted;
   const paying = action === "release" && accepted.method === "safe" ? accepted.stages.find((item) => item.status === "releasing") : undefined;

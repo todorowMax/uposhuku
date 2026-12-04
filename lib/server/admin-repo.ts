@@ -113,8 +113,14 @@ const partyOf = async (userId: string | null, fallback: { name: string; specialt
 /** Розмова, у якій домовлялись про угоду: з умов, або за парою замовник + виконавець. */
 export const conversationOfDeal = async (row: DealRow, deal: Deal): Promise<string | null> => {
   const db = getDb();
-  if (deal.conversationId) return deal.conversationId;
-  const [found] = await db.select({ id: conversations.id }).from(conversations).where(sql`${conversations.customerUserId} = ${row.ownerUserId} and ${conversations.performerId} = ${row.performerId}`).limit(1);
+  const boundId = deal.conversationId ? eq(conversations.id, deal.conversationId) : undefined;
+  const [found] = await db.select({ id: conversations.id }).from(conversations).where(and(
+    boundId,
+    eq(conversations.customerUserId, row.ownerUserId),
+    eq(conversations.performerId, row.performerId),
+    sql`${conversations.performerId} = 'me-' || ${conversations.performerUserId}`,
+    sql`${conversations.customerUserId} <> ${conversations.performerUserId}`,
+  )).limit(1);
   return found?.id ?? null;
 };
 
@@ -199,7 +205,11 @@ export const findDisputeAttachment = async (dealId: string, attachmentId: string
   const found = await findDisputedDeal(dealId);
   if (!found) return null;
   const conversationId = await conversationOfDeal(found.row, found.deal);
-  return conversationId ? findChatAttachment(conversationId, attachmentId) : null;
+  if (!conversationId) return null;
+  const attachment = await findChatAttachment(conversationId, attachmentId);
+  if (!attachment) return null;
+  const usedAsReceipt = found.deal.stages.some((stage) => stage.receiptAttachmentId === attachmentId);
+  return attachment.messageId || usedAsReceipt ? attachment : null;
 };
 
 /** Відкриті скарги для черги модератора: сама скарга й номер угоди. */

@@ -5,10 +5,10 @@
 // зберігаємо, тож повернути людину на старий рахунок нема як. Дві вкладки одночасно розводить замок.
 
 import { removeInvoice } from "@/lib/monobank/client";
-import { logServer } from "@/lib/telemetry/log";
 import { releaseAttempt, takeAttempt } from "./attempts";
 import { getDb } from "./db";
-import { bankFailure, FEE_RECONCILE_MAX_AGE_MS, syncFeeInvoice } from "./fee-reconcile";
+import { FEE_RECONCILE_MAX_AGE_MS, syncFeeInvoice } from "./fee-reconcile";
+import { logPaymentFailure } from "./payment-failure-log";
 import { expireFeeInvoice, getFeeInvoice, PENDING_STATUSES, UNFINISHED_STATUSES, type FeeInvoice } from "./fee-repo";
 
 /** Скільки живе замок, якщо запит так і не зняв його (воркер обірвався). */
@@ -36,8 +36,7 @@ export const withFeeInvoiceLock = async <T>(userId: string, run: () => Promise<T
 };
 
 const unavailable = (invoice: FeeInvoice, error: unknown): "unavailable" => {
-  const { message, detail } = bankFailure(error);
-  logServer({ level: "error", event: "fee_invoice_close_failed", message, detail: { id: invoice.id, invoiceId: invoice.invoiceId, ...detail } });
+  logPaymentFailure("fee_invoice_close_failed", invoice, error);
   return "unavailable";
 };
 

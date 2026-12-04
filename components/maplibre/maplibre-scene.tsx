@@ -1,5 +1,6 @@
 "use client";
 
+import { OwnPlacementStatus } from "@/components/placement/parts/own-placement-status";
 import { Button } from "@/components/ui/button";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -1965,7 +1966,7 @@ export default function MapLibreScene() {
           </div>
           {selected.mine ? (
             <div className="mt-4 flex flex-col gap-2">
-              <button type="button" onClick={() => placementOpenStore.set(true)} className="min-h-10 w-full rounded-2xl bg-[var(--brand-solid)] px-4 text-[12px] font-medium text-white transition-colors hover:bg-[var(--brand-solid-hover)]">{selected.tier >= 6 ? "Ваше розміщення" : "Підняти на карті"}</button>
+              <OwnPlacementStatus published fallbackTier={selected.tier} onOpen={() => placementOpenStore.set(true)} />
               <Button variant="quiet" className="w-full" onClick={() => openProfile(selected.id)}>Переглянути профіль</Button>
               <button type="button" onClick={() => profileEditorStore.set(true)} className="min-h-10 w-full rounded-2xl border border-[#b8c4c7] bg-white/75 px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(42,53,57,.05)] transition-colors hover:border-[#87999e] hover:bg-white">Редагувати профіль</button>
             </div>

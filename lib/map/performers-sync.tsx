@@ -12,7 +12,7 @@ const POLL_MS = 30_000;
  * точкою «онлайн»), при поверненні на вкладку, а за подією «map» із випадковою
  * затримкою до 3 с і склейкою. Подія «presence» перечитування не викликає.
  */
-export function RealPerformersSync() {
+export const RealPerformersSync = () => {
   useEffect(() => {
     const load = () => {
       if (!document.hidden) void loadRealPerformers();
@@ -22,6 +22,7 @@ export function RealPerformersSync() {
     const timer = window.setInterval(load, POLL_MS);
     const off = onRealtime((event) => {
       if (event.t === "map") gate.request();
+      if (event.t === "my-placement") void import("@/lib/profile/client").then(({ loadMyProfile }) => loadMyProfile());
     });
     document.addEventListener("visibilitychange", load);
     return () => {
@@ -32,4 +33,4 @@ export function RealPerformersSync() {
     };
   }, []);
   return null;
-}
+};

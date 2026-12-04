@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlacementFlow } from "@/components/placement/use-placement-flow";
 import { ApiError } from "@/lib/auth/client";
+import { placementStore } from "@/lib/placement/client";
 import { TIER_FLOOR } from "@/lib/placement/pricing";
 import type { PlacementOverview } from "@/lib/placement/types";
 
@@ -16,7 +17,7 @@ vi.mock("@/lib/telemetry/track", () => ({ EVENTS: {}, track: vi.fn() }));
 const previous = "2026-11-13";
 const current = "2026-12-02";
 const overview = (offerVersion: string): PlacementOverview => ({
-  placement: { total: 0, tier: 1, prices: TIER_FLOOR, payments: [] },
+  placement: { total: 0, tier: 1, paidTier: 1, grantedTier: null, prices: TIER_FLOOR, payments: [] },
   pendingInvoice: null,
   offerVersion,
 });
@@ -30,6 +31,7 @@ const checkout = async () => {
 };
 
 beforeEach(() => {
+  placementStore.set(null);
   api.load.mockReset().mockResolvedValue(overview(previous));
   api.pay.mockReset();
 });
@@ -49,7 +51,7 @@ describe("згода з офертою розміщення", () => {
     api.pay.mockRejectedValue(new ApiError("Банк не відповів"));
     act(() => result.current.setAgreed(true));
     await act(() => result.current.pay());
-    expect(api.pay).toHaveBeenCalledExactlyOnceWith(result.current.amount, current);
+    expect(api.pay).toHaveBeenCalledExactlyOnceWith(result.current.amount, current, 6);
   });
 
   it("скидає згоду й оновлює редакцію після відмови POST", async () => {
@@ -58,8 +60,19 @@ describe("згода з офертою розміщення", () => {
     api.pay.mockRejectedValue(new ApiError("Оферта оновилася", "placement_offer_changed"));
     await act(() => result.current.pay());
 
-    expect(api.pay).toHaveBeenCalledExactlyOnceWith(result.current.amount, previous);
+    expect(api.pay).toHaveBeenCalledExactlyOnceWith(result.current.amount, previous, 6);
     expect(result.current).toMatchObject({ agreed: false, offerChanged: true, offerVersion: current, step: "checkout" });
+  });
+
+  it("після втрати відповіді знаходить створений рахунок і блокує повторну оплату", async () => {
+    const result = await checkout();
+    const pending = { id: "pin_test", amount: 3_000, status: "created" as const };
+    api.load.mockResolvedValueOnce(overview(previous)).mockResolvedValue({ ...overview(previous), pendingInvoice: pending });
+    api.pay.mockRejectedValue(new ApiError("Немає зв'язку"));
+    await act(() => result.current.pay());
+    expect(result.current.overview?.pendingInvoice).toEqual(pending);
+    await act(() => result.current.pay());
+    expect(api.pay).toHaveBeenCalledOnce();
   });
 
   it("скидає згоду після відновлення вкладки, навіть якщо редакція та сама", async () => {
@@ -71,5 +84,41 @@ describe("згода з офертою розміщення", () => {
     expect(result.current).toMatchObject({ agreed: false, offerChanged: false, offerVersion: previous });
     await act(() => result.current.pay());
     expect(api.pay).not.toHaveBeenCalled();
+  });
+});
+
+describe("доплата за ручного мінімуму", () => {
+  it("не відкриває оплату нижче ручного рівня і показує чесний прогноз першої частини доплати", async () => {
+    const initial = overview(previous);
+    initial.placement = {
+      ...initial.placement,
+      tier: 5,
+      grantedTier: 5,
+      prices: { ...TIER_FLOOR, 6: 11_000 },
+    };
+    placementStore.set(initial.placement);
+    api.load.mockResolvedValue(initial);
+    const result = await checkout();
+    act(() => result.current.select(4));
+    expect(result.current.canPay).toBe(false);
+    await act(() => result.current.pay());
+    expect(api.pay).not.toHaveBeenCalled();
+
+    act(() => result.current.select(6));
+    expect(result.current).toMatchObject({ canPay: true, amount: 10_000, tierAfter: 5 });
+    api.pay.mockRejectedValue(new ApiError("Банк не відповів"));
+    await act(() => result.current.pay());
+    expect(api.pay).toHaveBeenCalledExactlyOnceWith(10_000, previous, 6);
+  });
+
+  it("скасовує оплату перед створенням рахунку, якщо вибраний рівень уже видала модерація", async () => {
+    const result = await checkout();
+    const upgraded = overview(previous);
+    upgraded.placement = { ...upgraded.placement, grantedTier: 6, tier: 6 };
+    api.load.mockResolvedValue(upgraded);
+
+    await act(() => result.current.pay());
+    expect(api.pay).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ agreed: false, step: "choose" });
   });
 });

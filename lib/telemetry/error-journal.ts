@@ -5,6 +5,18 @@ import { telemetryConfig } from "./server";
 export const ERROR_GROUP_LIMIT = 100;
 export const ERROR_SAMPLE_LIMIT = 10;
 
+// Only server-owned payment events may expose account and local operation correlation.
+const PAYMENT_EVENTS = [
+  "placement_invoice_failed", "placement_invoice_check_failed", "placement_invoice_status_conflict", "placement_paid_notification_failed",
+  "fee_invoice_failed", "fee_invoice_check_failed", "fee_invoice_close_failed", "fee_invoice_gone",
+  "fee_invoice_persist_failed", "fee_partial_reversal", "fee_reconcile_failed", "fee_webhook_failed", "fee_accrual_failed",
+  "deal_invoice_failed", "deal_invoice_check_failed", "deal_receiver_check_failed", "deal_payment_config_unavailable",
+  "deal_payment_request_failed", "deal_webhook_failed", "deal_money_anomaly", "deal_money_call_failed",
+  "deal_money_status_failed", "deal_sweep_reconcile_failed", "deal_sweep_failed",
+  "crypto_proof_failed", "wallet_payment_failed", "escrow_sync_failed", "escrow_terms_failed", "escrow_details_failed",
+  "escrow_resolution_failed", "escrow_sweep_failed", "direct_payment_claim_failed", "direct_payment_receipt_failed", "direct_payment_requisites_failed",
+].map((event) => `'${event}'`).join(", ");
+
 type ErrorGroup = {
   fingerprint: string;
   event: string;
@@ -23,6 +35,8 @@ type ErrorSample = {
   message: string;
   stack: string | null;
   release: string | null;
+  paymentUserId: string | null;
+  paymentOperationId: string | null;
 };
 
 type JournalResult<T> = { state: "ready"; data: T } | { state: "unavailable" } | { state: "failed" };
@@ -69,6 +83,8 @@ const redactGroup = (group: ErrorGroup): ErrorGroup => ({
 
 const redactSample = (sample: ErrorSample): ErrorSample => ({
   ...sample,
+  paymentUserId: sample.paymentUserId && /^[a-z0-9_-]{1,128}$/i.test(sample.paymentUserId) ? sample.paymentUserId : null,
+  paymentOperationId: sample.paymentOperationId && /^[a-z0-9_-]{1,128}$/i.test(sample.paymentOperationId) ? sample.paymentOperationId : null,
   route: sample.route && redact(sample.route),
   release: sample.release && /^[\da-f]{7,40}$/i.test(sample.release) ? sample.release : null,
   message: redact(sample.message),
@@ -101,6 +117,8 @@ export const readErrorGroup = (fingerprint: string, filters: ErrorFiltersTypes.V
     db.prepare(recentGroups(groupWhere)).bind(...values, fingerprint),
     db.prepare(`
       SELECT l.id, l.created_at AS createdAt, l.route, l.message, l.release,
+        CASE WHEN l.source = 'server' AND l.event IN (${PAYMENT_EVENTS}) THEN l.user_id END AS paymentUserId,
+        CASE WHEN l.source = 'server' AND l.event IN (${PAYMENT_EVENTS}) AND json_valid(l.detail) THEN json_extract(l.detail, '$.operationId') END AS paymentOperationId,
         CASE WHEN json_valid(l.detail) THEN
           CASE WHEN json_type(l.detail, '$.stack') = 'text' THEN substr(json_extract(l.detail, '$.stack'), 1, 4000) END
         END AS stack

@@ -1,5 +1,7 @@
 // Блоки картки спору: угода з етапами, картка сторони, журнал рішень. Без стану, рендеряться на сервері.
 
+import Link from "next/link";
+import { adminUserHref } from "@/lib/admin/users";
 import { DECISION_LABEL, type DecisionLogRow, type DisputeParty } from "@/lib/admin/types";
 import { feeOf, payoutOf, dealTotal } from "@/lib/deals/machine";
 import { formatKop } from "@/lib/deals/price";
@@ -16,7 +18,7 @@ const stageTimes = (stage: DealStage, deal: Pick<Deal, "method">): [string, stri
   ["Повернено", stage.refundedAt],
 ];
 
-export function DealSummary({ deal, now }: { deal: Deal; now: number }) {
+export const DealSummary = ({ deal, now }: { deal: Deal; now: number }) => {
   const direct = Boolean(deal.conversationId);
   return (
     <div className="grid gap-3">
@@ -97,7 +99,7 @@ export function DealSummary({ deal, now }: { deal: Deal; now: number }) {
       </dl>
     </div>
   );
-}
+};
 
 const initials = (name: string) =>
   name
@@ -124,6 +126,16 @@ export const PartyCard = ({ label, party }: { label: string; party: DisputeParty
         <div className="min-w-0">
           <p className="adm-party-role">{label}</p>
           <p className="adm-party-name">{party.name}</p>
+          {party.userId && !party.userId.startsWith("demo-") && (
+            <Link
+              prefetch={false}
+              className="adm-bar-link inline-flex"
+              href={adminUserHref(party.userId)}
+              aria-label={`Картка користувача ${party.name}`}
+            >
+              Картка користувача
+            </Link>
+          )}
         </div>
       </div>
       <dl className="adm-party-facts">
@@ -177,7 +189,7 @@ export const PartyCard = ({ label, party }: { label: string; party: DisputeParty
 
 
 
-export function DecisionLog({ log, stages }: { log: DecisionLogRow[]; stages: DealStage[] }) {
+export const DecisionLog = ({ log, stages }: { log: DecisionLogRow[]; stages: DealStage[] }) => {
   return (
     <ul className="adm-log">
       {log.map((item) => (
@@ -193,4 +205,4 @@ export function DecisionLog({ log, stages }: { log: DecisionLogRow[]; stages: De
       ))}
     </ul>
   );
-}
+};

@@ -7,6 +7,7 @@
 
 import { ApiError, problemError, sessionStore } from "@/lib/auth/client";
 import { createStore } from "@/lib/store";
+import type { PaidTier } from "./pricing";
 import type { InvoiceCheck, Placement, PlacementInvoice, PlacementOverview } from "./types";
 
 export const placementStore = createStore<Placement | null>(null);
@@ -48,11 +49,14 @@ export const loadPlacementOverview = async (): Promise<PlacementOverview | null>
 export const loadPlacement = async () => (await loadPlacementOverview())?.placement ?? null;
 
 /** Створює рахунок у Monobank. Далі людину ведемо на `pageUrl`, а рівень міняється, коли банк підтвердить оплату. */
-export const startPlacementPayment = (amount: number, offerVersion: string): Promise<PlacementInvoice> =>
-  call<PlacementInvoice>("/api/placement", { method: "POST", body: JSON.stringify({ amount, offerVersion }) });
+export const startPlacementPayment = (amount: number, offerVersion: string, targetTier: PaidTier): Promise<PlacementInvoice> =>
+  call<PlacementInvoice>("/api/placement", { method: "POST", body: JSON.stringify({ amount, offerVersion, targetTier }) });
 
 /** Стан рахунку; поки він не фінальний, сервер сам звіряється з банком. */
 export const checkPlacementInvoice = (id: string): Promise<InvoiceCheck> => call<InvoiceCheck>(`/api/placement/invoices/${encodeURIComponent(id)}`);
+
+export const closeUnpaidPlacementInvoice = (id: string): Promise<InvoiceCheck> =>
+  call<InvoiceCheck>(`/api/placement/invoices/${encodeURIComponent(id)}`, { method: "POST" });
 
 /** Оплату зараховано: оновлюємо рівень у сховищі й маркер на карті. */
 export const settlePlacement = async (placement: Placement): Promise<void> => {

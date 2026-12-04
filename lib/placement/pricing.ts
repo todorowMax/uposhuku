@@ -55,6 +55,13 @@ export const tierFor = (total: number, prices: TierPrices): PlacementTier => {
   return result;
 };
 
+/** Ручне розміщення задає мінімум і не змінює грошові пороги. */
+export const effectivePlacementTier = (paid: PlacementTier, granted: PaidTier | null): PlacementTier =>
+  granted !== null && granted > paid ? granted : paid;
+
+export const placementTopUp = (tier: PlacementTier, total: number, prices: TierPrices): number =>
+  tier < 2 ? 0 : Math.min(MAX_PAYMENT, Math.max(MIN_PAYMENT, prices[tier as PaidTier] - total));
+
 /** Скільки докласти до наступного рівня; null на найвищому. */
 export const toNextTier = (total: number, prices: TierPrices): { tier: PaidTier; extra: number } | null => {
   const current = tierFor(total, prices);

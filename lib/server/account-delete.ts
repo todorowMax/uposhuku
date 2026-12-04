@@ -30,6 +30,7 @@
 // Усі записи в основну базу йдуть одним `batch` (транзакція D1): або все, або нічого. Файли в R2 і пост у Telegram
 // прибираємо після нього, з найкращих зусиль: збій там не повертає акаунт назад.
 
+import { revokePlacementFor } from "./placement-grant-state";
 import { and, eq, inArray, notExists, or, sql } from "drizzle-orm";
 import {
   adminTotpState,
@@ -221,6 +222,7 @@ export const deleteAccount = async (userId: string, now = Date.now()): Promise<D
     return parts;
   };
   const statements = [
+    revokePlacementFor(db, { userId, actorUserId: userId, reason: "Видалення акаунта", now }),
     db.delete(projectTags).where(inArray(projectTags.projectId, myProjects)),
     db.delete(projects).where(eq(projects.userId, userId)),
     db.delete(profileTags).where(eq(profileTags.userId, userId)),

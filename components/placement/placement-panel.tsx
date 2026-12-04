@@ -11,6 +11,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { Loader2 } from "@/components/icons";
+import { CurrentPlacement } from "@/components/placement/parts/current-placement";
+import { PendingPlacement } from "@/components/placement/parts/pending-placement";
 import { PlacementCheckout } from "@/components/placement/parts/placement-checkout";
 import { PlacementFaces } from "@/components/placement/parts/placement-faces";
 import { PlacementHistory } from "@/components/placement/parts/placement-history";
@@ -22,7 +24,8 @@ import { Button } from "@/components/ui/button";
 import { getPerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
 import { placementStore } from "@/lib/placement/client";
-import { TIER_NAMES, TIER_PX } from "@/lib/placement/tiers";
+import type { Placement } from "@/lib/placement/types";
+import { TIER_PX } from "@/lib/placement/tiers";
 import { profileEditorStore, profileStore } from "@/lib/profile/client";
 import { focusPerformerStore } from "@/lib/requests/offers";
 import { useStore } from "@/lib/store";
@@ -40,7 +43,8 @@ export namespace PlacementScreenTypes {
     state: PlacementReturn;
     name: string;
     photo: string;
-    tier: PlacementTier;
+    placement: Placement | null;
+    published?: boolean;
     invoice: Props["invoice"];
     check: Props["check"];
     dismiss: Props["dismiss"];
@@ -57,7 +61,7 @@ export const PlacementScreen = ({ returnState, invoice, check, dismiss }: Placem
   if (returnState) {
     return (
       <ReturnResult
-        state={returnState} name={profile?.name ?? ""} photo={profile?.photo ?? ""} tier={placement?.tier ?? 1}
+        state={returnState} name={profile?.name ?? ""} photo={profile?.photo ?? ""} placement={placement} published={profileState.status === "ready" ? Boolean(profile?.published) : undefined}
         invoice={invoice} check={check} dismiss={dismiss}
       />
     );
@@ -93,9 +97,55 @@ const PlacementOverviewStatus = ({ failed, retry }: { failed: boolean; retry: ()
   </PlacementShell>
 );
 
+const GrantedPlacementNote = ({ placement, current, selected, tierAfter }: Pick<ReturnType<typeof usePlacementFlow>, "placement" | "current" | "selected" | "tierAfter">) => {
+  if (!placement?.grantedTier) return null;
+  return (
+    <>
+      <p className="auth-lead">Ручне розміщення діє від рівня {placement.grantedTier}. Доплата підвищить його, якщо сплаченої суми вистачить на вищий рівень.</p>
+      {current < 6 && selected > current && tierAfter === current && (
+        <p className="auth-lead">Однієї доплати зараз недостатньо для вищого рівня.</p>
+      )}
+    </>
+  );
+};
+
+const CheckoutStep = ({ flow, toTiers }: { flow: ReturnType<typeof usePlacementFlow>; toTiers: () => void }) => {
+  const { amount, step } = flow;
+  const back = <Button variant="quiet" onClick={toTiers}>До рівнів</Button>;
+  if (!flow.offerVersion) {
+    return (
+      <PlacementShell
+        title="Оплата"
+        action={back}
+        footer={<Button className="w-full" onClick={flow.retryOverview}>Спробувати ще раз</Button>}
+      >
+        <p role="alert" className="auth-lead">Не вдалося завантажити чинну редакцію оферти. Спробуйте ще раз.</p>
+      </PlacementShell>
+    );
+  }
+  const processing = step === "processing";
+  return (
+    <PlacementShell
+      title="Оплата"
+      action={processing ? undefined : back}
+      footer={
+        <Button className="w-full" disabled={processing || !flow.agreed || !flow.canPay} onClick={() => void flow.pay()}>
+          {processing && <Loader2 className="size-4 animate-spin" />}
+          {processing ? "Переходимо до оплати…" : `Оплатити ${PRICE.format(amount)} ₴`}
+        </Button>
+      }
+    >
+      <PlacementCheckout
+        amount={amount} total={flow.placement?.total ?? 0} tierAfter={flow.tierAfter} agreed={flow.agreed} processing={processing}
+        offerVersion={flow.offerVersion} offerChanged={flow.offerChanged} onAgree={flow.setAgreed}
+      />
+    </PlacementShell>
+  );
+};
+
 const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
   const flow = usePlacementFlow();
-  const { placement, overview, step, current, amount } = flow;
+  const { placement, overview, step, current } = flow;
   const toTiers = () => flow.setStep("choose");
   const back = (label: string, onClick: () => void) => (
     <Button variant="quiet" onClick={onClick}>
@@ -118,45 +168,20 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
   if (overview.pendingInvoice) {
     const invoice = overview.pendingInvoice;
     return (
-      <PendingResult
+      <PendingPlacement
+        placement={overview.placement} published
         amount={invoice.amount}
         recheck={() => check(invoice)}
+        openInvoice={invoice.status === "created" ? {
+          id: invoice.id,
+          onClosed: (result) => result.status === "success" ? check(invoice) : flow.retryOverview(),
+        } : undefined}
         action={placement?.payments.length ? back("Мої платежі", () => flow.setHistory(true)) : undefined}
       />
     );
   }
 
-  if (step === "checkout" || step === "processing") {
-    if (!flow.offerVersion) {
-      return (
-        <PlacementShell
-          title="Оплата"
-          action={back("До рівнів", toTiers)}
-          footer={<Button className="w-full" onClick={flow.retryOverview}>Спробувати ще раз</Button>}
-        >
-          <p role="alert" className="auth-lead">Не вдалося завантажити чинну редакцію оферти. Спробуйте ще раз.</p>
-        </PlacementShell>
-      );
-    }
-    const processing = step === "processing";
-    return (
-      <PlacementShell
-        title="Оплата"
-        action={processing ? undefined : back("До рівнів", toTiers)}
-        footer={
-          <Button className="w-full" disabled={processing || !flow.agreed} onClick={() => void flow.pay()}>
-            {processing && <Loader2 className="size-4 animate-spin" />}
-            {processing ? "Переходимо до оплати…" : `Оплатити ${PRICE.format(amount)} ₴`}
-          </Button>
-        }
-      >
-        <PlacementCheckout
-          amount={amount} tierAfter={flow.tierAfter} agreed={flow.agreed} processing={processing}
-          offerVersion={flow.offerVersion} offerChanged={flow.offerChanged} onAgree={flow.setAgreed}
-        />
-      </PlacementShell>
-    );
-  }
+  if (step === "checkout" || step === "processing") return <CheckoutStep flow={flow} toTiers={toTiers} />;
 
   if (step === "failed") {
     return (
@@ -178,20 +203,22 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
 
   return (
     <PlacementShell
-      title="Зʼявитися на карті"
+      title={current >= 2 ? "Ваше розміщення" : "Зʼявитися на карті"}
       footer={
         current < 6 ? (
-          <Button className="w-full place-publish" onClick={() => flow.setStep("checkout")}>
-            Опублікуватися на карті
+          <Button className="w-full place-publish" disabled={!flow.canPay} onClick={() => flow.setStep("checkout")}>
+            {current > 1 ? "Підвищити рівень" : "Опублікуватися на карті"}
           </Button>
         ) : undefined
       }
     >
-      <header className="place-hero">
+      {current >= 2 ? <CurrentPlacement tier={current} total={placement?.total} /> : <header className="place-hero">
         <PlacementFaces people={flow.others} photo={photo} name={name} />
         <p className="place-hero-lead">Хочете, щоб вас бачили на карті й помічали серед перших? Опублікуйте свій профіль прямо тут.</p>
-      </header>
+      </header>}
       <PlacementTiers current={current} selected={flow.selected} needed={flow.needed} photo={photo} name={name} onSelect={flow.select} />
+      {flow.error && <p role="alert" className="auth-error">{flow.error}</p>}
+      <GrantedPlacementNote placement={placement} current={current} selected={flow.selected} tierAfter={flow.tierAfter} />
       {current >= 6 && <p className="auth-lead text-center">Ви на найвищому рівні. Більшого маркера немає.</p>}
       <p className="pe-hint place-footnote">
         Оплата разова й не залежить від кількості відгуків. Сума накопичується: докупити можна будь-коли.
@@ -208,21 +235,8 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
   );
 };
 
-const PendingResult = ({ amount, recheck, action }: { amount?: number; recheck?: () => void; action?: React.ReactNode }) => (
-  <PlacementShell
-    title="Оплата в обробці"
-    action={action}
-    footer={recheck && <Button variant="secondary" className="w-full" onClick={recheck}>Перевірити статус</Button>}
-  >
-    <p role="status" className="auth-lead">
-      {amount === undefined ? "Банк ще не підтвердив оплату." : `Банк ще не підтвердив оплату ${PRICE.format(amount)} ₴.`}
-      {" "}Зачекайте на результат, перш ніж платити повторно.
-    </p>
-  </PlacementShell>
-);
-
-const ReturnResult = ({ state, name, photo, tier, invoice, check, dismiss }: PlacementScreenTypes.ResultProps) => {
-  if (state === "paid") return <Done name={name} photo={photo} tier={tier} />;
+const ReturnResult = ({ state, name, photo, placement, published, invoice, check, dismiss }: PlacementScreenTypes.ResultProps) => {
+  if (state === "paid") return <Done name={name} photo={photo} tier={placement?.tier ?? 1} published={published} total={placement?.total} />;
   if (state === "failed") {
     return (
       <PlacementShell
@@ -239,18 +253,27 @@ const ReturnResult = ({ state, name, photo, tier, invoice, check, dismiss }: Pla
       </PlacementShell>
     );
   }
-  if (state === "pending") {
-    return <PendingResult amount={invoice?.amount} recheck={invoice ? () => check(invoice) : undefined} />;
+  if (state === "pending" || state === "created") {
+    return (
+      <PendingPlacement
+        placement={placement} published={published} amount={invoice?.amount} recheck={invoice ? () => check(invoice) : undefined}
+        openInvoice={state === "created" && invoice ? {
+          id: invoice.id,
+          onClosed: (result) => result.status === "success" ? check(invoice) : dismiss(),
+        } : undefined}
+      />
+    );
   }
   return (
     <PlacementShell title="Перевіряємо оплату">
-      <p role="status" className="auth-lead">Чекаємо підтвердження від банку…</p>
+      {placement && published !== undefined && <CurrentPlacement tier={published ? placement.tier : 1} total={placement.total} />}
+      <p role="status" className="auth-lead">Уточнюємо стан цього рахунку…</p>
       <Loader2 className="mx-auto size-5 animate-spin text-ink-muted" aria-hidden="true" />
     </PlacementShell>
   );
 };
 
-const Done = ({ name, photo, tier }: { name: string; photo: string; tier: PlacementTier }) => {
+const Done = ({ name, photo, tier, published, total }: { name: string; photo: string; tier: PlacementTier; published?: boolean; total?: number }) => {
   const dotRef = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (!dotRef.current || reduced()) return;
@@ -262,18 +285,20 @@ const Done = ({ name, photo, tier }: { name: string; photo: string; tier: Placem
   const size = Math.round(TIER_PX[tier - 1] * 1.8);
   return (
     <PlacementShell
-      title="Ви на карті"
+      title="Оплату зараховано"
       footer={
         <div className="grid gap-2">
-          <Button
-            onClick={() => {
-              closePlacement();
-              const performer = getPerformers().find((person) => person.mine);
-              if (performer) focusPerformerStore.set({ id: performer.id, at: Date.now() });
-            }}
-          >
-            Показати на карті
-          </Button>
+          {published && tier >= 2 && (
+            <Button
+              onClick={() => {
+                closePlacement();
+                const performer = getPerformers().find((person) => person.mine);
+                if (performer) focusPerformerStore.set({ id: performer.id, at: Date.now() });
+              }}
+            >
+              Показати на карті
+            </Button>
+          )}
           <Button variant="secondary" onClick={closePlacement}>
             Закрити
           </Button>
@@ -284,9 +309,7 @@ const Done = ({ name, photo, tier }: { name: string; photo: string; tier: Placem
         <span ref={dotRef} className="place-dot place-dot-big" style={{ width: size, height: size, ...(photo ? { backgroundImage: `url(${photo})` } : null) }}>
           {!photo && <span className="text-lg font-semibold text-ink-muted">{name.trim().charAt(0) || "?"}</span>}
         </span>
-        <p className="text-center text-sm leading-relaxed text-ink-muted">
-          Рівень {tier} з 6: <strong className="font-semibold text-ink">{TIER_NAMES[tier]}</strong>. Ваш маркер уже на карті, а замовники бачать вас вище в пропозиціях.
-        </p>
+        {published !== undefined && <CurrentPlacement tier={published ? tier : 1} total={total} />}
       </div>
     </PlacementShell>
   );

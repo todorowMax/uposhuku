@@ -11,6 +11,7 @@ import { POST as COMPLAINT } from "@/app/api/deals/[id]/complaint/route";
 import { POST as DEAL_ACTION } from "@/app/api/deals/[id]/route";
 import { POST as RECEIPT } from "@/app/api/deals/[id]/receipt/route";
 import { getDisputeCard } from "@/lib/server/admin-repo";
+import { logServer } from "@/lib/telemetry/log";
 import { getOrCreateConversation, listMessages, saveChatPhoto } from "@/lib/server/chat-repo";
 import { actAsPerformer, claimDirectPayment, getDealById, proposeDirectDeal } from "@/lib/server/deal-repo";
 import { makeUser, useTestD1 } from "../helpers/d1";
@@ -82,6 +83,7 @@ describe("чек", () => {
     const mine = (await saveChatPhoto(conversationId, who.cust, jpeg)) as { id: string };
     const foreign = (await saveChatPhoto(conversationId, who.perf, jpeg)) as { id: string };
 
+    vi.mocked(logServer).mockClear();
     // Чужий файл (завантажив виконавець) замовник як свій чек не прив'яже.
     expect((await RECEIPT(post("/", { stageId, attachmentId: foreign.id }), ctxOf(deal.id))).status).toBe(404);
     // Сторонній користувач не бачить угоди взагалі.
@@ -91,6 +93,7 @@ describe("чек", () => {
     as(who.perf);
     expect((await RECEIPT(post("/", { stageId, attachmentId: mine.id }), ctxOf(deal.id))).status).toBe(404);
 
+    expect(logServer).not.toHaveBeenCalled();
     as(who.cust);
     const ok = await RECEIPT(post("/", { stageId, attachmentId: mine.id }), ctxOf(deal.id));
     expect(ok.status).toBe(200);
@@ -101,7 +104,16 @@ describe("чек", () => {
   it("етап не знайдено й угода без розмови дають зрозумілу відмову, а не збій", async () => {
     const { deal, conversationId } = await acceptedDeal();
     const photo = (await saveChatPhoto(conversationId, who.cust, jpeg)) as { id: string };
+    vi.mocked(logServer).mockClear();
     expect((await RECEIPT(post("/", { stageId: "nope", attachmentId: photo.id }), ctxOf(deal.id))).status).toBe(409);
+    expect((await DEAL_ACTION(post("/", { action: "claim_paid", stageId: "nope" }), ctxOf(deal.id))).status).toBe(409);
+    expect(logServer).toHaveBeenCalledWith(expect.objectContaining({
+      event: "direct_payment_receipt_failed", userId: who.cust, detail: { operationId: deal.id, status: 409, code: "receipt_rejected" },
+    }));
+    expect(logServer).toHaveBeenCalledWith(expect.objectContaining({
+      event: "direct_payment_claim_failed", userId: who.cust, detail: { operationId: deal.id, status: 409, code: "claim_rejected" },
+    }));
+    expect(JSON.stringify(vi.mocked(logServer).mock.calls)).not.toContain(photo.id);
   });
 });
 

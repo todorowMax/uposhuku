@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdmin } from "@/lib/server/admin";
+import { getAdminUser } from "@/lib/server/admin-users";
 import { errorFilterLabel, errorJournalHref, parseErrorFilters } from "@/lib/telemetry/error-filters";
 import type { ErrorFiltersTypes } from "@/lib/telemetry/error-filters";
 import { readErrorGroup } from "@/lib/telemetry/error-journal";
@@ -47,6 +48,11 @@ const AdminErrorGroupPage = async ({ params, searchParams }: ErrorGroupPageTypes
   }
 
   const { group, samples } = result.data;
+  const accounts = new Map(await Promise.all(samples.filter((sample) => sample.paymentUserId).map(async (sample) => {
+    const id = sample.paymentUserId!;
+    const user = await getAdminUser(id);
+    return [id, user && !user.deletedAt ? user.email : null] as const;
+  })));
   return (
     <>
       {back}
@@ -69,6 +75,10 @@ const AdminErrorGroupPage = async ({ params, searchParams }: ErrorGroupPageTypes
               </p>
             )}
             {sample.message && <p className="wrap-anywhere">{sample.message}</p>}
+            {sample.paymentUserId && accounts.has(sample.paymentUserId) && accounts.get(sample.paymentUserId) && (
+              <p className="adm-item-meta wrap-anywhere">Акаунт: <Link href={`/admin/users/${encodeURIComponent(sample.paymentUserId)}`} className="adm-jump">{accounts.get(sample.paymentUserId)}</Link></p>
+            )}
+            {sample.paymentOperationId && <p className="adm-item-meta wrap-anywhere">ID операції: <code>{sample.paymentOperationId}</code></p>}
             {sample.stack && (
               <details>
                 <summary className="cursor-pointer">Стек викликів</summary>

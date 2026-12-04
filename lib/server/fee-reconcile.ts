@@ -7,8 +7,8 @@
 import { and, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { feeInvoices } from "@/db/schema";
 import { getFeeInvoiceStatus, MonobankError } from "@/lib/monobank/client";
-import { logServer } from "@/lib/telemetry/log";
 import { getDb } from "./db";
+import { logPaymentFailure } from "./payment-failure-log";
 import { readVar } from "./env";
 import { applyFeeInvoiceStatus, expireFeeInvoice, PENDING_STATUSES, UNFINISHED_STATUSES, type AppliedFeeInvoice } from "./fee-repo";
 
@@ -28,7 +28,7 @@ export const FEE_RECONCILE_LIMIT = 20;
 
 export namespace FeeReconcileTypes {
   export type Report = { checked: number; credited: number; errors: number };
-  export type Row = { id: string; invoiceId: string; createdAt: number };
+  export type Row = { id: string; invoiceId: string; createdAt: number; userId?: string | null };
   export type Outcome = "credited" | "unchanged" | "error";
   /** `failed`: банк не відповів, у рядку нічого не змінено. */
   export type Sync = { applied: AppliedFeeInvoice | null } | { failed: unknown };
@@ -46,22 +46,15 @@ export const syncFeeInvoice = async (row: FeeReconcileTypes.Row, now = Date.now(
   if ("status" in answer) return { applied: await applyFeeInvoiceStatus(answer.status, now) };
   const unknownToBank = answer.failed instanceof MonobankError && answer.failed.status === 404;
   if (!unknownToBank || now - row.createdAt < FEE_RECONCILE_MAX_AGE_MS) return answer;
-  logServer({ level: "warn", event: "fee_invoice_gone", message: "Банк не знає старого рахунку комісії", detail: { id: row.id, invoiceId: row.invoiceId } });
+  logPaymentFailure("fee_invoice_gone", { id: row.id, userId: row.userId ?? null }, answer.failed);
   await expireFeeInvoice(row.id, UNFINISHED_STATUSES);
   return { applied: null };
 };
 
-/** Що пишемо в журнал про збій: назва помилки, а для банку код відповіді. Тексту помилки в журналі немає. */
-export const bankFailure = (error: unknown) => ({
-  message: error instanceof MonobankError ? "MonobankError" : error instanceof Error ? error.name : "unknown",
-  detail: error instanceof MonobankError ? { status: error.status, code: error.code } : {},
-});
-
 /** Звіряє один рахунок. Збій не зупиняє решту. */
 const checkInvoice = async (row: FeeReconcileTypes.Row, now: number): Promise<FeeReconcileTypes.Outcome> => {
   const failed = (error: unknown): "error" => {
-    const { message, detail } = bankFailure(error);
-    logServer({ level: "error", event: "fee_reconcile_failed", message, detail: { id: row.id, invoiceId: row.invoiceId, ...detail } });
+    logPaymentFailure("fee_reconcile_failed", { id: row.id, userId: row.userId ?? null }, error);
     return "error";
   };
   try {
@@ -77,7 +70,7 @@ export const reconcileFeeInvoices = async (now = Date.now()): Promise<FeeReconci
   const report = { checked: 0, credited: 0, errors: 0 };
   if (!readVar("MONOBANK_TOKEN")) return report;
   const rows = await getDb()
-    .select({ id: feeInvoices.id, invoiceId: feeInvoices.invoiceId, createdAt: feeInvoices.createdAt })
+    .select({ id: feeInvoices.id, invoiceId: feeInvoices.invoiceId, createdAt: feeInvoices.createdAt, userId: feeInvoices.userId })
     .from(feeInvoices)
     .where(
       and(

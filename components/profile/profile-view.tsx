@@ -8,6 +8,7 @@
 // Логіка в `use-profile-view.ts`.
 
 import { Loader2 } from "@/components/icons";
+import { OwnPlacementStatus } from "@/components/placement/parts/own-placement-status";
 import { ProfileContactBar } from "@/components/profile/parts/profile-contact-bar";
 import { ProfileViewBody } from "@/components/profile/parts/profile-view-body";
 import { ProfileViewReviews } from "@/components/profile/parts/profile-view-reviews";
@@ -45,13 +46,6 @@ export const ProfileView = ({ id, initial, initialLabels = {} }: ProfileViewScre
       title={performer?.name ?? "Профіль виконавця"}
       description="Повний профіль виконавця: опис, роботи, теги й відгуки."
       desktop="dialog"
-      action={
-        performer?.mine ? (
-          <Button variant="quiet" onClick={() => placementOpenStore.set(true)}>
-            Підняти на карті
-          </Button>
-        ) : undefined
-      }
       footer={footer}
     >
       {!performer ? (
@@ -62,6 +56,9 @@ export const ProfileView = ({ id, initial, initialLabels = {} }: ProfileViewScre
             <p role="status" className="pe-notice">
               Профіль приховано: замовники його не бачать. Опублікуйте його через «Редагувати профіль».
             </p>
+          )}
+          {performer.mine && (
+            <OwnPlacementStatus published={!view.hidden} fallbackTier={performer.tier} onOpen={() => view.closeThen(() => placementOpenStore.set(true))} />
           )}
           <ProfileViewBody performer={performer} reviews={view.reviews} stats={view.stats} city={view.city} labels={view.labels} tags={view.tags} proven={view.proven} />
           <ProfileViewReviews reviews={view.reviews} stats={view.stats} />

@@ -22,6 +22,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/server/db";
 import { actAsPerformer, getDealById, proposeDeal } from "@/lib/server/deal-repo";
 import { runDealSweep } from "@/lib/server/deal-sweep";
+import { logServer } from "@/lib/telemetry/log";
 import { saveOwnRequisites } from "@/lib/server/requisites-repo";
 import { makeUser, useTestD1 } from "../helpers/d1";
 import { CHAIN, CLIENT_WALLET, draft, FACTORY, IBAN, KEY, PERFORMER_WALLET, STRANGER, TOKEN, UNIT } from "../helpers/escrow-fixtures";
@@ -244,8 +245,30 @@ describe("звірка з контрактом", () => {
     as("esc-cust");
     fund(deal);
     chain.down = true;
+    vi.mocked(logServer).mockClear();
     expect((await ESCROW_SYNC(post({ stageId: deal.stages[0].id, client: CLIENT_WALLET }), ctxOf(deal.id))).status).toBe(503);
+    expect(logServer).toHaveBeenCalledExactlyOnceWith({
+      level: "warn", event: "escrow_sync_failed", message: "Не вдалося виконати платіжну операцію", userId: "esc-cust",
+      detail: { operationId: deal.id, status: 503, code: "rpc_unavailable" },
+    });
+    expect(JSON.stringify(vi.mocked(logServer).mock.calls)).not.toContain(CLIENT_WALLET);
     expect((await getDealById(deal.id))!.stages[0].status).toBe("pending");
+  });
+
+  it("зламаний ключ не потрапляє в журнал недоступних реквізитів", async () => {
+    const deal = await newEscrowDeal();
+    as("esc-cust");
+    process.env.REQUISITES_KEY = "test-invalid-encryption-key";
+    vi.mocked(logServer).mockClear();
+    try {
+      expect((await ESCROW_SYNC(post({ stageId: deal.stages[0].id, client: CLIENT_WALLET }), ctxOf(deal.id))).status).toBe(503);
+      expect(logServer).toHaveBeenCalledExactlyOnceWith({
+        level: "warn", event: "escrow_sync_failed", message: "Не вдалося виконати платіжну операцію", userId: "esc-cust",
+        detail: { operationId: deal.id, status: 503, code: "requisites_unavailable" },
+      });
+    } finally {
+      process.env.REQUISITES_KEY = KEY;
+    }
   });
 
   it("без підтвердженої адреси виконавця у знімку звірка відмовляє", async () => {
@@ -280,8 +303,13 @@ describe("sweep ескроу", () => {
     // Мережа лежить: помилка лічиться, стан не міняється, прохід завершується.
     setClone(address, { state: 4, paid: 10n * UNIT });
     chain.down = true;
+    vi.mocked(logServer).mockClear();
     const failed = await runDealSweep(Date.now() + 15 * 60_000);
     expect(failed.errors).toBeGreaterThan(0);
+    expect(logServer).toHaveBeenCalledWith(expect.objectContaining({
+      event: "escrow_sweep_failed", userId: "esc-cust", detail: { operationId: deal.id, status: 503, code: "rpc_unavailable" },
+    }));
+    expect(JSON.stringify(vi.mocked(logServer).mock.calls)).not.toContain(address);
     expect((await getDealById(deal.id))!.stages[0].status).toBe("delivered");
     chain.down = false;
     await runDealSweep(Date.now() + 20 * 60_000);

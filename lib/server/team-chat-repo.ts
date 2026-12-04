@@ -14,6 +14,7 @@ const teamThreads = () => getDb()
     lastSender: sql<"customer" | "performer" | null>`(
       select ${messages.from} from ${messages}
       where ${messages.conversationId} = ${conversations.id} and ${messages.kind} = 'text'
+        and ${messages.from} <> 'support'
       order by ${messages.createdAt} desc, ${messages.id} desc limit 1
     )`,
   })

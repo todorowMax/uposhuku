@@ -13,9 +13,8 @@ const send = async (room: string, event: RealtimeEvent) => {
     const namespace = getCloudflareContext().env.REALTIME;
     if (!namespace) return;
     await namespace.get(namespace.idFromName(room)).fetch("https://realtime/push", { method: "POST", body: JSON.stringify(event) });
-  } catch (error) {
-    console.warn("realtime push не вдався", error);
-    logServer({ level: "warn", event: "realtime_push_failed", message: error instanceof Error ? error.message : String(error), detail: { room, type: event.t } });
+  } catch {
+    logServer({ level: "warn", event: "realtime_push_failed", detail: { type: event.t } });
   }
 };
 

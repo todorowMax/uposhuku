@@ -18,7 +18,7 @@ import { dueDateFor } from "@/lib/fees/period";
 import { MonobankError, type InvoiceStatusResponse } from "@/lib/monobank/client";
 import { getDb } from "@/lib/server/db";
 import { FEE_RECONCILE_LIMIT, FEE_RECONCILE_MAX_AGE_MS, FEE_RECONCILE_MIN_AGE_MS, reconcileFeeInvoices } from "@/lib/server/fee-reconcile";
-import { applyFeeInvoiceStatus, createFeeInvoice, feeAccount, getFeeInvoice } from "@/lib/server/fee-repo";
+import { applyFeeInvoiceStatus, applyFeeWebhookStatus, createFeeInvoice, feeAccount, getFeeInvoice } from "@/lib/server/fee-repo";
 import { makeUser, useTestD1 } from "../helpers/d1";
 import { jsonRequest } from "../helpers/route-fixtures";
 
@@ -310,13 +310,34 @@ describe("C. фонова звірка рахунків комісії", () => {
     const broken = await open(await debtor(), now - 60 * 60_000);
     const fine = await open(await debtor(), now - 60 * 60_000);
     bank.status.mockImplementation(async (invoiceId: string) => {
-      if (invoiceId === broken.invoiceId) throw new MonobankError("Monobank → 500: секретний текст", 500, "X");
+      if (invoiceId === broken.invoiceId) throw new MonobankError(`секретний текст ${broken.invoiceId}`, 500, "raw_provider_code");
       return status(invoiceId, "success", T2);
     });
 
     expect(await reconcileFeeInvoices(now)).toEqual({ checked: 2, credited: 1, errors: 1 });
     expect(await stateOf(fine)).toBe("success");
-    expect(log).toHaveBeenCalledWith({ level: "error", event: "fee_reconcile_failed", message: "MonobankError", detail: { id: broken.id, invoiceId: broken.invoiceId, status: 500, code: "X" } });
+    expect(log).toHaveBeenCalledWith({ level: "error", event: "fee_reconcile_failed", message: "Не вдалося виконати платіжну операцію", userId: broken.userId, detail: { operationId: broken.id, status: 500, code: "bank_http" } });
+    const diagnostic = JSON.stringify(log.mock.calls);
+    expect(diagnostic).not.toContain("секретний текст");
+    expect(diagnostic).not.toContain(broken.invoiceId);
+    expect(diagnostic).not.toContain("raw_provider_code");
+  });
+
+  it("збій запису з вебхука має локальний рахунок і власника без тексту драйвера", async () => {
+    const invoice = await open(await debtor());
+    const secret = `private data for ${invoice.invoiceId}`;
+    await ctx.db.prepare(`create trigger reject_fee_update before update on fee_invoices begin select raise(abort, '${secret}'); end`).run();
+    try {
+      await expect(applyFeeWebhookStatus(status(invoice.invoiceId, "success", T2))).rejects.toThrow("Не вдалося обробити вебхук комісії");
+      expect(await stateOf(invoice)).toBe("created");
+      expect(log).toHaveBeenCalledWith(expect.objectContaining({
+        event: "fee_webhook_failed", userId: invoice.userId, detail: { operationId: invoice.id, status: null, code: null },
+      }));
+      expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(invoice.invoiceId);
+    } finally {
+      await ctx.db.prepare("drop trigger reject_fee_update").run();
+    }
   });
 
   it("без MONOBANK_TOKEN нічого не робить і не пише в журнал", async () => {

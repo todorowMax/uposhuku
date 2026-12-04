@@ -1,6 +1,7 @@
 // Переписка пари для модератора: репліки, системні рядки й фото. Фото тягнемо через
 // адмінський маршрут (він перевіряє доступ), а не через шлях учасників розмови.
 
+import { SUPPORT_MESSAGE_AUTHOR } from "@/lib/chat/types";
 import type { DisputeMessage } from "@/lib/admin/types";
 import { formatStamp } from "@/lib/admin/format";
 
@@ -19,7 +20,7 @@ export function ChatLog({ dealId, messages, customer, performer, hasConversation
           ) : (
             <li key={message.id} className="adm-msg" data-from={message.from}>
               <p className="adm-msg-who">
-                {message.from === "customer" ? `Замовник · ${customer}` : `Виконавець · ${performer}`}
+                {message.from === "support" ? SUPPORT_MESSAGE_AUTHOR : message.from === "customer" ? `Замовник · ${customer}` : `Виконавець · ${performer}`}
                 <time dateTime={message.at}>{formatStamp(message.at)}</time>
               </p>
               {message.text && <p className="adm-msg-text">{message.text}</p>}

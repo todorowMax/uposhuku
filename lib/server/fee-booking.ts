@@ -10,10 +10,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { deals, feeEntries } from "@/db/schema";
 import { dueAccruals, FEE_UNDO_MS } from "@/lib/fees/marks";
 import type { Deal } from "@/lib/deals/types";
-import { logServer } from "@/lib/telemetry/log";
+import { logPaymentFailure } from "./payment-failure-log";
 import { getDb } from "./db";
 import { stampAfter } from "./deal-revision";
-import { feePayerSql } from "./fee-heir";
+import { feePayerOfDealSql, feePayerSql } from "./fee-heir";
 
 /** Скільки угод із незаписаною комісією бере один прохід tick. */
 export const FEE_BOOK_LIMIT = 50;
@@ -84,7 +84,11 @@ export const bookDueFees = async (dealId: string, now = Date.now()): Promise<Dea
   try {
     return await write(dealId, now);
   } catch (error) {
-    logServer({ level: "error", event: "fee_accrual_failed", message: error instanceof Error ? error.message : "unknown", detail: { dealId } });
+    const userId = await Promise.resolve().then(async () => {
+      const [row] = await getDb().select({ userId: feePayerOfDealSql() }).from(deals).where(eq(deals.id, dealId)).limit(1);
+      return row?.userId ?? null;
+    }).catch(() => null);
+    logPaymentFailure("fee_accrual_failed", { id: dealId, userId }, error);
     return null;
   }
 };

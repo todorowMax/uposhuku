@@ -267,6 +267,48 @@
       "when": 1796235824305,
       "tag": "0037_team_message_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796315143629,
+      "tag": "0038_placement_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796315618360,
+      "tag": "0039_moderator_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796316537755,
+      "tag": "0040_admin_pagination_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796318287761,
+      "tag": "0041_placement_invoice_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1796318765872,
+      "tag": "0042_profile_publication_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1796318816855,
+      "tag": "0043_placement_recovery_audit_insert_guard",
+      "breakpoints": true
     }
   ]
 }

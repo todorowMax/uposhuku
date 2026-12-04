@@ -13,7 +13,8 @@ import { applyAutoAccept, applyHoldExpiryRefund } from "@/lib/deals/machine";
 import { planEscrowSweep, type EscrowSweepAction } from "@/lib/deals/escrow-state";
 import { planDealSweep, type SweepAction } from "@/lib/deals/sweep-plan";
 import type { Deal } from "@/lib/deals/types";
-import { logServer } from "@/lib/telemetry/log";
+import { EvmUnavailableError } from "@/lib/crypto/evm";
+import { SecretBoxUnavailableError } from "./secret-box";
 import { notifyParties } from "./deal-announce";
 import { cryptoConfig } from "./crypto-config";
 import { reconcilePayment, settleStage } from "./deal-money";
@@ -21,6 +22,7 @@ import { syncEscrowStage } from "./escrow-sync";
 import { mutateDeal } from "./deal-repo";
 import { getDb } from "./db";
 import { readVar } from "./env";
+import { logDealPaymentFailure, logDealPaymentIssue } from "./payment-failure-log";
 import { sendAdminNotice } from "./mail";
 import { abandonReservation, listOpenPayments, touchPayment, type DealPayment } from "./payment-repo";
 
@@ -135,7 +137,7 @@ const reconcileOpenPayments = async (now: number, report: SweepReport): Promise<
       await reconcileOne(payment, now);
     } catch (error) {
       report.errors += 1;
-      logServer({ level: "error", event: "deal_sweep_reconcile_failed", message: error instanceof Error ? error.message : String(error), detail: { paymentId: payment.id } });
+      await logDealPaymentFailure("deal_sweep_reconcile_failed", payment, error);
       await touchPayment(payment.id, now);
     }
   }
@@ -157,7 +159,7 @@ const performEscrow = async (deal: Deal, action: EscrowSweepAction, now: number)
   if (action.kind === "sync") {
     const result = await syncEscrowStage({ dealId: deal.id, stageId, now });
     // Мережа недоступна чи контракт не підходить: стан не міняли, це не зупиняє решту.
-    if (!result.ok && result.status === 503) throw new Error("escrow rpc unavailable");
+    if (!result.ok && result.status === 503) throw new EvmUnavailableError();
     return;
   }
   const field = action.kind === "remind_performer_review_ended" ? "reviewEndedRemindedAt" : "deliverLateRemindedAt";
@@ -178,6 +180,12 @@ const performEscrow = async (deal: Deal, action: EscrowSweepAction, now: number)
   notifyParties({ deal, ownerUserId: ownerId, action: notice, stageId });
 };
 
+const logEscrowSweepIssue = (dealId: string, error: unknown) => {
+  if (error instanceof EvmUnavailableError) return logDealPaymentIssue("escrow_sweep_failed", { id: dealId, dealId }, { status: 503, code: "rpc_unavailable" });
+  if (error instanceof SecretBoxUnavailableError) return logDealPaymentIssue("escrow_sweep_failed", { id: dealId, dealId }, { status: 503, code: "requisites_unavailable" });
+  return logDealPaymentIssue("escrow_sweep_failed", { id: dealId, dealId }, { status: 500, code: "unexpected" });
+};
+
 /** Звірка етапів ескроу з контрактом і нагадування. Без фабрики в оточенні функція вимкнена. */
 const runEscrowSweep = async (now: number, report: SweepReport): Promise<void> => {
   if (!cryptoConfig()?.factory) return;
@@ -193,7 +201,7 @@ const runEscrowSweep = async (now: number, report: SweepReport): Promise<void> =
         await performEscrow(deal, action, now);
       } catch (error) {
         report.errors += 1;
-        logServer({ level: "error", event: "escrow_sweep_failed", message: error instanceof Error ? error.message : String(error), detail: { dealId: deal.id, action: action.kind, stageId: action.stageId } });
+        await logEscrowSweepIssue(deal.id, error);
       }
     }
   }
@@ -214,7 +222,7 @@ export const runDealSweep = async (now = Date.now()): Promise<SweepReport> => {
         await perform(deal, action, now);
       } catch (error) {
         report.errors += 1;
-        logServer({ level: "error", event: "deal_sweep_failed", message: error instanceof Error ? error.message : String(error), detail: { dealId: deal.id, action: action.kind, stageId: action.stageId } });
+        await logDealPaymentFailure("deal_sweep_failed", { dealId: deal.id, id: action.stageId }, error);
       }
     }
   }

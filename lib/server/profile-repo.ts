@@ -166,6 +166,15 @@ export const profileSaveStatements = async (db: Db, userId: string, profile: Pro
   ] as const;
 };
 
+/** Під обгорткою Drizzle шукаємо лише відмову D1, без перевірки SQL і параметрів. */
+export const profileWriteConflict = (error: unknown): "account_deleted" | "map_removed" | null => {
+  if (!(error instanceof Error)) return null;
+  if (error.cause instanceof Error) return profileWriteConflict(error.cause);
+  if (error.message.includes("profile_write_deleted")) return "account_deleted";
+  if (error.message.includes("profile_write_blocked")) return "map_removed";
+  return null;
+};
+
 export const saveProfile = async (userId: string, profile: Profile): Promise<Profile> => {
   const db = getDb();
   await db.batch([...await profileSaveStatements(db, userId, profile)]);

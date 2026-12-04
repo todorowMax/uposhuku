@@ -1,3 +1,4 @@
+import { SUPPORT_MESSAGE_AUTHOR } from "@/lib/chat/types";
 import { formatStamp } from "@/lib/admin/format";
 import type { ChatMessageDto } from "@/lib/chat/types";
 
@@ -24,7 +25,7 @@ export const TeamChatLog = ({ conversationId, messages, actors, customer, perfor
         ) : (
           <li key={message.id} className="adm-msg" data-from={message.from}>
             <p className="adm-msg-who">
-              {message.teamReply ? "Команда Findlyfy" : message.from === "customer" ? customer : performer}
+              {message.teamReply ? "Команда Findlyfy" : message.from === "support" ? SUPPORT_MESSAGE_AUTHOR : message.from === "customer" ? customer : performer}
               <time dateTime={message.at}>{formatStamp(message.at)}</time>
             </p>
             {actors.has(message.id) && <p className="adm-item-meta break-all">ID оператора: {actors.get(message.id)}</p>}

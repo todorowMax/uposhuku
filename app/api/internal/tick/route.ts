@@ -11,6 +11,7 @@ import { getDb } from "@/lib/server/db";
 import { bookPendingFees } from "@/lib/server/fee-booking";
 import { reconcileFeeInvoices } from "@/lib/server/fee-reconcile";
 import { runFeeReminders } from "@/lib/server/fee-reminders";
+import { reconcilePlacementInvoices } from "@/lib/server/placement-reconcile";
 import { runPayReminders } from "@/lib/server/pay-reminders";
 import { pushGlobal } from "@/lib/server/realtime";
 import { askRenewals, expireUnanswered } from "@/lib/server/request-lifetime";
@@ -51,6 +52,7 @@ export const POST = async (request: Request) => {
   const sweep = await step("sweep", () => runDealSweep(now));
   // Рахунки комісії за фактом, про які вебхук не повідомив.
   const feeInvoices = await step("fee_reconcile", () => reconcileFeeInvoices(now));
+  const placementInvoices = await step("placement_reconcile", () => reconcilePlacementInvoices(now));
   // Комісія за фактом: позначки, чий час на скасування минув, і записи, що не вдалися під час дії з угодою.
   const feeBooking = await step("book_fees", () => bookPendingFees(now));
   const payReminders = await step("pay_reminders", () => runPayReminders(now));
@@ -83,5 +85,5 @@ export const POST = async (request: Request) => {
     requestFiles: await step("prune_request_files", () => pruneOrphanRequestFiles(now)),
   };
   const sweepFailed = failed.includes("sweep");
-  return Response.json({ ok: failed.length === 0, failed, ...posted, removed: removal?.removed ?? null, withdrawn: removal?.withdrawn ?? null, edited, closed, reopened, renewalsAsked, expired, sweep, feeInvoices, feeBooking, payReminders, feeReminders, purged, pruned }, { status: sweepFailed ? 500 : 200 });
+  return Response.json({ ok: failed.length === 0, failed, ...posted, removed: removal?.removed ?? null, withdrawn: removal?.withdrawn ?? null, edited, closed, reopened, renewalsAsked, expired, sweep, feeInvoices, placementInvoices, feeBooking, payReminders, feeReminders, purged, pruned }, { status: sweepFailed ? 500 : 200 });
 };

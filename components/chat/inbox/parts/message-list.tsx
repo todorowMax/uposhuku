@@ -2,6 +2,7 @@
 //
 // Стрічка розмови: дні, репліки, події угод, рішення модератора, стан завантаження й помилка зв'язку.
 
+import { SUPPORT_MESSAGE_AUTHOR } from "@/lib/chat/types";
 import { useMemo, type Ref } from "react";
 import { ArrowDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ export const MessageList = ({ ref, lines, deals, loaded, error, empty, managed, 
         const line = item.line;
         return (
           <div key={item.key} className="dm-bubble" data-from={line.from}>
+            {line.from === "support" && <span className="block text-xs font-medium">{SUPPORT_MESSAGE_AUTHOR}</span>}
             {line.teamReply && <span className="block text-xs font-medium">Команда Findlyfy</span>}
             {line.photos && (
               <div className="dm-photos" data-count={line.photos.length}>

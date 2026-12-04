@@ -8,12 +8,13 @@ import { walletConfigFor } from "@/lib/server/crypto-config";
 import { readDealRequisites } from "@/lib/server/requisites-repo";
 import { featureEnabledFor } from "@/lib/server/features";
 import { rateLimited } from "@/lib/server/rate-limit";
-import { failure } from "@/lib/server/route";
+import { logPaymentIssue, paymentFailureResponse } from "@/lib/server/payment-failure-log";
 import { SecretBoxUnavailableError } from "@/lib/server/secret-box";
 
-export const GET = async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
+  const operation = { id: null as string | null, userId: user.id };
   try {
     const limited = await rateLimited("dealRequisitesRead", user.id);
     if (limited) return limited;
@@ -25,7 +26,10 @@ export const GET = async (request: Request, { params }: { params: Promise<{ id: 
     const requisites = view.requisites && visibleRequisites(view.requisites, { crypto, wallet, foreign });
     return Response.json({ ...view, requisites, methods: requisites ? paymentMethods(requisites) : [], crypto, wallet, qr: await featureEnabledFor("nbu_qr", user.email) }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof SecretBoxUnavailableError) return problem(503, "Реквізити тимчасово недоступні", "Спробуйте пізніше.");
-    return failure(error, request);
+    if (error instanceof SecretBoxUnavailableError) {
+      logPaymentIssue("direct_payment_requisites_failed", operation, { status: 503, code: "requisites_unavailable" });
+      return problem(503, "Реквізити тимчасово недоступні", "Спробуйте пізніше.");
+    }
+    return paymentFailureResponse("direct_payment_requisites_failed", operation, error);
   }
 };

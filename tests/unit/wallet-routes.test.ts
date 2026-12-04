@@ -21,6 +21,7 @@ import { dealRefOf } from "@/lib/crypto/deal-ref";
 import { EVM_MIN_CONFIRMATIONS } from "@/lib/crypto/evm";
 import { actAsPerformer, getDealById, proposeDeal } from "@/lib/server/deal-repo";
 import { getDb } from "@/lib/server/db";
+import { logServer } from "@/lib/telemetry/log";
 import { attachWalletAddress, REQUISITES_DELAY_MS } from "@/lib/server/requisites-repo";
 import { CHAIN_ID, paidLog, PAYER, ROUTER, STRANGER, TOKEN, transferLog } from "../helpers/evm-logs";
 import { makeUser, useTestD1 } from "../helpers/d1";
@@ -196,7 +197,13 @@ describe("POST /api/deals/:id/wallet-pay", () => {
     as("wl-cust");
     rpc.logs = [transferLog({ from: PAYER, to: performerWallet.address, amount: 1n })];
     rpc.fail = true;
+    vi.mocked(logServer).mockClear();
     expect((await pay(deal.id, hashOf("f"))).status).toBe(503);
+    expect(logServer).toHaveBeenCalledExactlyOnceWith({
+      level: "warn", event: "wallet_payment_failed", message: "Не вдалося виконати платіжну операцію", userId: "wl-cust",
+      detail: { operationId: deal.id, status: 503, code: "rpc_unavailable" },
+    });
+    expect(JSON.stringify(vi.mocked(logServer).mock.calls)).not.toContain(hashOf("f"));
     rpc.fail = false;
     expect((await pay(deal.id, hashOf("f"))).status).toBe(200);
   });

@@ -6,12 +6,12 @@
 
 import { useEffect } from "react";
 import { sessionStore } from "@/lib/auth/client";
-import { checkPlacementInvoice, placementOpenStore, settlePlacement } from "@/lib/placement/client";
-import type { InvoiceCheck, PendingPlacementInvoice } from "@/lib/placement/types";
+import { checkPlacementInvoice, placementOpenStore, placementStore, settlePlacement } from "@/lib/placement/client";
+import type { InvoiceCheck, InvoiceStatus, PendingPlacementInvoice } from "@/lib/placement/types";
 import { createStore, useStore } from "@/lib/store";
 
-export type PlacementReturn = "checking" | "paid" | "failed" | "pending";
-export type PlacementReturnInvoice = Pick<PendingPlacementInvoice, "id"> & Partial<Pick<PendingPlacementInvoice, "amount">>;
+export type PlacementReturn = "checking" | "paid" | "failed" | "pending" | "created";
+export type PlacementReturnInvoice = Pick<PendingPlacementInvoice, "id"> & Partial<Pick<PendingPlacementInvoice, "amount" | "status">>;
 
 const ATTEMPTS = 5;
 const PAUSE_MS = 2000;
@@ -49,6 +49,26 @@ const resultState = async ({ status, placement }: InvoiceCheck): Promise<"paid" 
   return settlePlacement(placement).then(() => "paid" as const).catch(() => null);
 };
 
+const checkInvoiceOnce = async (id: string, cancelled: () => boolean) => {
+  const result = await checkPlacementInvoice(id).catch(() => null);
+  if (!result || cancelled()) return null;
+  placementStore.set(result.placement);
+  return { status: result.status, state: await resultState(result) };
+};
+
+const followInvoice = async (invoice: PlacementReturnInvoice, cancelled: () => boolean): Promise<PlacementReturn | undefined> => {
+  let latest: InvoiceStatus | undefined = invoice.status;
+  for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await wait(PAUSE_MS);
+    if (cancelled()) return;
+    const result = await checkInvoiceOnce(invoice.id, cancelled);
+    if (!result) continue;
+    if (result.state) return result.state;
+    latest = result.status;
+  }
+  return latest === "created" ? "created" : "pending";
+};
+
 export const usePlacementReturn = () => {
   const session = useStore(sessionStore);
   const invoice = useStore(invoiceStore);
@@ -64,22 +84,9 @@ export const usePlacementReturn = () => {
   useEffect(() => {
     if (!invoice || session.status !== "user") return;
     let cancelled = false;
-    const run = async () => {
-      for (let attempt = 0; attempt < ATTEMPTS && !cancelled; attempt += 1) {
-        if (attempt > 0) await wait(PAUSE_MS);
-        if (cancelled) return;
-        const result = await checkPlacementInvoice(invoice.id).catch(() => null);
-        if (cancelled) return;
-        if (!result) continue;
-        const state = await resultState(result);
-        if (cancelled) return;
-        if (!state) continue;
-        stateStore.set(state);
-        return;
-      }
-      if (!cancelled) stateStore.set("pending");
-    };
-    void run();
+    void followInvoice(invoice, () => cancelled).then((state) => {
+      if (!cancelled && state) stateStore.set(state);
+    });
     return () => {
       cancelled = true;
     };

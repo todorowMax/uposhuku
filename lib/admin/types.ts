@@ -50,7 +50,7 @@ export interface DisputeRow {
 
 export interface DisputeMessage {
   id: string;
-  from: "customer" | "performer";
+  from: "customer" | "performer" | "support";
   kind: "text" | "system";
   text: string;
   at: string;

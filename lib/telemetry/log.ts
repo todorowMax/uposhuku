@@ -28,7 +28,7 @@ export const logServerError = (error: unknown, request?: Request, event = "api_e
 };
 
 /** Доменна відмова, яка не баг коду, а «в людини чи в зовнішнього сервісу щось не вийшло». */
-export const logServer = (input: { level: LogLevel; event: string; message?: string; detail?: unknown; request?: Request }): void => {
+export const logServer = (input: { level: LogLevel; event: string; message?: string; detail?: unknown; request?: Request; userId?: string | null }): void => {
   const work = (async () => {
     try {
       await logEvent(telemetryConfig, {
@@ -37,7 +37,7 @@ export const logServer = (input: { level: LogLevel; event: string; message?: str
         event: input.event,
         message: input.message,
         detail: input.detail,
-        userId: await telemetryConfig.userId(),
+        userId: input.userId === undefined ? await telemetryConfig.userId() : input.userId,
         route: pathOf(input.request),
         userAgent: input.request?.headers.get("user-agent") ?? null,
       });

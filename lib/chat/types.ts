@@ -4,8 +4,8 @@
 
 export interface ChatMessageDto {
   id: string;
-  /** Чия репліка в цій розмові: customer — замовник, performer — виконавець. */
-  from: "customer" | "performer";
+  /** Чия репліка в цій розмові: customer — замовник, performer — виконавець, support — підтримка платформи. */
+  from: "customer" | "performer" | "support";
   text: string;
   at: string;
   /** system — подія в стрічці (угоду запропоновано, відгук), а не репліка людини. */
@@ -41,7 +41,7 @@ export interface ConversationDto {
   talked: boolean;
   /** Найновіша жива угода з цією людиною: щоб у списку було видно, де є угода. */
   deal?: { label: string; needsMe: boolean };
-  /** Скільки текстових повідомлень другої сторони новіші за мою мітку прочитання (стеля 99). Службові рядки сюди не входять. */
+  /** Скільки повідомлень від другої сторони чи підтримки новіші за мою мітку прочитання (стеля 99). Службові рядки сюди не входять. */
   unread: number;
   /** Угода чекає на мене, і в стрічці є службовий рядок новіший за мою мітку: це теж непрочитане. */
   unreadDeal: boolean;
@@ -56,3 +56,5 @@ export const CHAT_TEXT_MAX = 4000;
 export const CHAT_PHOTOS_MAX = 5;
 /** Найбільша вага фото після стиснення в браузері; ту саму межу перевіряє сервер. */
 export const CHAT_PHOTO_MAX_BYTES = 600_000;
+
+export const SUPPORT_MESSAGE_AUTHOR = "Підтримка Findlyfy";

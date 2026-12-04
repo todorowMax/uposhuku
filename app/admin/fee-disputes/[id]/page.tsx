@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ModeratorMessageForm } from "@/components/admin/moderator-message-form";
 import { ChatLog } from "@/components/admin/chat-log";
 import { DealTimelineView } from "@/components/admin/deal-timeline-view";
 import { DealSummary, PartyCard } from "@/components/admin/dispute-blocks";
@@ -74,6 +75,7 @@ export default async function FeeDisputePage({ params }: { params: Promise<{ id:
             Переписка
           </h2>
           <ChatLog dealId={deal.id} messages={card.messages} customer={card.customer.name} performer={card.performer.name} hasConversation={Boolean(card.conversationId)} />
+          {dispute.status === "open" && card.conversationId && <ModeratorMessageForm target={{ dealId: deal.id, kind: "fee", caseId: stored.id }} />}
         </section>
         <section id="decision" className="adm-card" aria-labelledby="adm-decision">
           <h2 id="adm-decision" className="adm-h2">

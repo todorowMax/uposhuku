@@ -159,7 +159,7 @@ export const useProfileView = (id: string, initial: Performer | null, initialLab
   /** Свій профіль щойно приховали з редактора поверх цього екрана: замовники його вже не бачать. */
   const hidden = Boolean(saved && !saved.published);
 
-  return { open, close, performer, hidden, failed, dialog: Boolean(dialog), openChat, startTask, sendTask, labels, reviews, tags, stats, city, proven };
+  return { open, close, closeThen, performer, hidden, failed, dialog: Boolean(dialog), openChat, startTask, sendTask, labels, reviews, tags, stats, city, proven };
 };
 
 export type ProfileViewState = ReturnType<typeof useProfileView>;

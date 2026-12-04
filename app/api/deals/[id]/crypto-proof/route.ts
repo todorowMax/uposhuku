@@ -18,7 +18,7 @@ import { featureEnabledFor } from "@/lib/server/features";
 import { cryptoGate } from "@/lib/server/legal-gate";
 import { rateLimited } from "@/lib/server/rate-limit";
 import { readDealRequisites } from "@/lib/server/requisites-repo";
-import { failure } from "@/lib/server/route";
+import { logPaymentIssue, paymentFailureResponse } from "@/lib/server/payment-failure-log";
 import { SecretBoxUnavailableError } from "@/lib/server/secret-box";
 
 type TronProofOk = Extract<TronVerdict, { ok: true }>;
@@ -26,12 +26,17 @@ type TronProofOk = Extract<TronVerdict, { ok: true }>;
 const HEADERS = { "cache-control": "no-store" };
 
 /** Читає транзакцію й оцінює її. Відмова або недоступна мережа повертається готовою відповіддю. */
-const judgeTransfer = async (txHash: string, address: string, acceptedAt: string | undefined): Promise<TronProofOk | Response> => {
+const judgeTransfer = async (input: { txHash: string; address: string; acceptedAt?: string; operation: { id: string; userId: string } }): Promise<TronProofOk | Response> => {
+  const { txHash, address, acceptedAt, operation } = input;
   try {
     const verdict = evaluateTronTransfer({ chain: await readTronChain(txHash, readVar("TRONGRID_API_KEY")), to: address, acceptedAt: Date.parse(acceptedAt ?? "") || 0 });
+    if (!verdict.ok) logPaymentIssue("crypto_proof_failed", operation, { status: 409, code: "proof_rejected" });
     return verdict.ok ? verdict : problem(409, "Оплату не підтверджено", TRON_REJECTION_TEXT[verdict.reason]);
   } catch (error) {
-    if (error instanceof TronUnavailableError) return problem(503, "Мережа не відповіла", "Не вдалося перевірити транзакцію. Спробуйте пізніше.");
+    if (error instanceof TronUnavailableError) {
+      logPaymentIssue("crypto_proof_failed", operation, { status: 503, code: "rpc_unavailable" });
+      return problem(503, "Мережа не відповіла", "Не вдалося перевірити транзакцію. Спробуйте пізніше.");
+    }
     throw error;
   }
 };
@@ -39,6 +44,7 @@ const judgeTransfer = async (txHash: string, address: string, acceptedAt: string
 export const POST = async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
+  const operation = { id: null as string | null, userId: user.id };
   try {
     const limited = await rateLimited("cryptoProof", user.id);
     if (limited) return limited;
@@ -51,39 +57,46 @@ export const POST = async (request: Request, { params }: { params: Promise<{ id:
 
     const deal = await getDealForOwner((await params).id, user.id);
     if (!deal) return problem(404, "Угоду не знайдено");
+    operation.id = deal.id;
     const stage = currentStage(deal);
     if (deal.method !== "direct" || deal.status !== "accepted" || stage?.status !== "pending") return problem(409, "Оплату зараз не приймаємо", "Етап не чекає оплати.");
     const address = (await readDealRequisites(deal.id, user.id))?.requisites?.usdtTrc20;
     if (!address) return problem(409, "Адреси USDT немає", "Виконавець не вказав адресу USDT TRC-20 для цієї угоди.");
     if (await proofByHash(txHash)) return problem(409, "Транзакцію вже використано", "За цим хешем оплату вже зараховано.");
 
-    const verdict = await judgeTransfer(txHash, address, deal.acceptedAt);
+    const verdict = await judgeTransfer({ txHash, address, acceptedAt: deal.acceptedAt, operation: { id: deal.id, userId: user.id } });
     if (verdict instanceof Response) return verdict;
     const stored = await saveProof({ dealId: deal.id, stageId: stage.id, txHash, proof: verdict.proof });
     if (!stored) return problem(409, "Транзакцію вже використано", "За цим хешем оплату вже зараховано.");
     const claimed = await claimDirectPayment({ userId: user.id, dealId: deal.id, stageId: stage.id, via: "usdt", proven: true });
     if (typeof claimed === "string" || claimed === null) {
+      logPaymentIssue("crypto_proof_failed", operation, { status: 409, code: "claim_rejected" });
       await deleteProof(stored.id);
       return problem(409, "Оплату не прийнято", claimed ?? "Угоду не знайдено.");
     }
     return Response.json({ deal: claimed, proof: { stageId: stage.id, amount: formatUsdt(stored.amountUnits), explorerUrl: tronscanLink(txHash) } }, { headers: HEADERS });
   } catch (error) {
-    if (error instanceof SecretBoxUnavailableError) return problem(503, "Реквізити тимчасово недоступні", "Спробуйте пізніше.");
-    return failure(error, request);
+    if (error instanceof SecretBoxUnavailableError) {
+      logPaymentIssue("crypto_proof_failed", operation, { status: 503, code: "requisites_unavailable" });
+      return problem(503, "Реквізити тимчасово недоступні", "Спробуйте пізніше.");
+    }
+    return paymentFailureResponse("crypto_proof_failed", operation, error);
   }
 };
 
-export const GET = async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
+  const operation = { id: null as string | null, userId: user.id };
   try {
     const deal = await getDealById((await params).id);
     const isParty = deal && ((await getDealForOwner(deal.id, user.id)) !== null || deal.performer.id === performerIdOf(user.id));
     if (!deal || !isParty) return problem(404, "Угоду не знайдено");
+    operation.id = deal.id;
     const chainId = cryptoConfig()?.chainId;
     const proofs = (await listDealProofs(deal.id)).map((item) => ({ stageId: item.stageId, amount: formatUsdt(item.amountUnits), from: item.fromAddress, confirmations: item.confirmations, chain: item.chain, explorerUrl: item.chain === "evm" ? evmExplorerLink(chainId ?? 0, item.txHash) : tronscanLink(item.txHash) }));
     return Response.json({ proofs }, { headers: HEADERS });
   } catch (error) {
-    return failure(error, request);
+    return paymentFailureResponse("crypto_proof_failed", operation, error);
   }
 };

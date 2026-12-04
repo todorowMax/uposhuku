@@ -37,8 +37,7 @@ const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
 };
 
 /**
- * Маркер на карті = опублікований профіль + оплата розміщення. Без оплати
- * (рівень 1) людина відгукується на запити, але на карті її немає.
+ * Маркер на карті потребує опублікованого профілю й рівня розміщення від 2.
  */
 export const syncMyMarker = async () => {
   const session = sessionStore.get();
@@ -61,16 +60,23 @@ export const syncMyMarker = async () => {
 };
 
 export const loadMyProfile = async () => {
+  const session = sessionStore.get();
+  if (session.status !== "user") return;
+  const isCurrentSession = () => {
+    const current = sessionStore.get();
+    return current.status === "user" && current.user.id === session.user.id;
+  };
   try {
     const { profile } = await call<{ profile: Profile | null }>("/api/profile");
+    if (!isCurrentSession()) return;
     profileStore.set({ status: "ready", profile });
     await syncMyMarker();
   } catch {
-    profileStore.set({ status: "ready", profile: null });
+    if (isCurrentSession() && profileStore.get().status === "loading") profileStore.set({ status: "ready", profile: null });
   }
 };
 
-/** Зберегти чернетку або опублікувати. На карті опублікований з'являється, якщо оплачено розміщення. */
+/** Зберегти чернетку або опублікувати. Маркер з’явиться, якщо діє розміщення. */
 export const saveMyProfile = async (profile: Profile) => {
   const { profile: saved } = await call<{ profile: Profile }>("/api/profile", { method: "PUT", body: JSON.stringify(profile) });
   profileStore.set({ status: "ready", profile: saved });

@@ -9,7 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { listTime } from "@/lib/chat/dates";
 import { conversationTitle, initialsOf, roleLabel } from "@/lib/chat/display";
-import type { ConversationDto } from "@/lib/chat/types";
+import { SUPPORT_MESSAGE_AUTHOR, type ConversationDto } from "@/lib/chat/types";
 import { isUnread } from "@/lib/chat/unread";
 
 /** Превʼю: остання репліка людини (свої з «Ви:»), а не службовий рядок; без реплік лише підказка. */
@@ -17,6 +17,7 @@ const previewOf = (item: ConversationDto): string => {
   const message = item.lastHumanMessage;
   if (!message) return "Ще немає повідомлень";
   const body = message.text || "📷 Фото";
+  if (message.from === "support") return `${SUPPORT_MESSAGE_AUTHOR}: ${body}`;
   return message.from === item.role ? `Ви: ${body}` : body;
 };
 

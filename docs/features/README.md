@@ -7,6 +7,7 @@
 | Профілі команди | [managed-performers.md](managed-performers.md) | `.claude/rules/features/managed-performers.md` | Розміщення, вхідні та статистика команди |
 | Чат | [chat.md](chat.md) | `.claude/rules/features/chat.md` | Розмови, повідомлення, фото, опитування, сокети, сповіщення |
 | Запити | [requests.md](requests.md) | `.claude/rules/features/requests.md` | Правка, відновлення закритого, пин без міста |
+| Розміщення на карті | [placement.md](placement.md) | `.claude/rules/features/placement.md` | Рівні, доплати, ручна видача, відкликання й залишок |
 | Угоди й оплата | [deals-payments.md](deals-payments.md) | `.claude/rules/features/deals-payments.md` | Безпечна угода (Monobank), крипта й ескроу, допомога у спорах, «перевірена угода» |
 | Згоди | [legal-consents.md](legal-consents.md) | `.claude/rules/features/legal-consents.md` | Версії документів, ворота `legal_reaccept_required` і `risk_ack_required` |
 | Видалення акаунта | [account-deletion.md](account-deletion.md) | `.claude/rules/features/account-deletion.md` | «Могила», блокери, виписка даних, строк зберігання |

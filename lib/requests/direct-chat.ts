@@ -7,7 +7,7 @@
 
 import { useEffect } from "react";
 import { sessionStore } from "@/lib/auth/client";
-import { fetchConversations, fetchMessages, openConversation, postMessage, toLines } from "@/lib/chat/client";
+import { fetchConversations, fetchMessages, openConversation, postMessage, toLines, type ChatLine } from "@/lib/chat/client";
 import { statusOfError, type SendResult } from "@/lib/chat/send-result";
 import { startPolling } from "@/lib/realtime/client";
 
@@ -15,7 +15,7 @@ import { createStore, useStore } from "@/lib/store";
 
 export interface ChatMessage {
   id: string;
-  from: "me" | "them";
+  from: ChatLine["from"];
   text: string;
   at: string;
 }

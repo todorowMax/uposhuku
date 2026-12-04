@@ -13,7 +13,7 @@ import type { FeeTypes } from "@/lib/fees/fees.types";
 import { accrualKey, dueDateOf, VOID_ENTRY_PREFIX, type DueEntry } from "@/lib/fees/due";
 import type { Deal, DealDraft } from "@/lib/deals/types";
 import type { FeeInvoiceStatusResponse, InvoiceStatusResponse } from "@/lib/monobank/client";
-import { logServer } from "@/lib/telemetry/log";
+import { logPaymentFailure } from "./payment-failure-log";
 import { getDb } from "./db";
 import { featureEnabledFor } from "./features";
 
@@ -212,6 +212,9 @@ const datedTarget = ({ status, modifiedDate }: InvoiceStatusResponse, confirmsPa
   return and(eq(feeInvoices.id, id), notInArray(feeInvoices.status, kept), newer);
 };
 
+const findFeeInvoiceByProviderId = async (invoiceId: string) =>
+  (await getDb().select().from(feeInvoices).where(eq(feeInvoices.invoiceId, invoiceId)).limit(1))[0];
+
 /**
  * Застосовує статус від банку (вебхук чи звірка). null, якщо рахунок не комісійний. Подія, старіша за збережену,
  * нічого не міняє; за однакової `modifiedDate` приймаємо лише кінець незавершеного рахунку: оплату з сумою банку,
@@ -223,9 +226,28 @@ const datedTarget = ({ status, modifiedDate }: InvoiceStatusResponse, confirmsPa
  * лишається.
  */
 export const applyFeeInvoiceStatus = async (status: FeeInvoiceStatusResponse, now = Date.now()): Promise<AppliedFeeInvoice | null> => {
+  const row = await findFeeInvoiceByProviderId(status.invoiceId);
+  return row ? applyKnownFeeInvoiceStatus(row, status, now) : null;
+};
+
+export const applyFeeWebhookStatus = async (status: FeeInvoiceStatusResponse): Promise<AppliedFeeInvoice | null> => {
+  const now = Date.now();
+  let row: Awaited<ReturnType<typeof findFeeInvoiceByProviderId>> | undefined;
+  try {
+    row = await findFeeInvoiceByProviderId(status.invoiceId);
+    return row ? await applyKnownFeeInvoiceStatus(row, status, now) : null;
+  } catch (error) {
+    logPaymentFailure("fee_webhook_failed", row ?? { id: null, userId: null }, error);
+    throw new Error("Не вдалося обробити вебхук комісії");
+  }
+};
+
+const applyKnownFeeInvoiceStatus = async (
+  row: typeof feeInvoices.$inferSelect,
+  status: FeeInvoiceStatusResponse,
+  now: number,
+): Promise<AppliedFeeInvoice> => {
   const db = getDb();
-  const [row] = await db.select().from(feeInvoices).where(eq(feeInvoices.invoiceId, status.invoiceId)).limit(1);
-  if (!row) return null;
   const idle = { credited: false, userId: row.userId, amountKop: 0 };
   const confirmsPayment = status.status === "success" && status.amount === row.amount;
   // Перевіряємо рядок під час запису: після читання його міг оновити вебхук або звірка.
@@ -241,7 +263,7 @@ export const applyFeeInvoiceStatus = async (status: FeeInvoiceStatusResponse, no
     // Ненульовий залишок означає, що повернули не все, а точну суму повернення ми з відповіді банку не перевіряли:
     // журнал не чіпаємо, коригування робить людина.
     if (status.finalAmount) {
-      logServer({ level: "error", event: "fee_partial_reversal", message: "Банк повернув не всю оплату комісії", detail: { id: row.id, invoiceId: row.invoiceId } });
+      logPaymentFailure("fee_partial_reversal", row);
       await update;
       return idle;
     }

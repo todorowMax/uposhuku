@@ -16,6 +16,7 @@ import { tronAddressFromHex, tronAddressToHex } from "@/lib/crypto/tron-address"
 import { TRON_MIN_CONFIRMATIONS, TRON_USDT_CONTRACT } from "@/lib/crypto/tron";
 import { actAsPerformer, getDealById, proposeDeal } from "@/lib/server/deal-repo";
 import { getDb } from "@/lib/server/db";
+import { logServer } from "@/lib/telemetry/log";
 import { makeUser, useTestD1 } from "../helpers/d1";
 
 const KEY = Buffer.alloc(32, 7).toString("base64");
@@ -155,7 +156,13 @@ describe("POST /api/deals/:id/crypto-proof", () => {
     const deal = await newDeal("net");
     as("cp-cust");
     net.fail = true;
+    vi.mocked(logServer).mockClear();
     expect((await prove(deal.id, hashOf("7"))).status).toBe(503);
+    expect(logServer).toHaveBeenCalledExactlyOnceWith({
+      level: "warn", event: "crypto_proof_failed", message: "Не вдалося виконати платіжну операцію", userId: "cp-cust",
+      detail: { operationId: deal.id, status: 503, code: "rpc_unavailable" },
+    });
+    expect(JSON.stringify(vi.mocked(logServer).mock.calls)).not.toContain(String(ADDRESS));
     net.fail = false;
     net.info = txInfo({ blockTimeStamp: 1_000 });
     expect((await prove(deal.id, hashOf("7"))).status).toBe(409);

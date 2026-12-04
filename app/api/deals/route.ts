@@ -7,6 +7,7 @@ import { cryptoGate, legalGate } from "@/lib/server/legal-gate";
 import { phoneGate } from "@/lib/server/phone-gate";
 import { feeGate } from "@/lib/server/fee-gate";
 import { escrowGate } from "@/lib/server/escrow-gate";
+import { paymentFailureResponse } from "@/lib/server/payment-failure-log";
 import { performerUserId } from "@/lib/deals/parties";
 import { safeDealEnabledFor } from "@/lib/server/safe-deal";
 import { performerFromResponse } from "@/lib/server/deal-parties";
@@ -27,7 +28,9 @@ const escrowLimit = async (input: { method: DealMethod; user: { id: string; emai
   if (method !== "escrow") return null;
   const risk = await cryptoGate(user.id);
   if (risk) return risk;
-  const gate = await escrowGate({ email: user.email, performerUserId: performer });
+  const gate = await escrowGate({ email: user.email, userId: user.id, performerUserId: performer })
+    .catch((error: unknown) => paymentFailureResponse("escrow_terms_failed", { id: null, userId: user.id }, error));
+  if (gate instanceof Response) return gate;
   return typeof gate === "string" ? problem(409, "Ескроу недоступне", gate) : gate.max;
 };
 

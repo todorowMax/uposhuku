@@ -7,6 +7,7 @@ import type { DealMethod } from "@/lib/deals/types";
 import { getSessionUser } from "@/lib/server/auth";
 import { hasActivePayout } from "@/lib/server/deal-parties";
 import { escrowGate } from "@/lib/server/escrow-gate";
+import { paymentFailureResponse } from "@/lib/server/payment-failure-log";
 import { safeDealEnabledFor } from "@/lib/server/safe-deal";
 import { accessibleConversation, addSystemMessage, OTHER_SIDE_GONE, otherSideGone } from "@/lib/server/chat-repo";
 import { proposeDirectDeal, SELF_DEAL } from "@/lib/server/deal-repo";
@@ -34,7 +35,9 @@ const escrowLimit = async (input: { method: DealMethod; user: { id: string; emai
   if (method !== "escrow") return null;
   const risk = await cryptoGate(user.id);
   if (risk) return risk;
-  const gate = await escrowGate({ email: user.email, performerUserId });
+  const gate = await escrowGate({ email: user.email, userId: user.id, performerUserId })
+    .catch((error: unknown) => paymentFailureResponse("escrow_terms_failed", { id: null, userId: user.id }, error));
+  if (gate instanceof Response) return gate;
   return typeof gate === "string" ? problem(409, "Ескроу недоступне", gate) : gate.max;
 };
 

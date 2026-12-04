@@ -110,6 +110,15 @@ export const placementInvoices = sqliteTable(
   (table) => [uniqueIndex("placement_invoices_invoice_idx").on(table.invoiceId), index("placement_invoices_user_idx").on(table.userId)],
 );
 
+/** Аудит ручної прив’язки рахунку. Запис лишається після видалення чи зміни акаунта. */
+export const placementInvoiceRecoveries = sqliteTable("placement_invoice_recoveries", {
+  invoiceLocalId: text("invoice_local_id").primaryKey(),
+  adminUserId: text("admin_user_id").notNull(),
+  userId: text("user_id").notNull(),
+  bankStatus: text("bank_status").notNull(),
+  checkedAt: integer("checked_at").notNull(),
+});
+
 /**
  * Реквізити виконавця для прямого переказу. Лише шифротекст (lib/server/secret-box.ts, aad = id користувача)
  * і маска IBAN для показу. Зміна не діє одразу: нові значення чекають у `pending_*` до `pending_at`

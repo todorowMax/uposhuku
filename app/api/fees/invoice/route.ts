@@ -8,7 +8,7 @@
 import { problem, readJson } from "@/lib/api/problem";
 import { FEE_ALREADY_PAID_CODE } from "@/lib/fees/codes";
 import { MIN_FEE_PAYMENT_KOP } from "@/lib/fees/fees";
-import { createInvoice, FEE_BANK_TIMEOUT_MS, MonobankError } from "@/lib/monobank/client";
+import { createInvoice, FEE_BANK_TIMEOUT_MS } from "@/lib/monobank/client";
 import { getSessionUser } from "@/lib/server/auth";
 import { readVar, siteUrl } from "@/lib/server/env";
 import { clearFeeBankFailure, noteFeeBankFailure } from "@/lib/server/fee-bank-down";
@@ -16,7 +16,7 @@ import { closeFeeInvoices, withFeeInvoiceLock } from "@/lib/server/fee-invoice-o
 import { createFeeInvoice, feeAccount, listUnfinishedFeeInvoices, newFeeInvoiceId } from "@/lib/server/fee-repo";
 import { legalGate } from "@/lib/server/legal-gate";
 import { rateLimited } from "@/lib/server/rate-limit";
-import { logServer } from "@/lib/telemetry/log";
+import { logPaymentFailure } from "@/lib/server/payment-failure-log";
 
 const kopText = (kop: number) => `${(kop / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴`;
 
@@ -78,13 +78,16 @@ const openInvoice = async (request: Request, userId: string): Promise<Response> 
       }],
     });
   } catch (error) {
-    // Текст банку лише в журнал: людині він нічого не скаже.
-    const bank = error instanceof MonobankError ? { status: error.status, code: error.code } : {};
-    logServer({ level: "error", event: "fee_invoice_failed", message: error instanceof Error ? error.message : "unknown", detail: bank, request });
+    logPaymentFailure("fee_invoice_failed", { id, userId }, error);
     return bankSilent(userId);
   }
-  await clearFeeBankFailure(userId);
-  await createFeeInvoice({ id, userId, amountKop, invoiceId: invoice.invoiceId });
+  try {
+    await clearFeeBankFailure(userId);
+    await createFeeInvoice({ id, userId, amountKop, invoiceId: invoice.invoiceId });
+  } catch (error) {
+    logPaymentFailure("fee_invoice_persist_failed", { id, userId }, error);
+    throw new Error("Не вдалося зберегти рахунок комісії");
+  }
   return Response.json({ id, pageUrl: invoice.pageUrl }, { status: 201 });
 };
 

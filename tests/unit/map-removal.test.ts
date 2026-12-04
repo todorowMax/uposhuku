@@ -17,7 +17,10 @@ import { PUT as SAVE } from "@/app/api/profile/route";
 import { decodeBase32, totpCode } from "@/lib/admin/totp";
 import { quote } from "@/lib/placement/pricing";
 import { getDb } from "@/lib/server/db";
-import { listPlacementPeople } from "@/lib/server/map-removal-repo";
+import { LEGAL_VERSIONS } from "@/lib/legal/config";
+import { removeFromMap } from "@/lib/server/map-removal-repo";
+import { applyInvoiceStatus, createPlacementInvoice } from "@/lib/server/placement-invoice-repo";
+import { listPlacementPeople } from "@/lib/server/admin-placement-repo";
 import { addPayment, getPlacement, tiersByUser, tiersFor } from "@/lib/server/placement-repo";
 import { getProfile } from "@/lib/server/profile-repo";
 import { ctxOf, jsonRequest, publishProfile } from "../helpers/route-fixtures";
@@ -145,9 +148,9 @@ describe("зняття з карти", () => {
     await addPayment("mr-b", 200);
     await remove("mr-a");
     const people = await listPlacementPeople();
-    expect(people.map((person) => person.userId).sort()).toEqual(["mr-a", "mr-b"]);
-    expect(people.find((person) => person.userId === "mr-a")).toMatchObject({ published: false, total: 0, level: 1, removal: { refunded: 500, reason: REASON } });
-    expect(people.find((person) => person.userId === "mr-b")).toMatchObject({ published: true, total: 200, removal: null });
+    expect(people.map((person) => person.id).sort()).toEqual(["mr-a", "mr-b"]);
+    expect(people.find((person) => person.id === "mr-a")).toMatchObject({ published: false, total: 0, tier: 1, removal: { refunded: 500, reason: REASON } });
+    expect(people.find((person) => person.id === "mr-b")).toMatchObject({ published: true, total: 200, removal: null });
   });
 });
 
@@ -179,4 +182,48 @@ describe("блок публікації", () => {
     await publishProfile("mr-b", { published: false });
     expect((await save("mr-b", true)).status).toBe(200);
   });
+});
+
+it("банківське повернення між читанням і пакетом зняття не створює другого відрахування", async () => {
+  const payer = "mr-a";
+  const invoiceId = "reversal-wins";
+  await createPlacementInvoice({ id: "pin_reversal_wins", userId: payer, invoiceId, amount: 100, offerVersion: LEGAL_VERSIONS.offer, offerAcceptedAt: 900 }, 1_000);
+  await applyInvoiceStatus({ invoiceId, status: "success", amount: 10_000, modifiedDate: "2026-12-01T10:00:00Z" }, 2_000);
+  const binding = globalThis as { __TEST_D1?: D1Database };
+  let passedRemovalBatch = false;
+  binding.__TEST_D1 = new Proxy(ctx.db, {
+    get: (target, key) => {
+      if (key === "batch") {
+        return async (statements: D1PreparedStatement[]) => {
+          binding.__TEST_D1 = target;
+          await applyInvoiceStatus({ invoiceId, status: "reversed", amount: 10_000, finalAmount: 0, modifiedDate: "2026-12-01T10:00:01Z" }, 3_000);
+          passedRemovalBatch = true;
+          return target.batch(statements);
+        };
+      }
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  const admin = { adminEmail: "admin@example.test", adminUserId: "test-admin" };
+  try {
+    expect(await removeFromMap({ userId: payer, reason: REASON, ...admin })).toEqual({ kind: "removed", refunded: 0 });
+  } finally {
+    binding.__TEST_D1 = ctx.db;
+  }
+  expect(passedRemovalBatch).toBe(true);
+  expect(await paymentRows(payer)).toEqual([]);
+  expect((await removals(payer))[0]).toMatchObject({ refunded: 0 });
+});
+
+it("оплату, проведену після зняття, можна повернути навіть якщо звірка почалася раніше", async () => {
+  const payer = "mr-b";
+  const invoiceId = "later-placement-payment";
+  await addPayment(payer, 100);
+  await removeFromMap({ userId: payer, reason: REASON, adminEmail: "admin@example.test", adminUserId: "test-admin" });
+  await createPlacementInvoice({ id: "pin_later_placement_payment", userId: payer, invoiceId, amount: 100, offerVersion: LEGAL_VERSIONS.offer, offerAcceptedAt: 900 }, 1_000);
+  await applyInvoiceStatus({ invoiceId, status: "success", amount: 10_000, modifiedDate: "2026-12-01T10:00:00Z" }, 2_000);
+  await applyInvoiceStatus({ invoiceId, status: "reversed", amount: 10_000, finalAmount: 0, modifiedDate: "2026-12-01T10:00:01Z" }, 3_000);
+  expect((await getPlacement(payer)).total).toBe(0);
+  expect((await paymentRows(payer)).some((row) => row.id === "pay_mono_" + invoiceId)).toBe(false);
 });

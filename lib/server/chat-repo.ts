@@ -120,14 +120,17 @@ export const listMessages = async (conversationId: string, sinceMs = 0): Promise
 export const addMessage = async (conversationId: string, from: "customer" | "performer", text: string, extra: { kind?: "text" | "system"; contextId?: string; attachmentIds?: string[]; teamActorUserId?: string } = {}): Promise<ChatMessageDto> => {
   const db = getDb();
   const now = Date.now();
-  const row = { id: `msg_${crypto.randomUUID().slice(0, 10)}`, conversationId, from, text, kind: extra.kind ?? "text", contextId: extra.contextId ?? null, teamActorUserId: extra.teamActorUserId ?? null, createdAt: now };
+  const id = `msg_${crypto.randomUUID().slice(0, 10)}`;
+  // Звичайна відповідь не має опинитись позаду мітки опитування після репліки підтримки в ту саму мить.
+  const createdAt = sql<number>`max(${now}, coalesce((select updated_at + 1 from conversations where id = ${conversationId}), 0))`;
+  const row = { id, conversationId, from, text, kind: extra.kind ?? "text", contextId: extra.contextId ?? null, teamActorUserId: extra.teamActorUserId ?? null, createdAt };
   const ids = extra.attachmentIds ?? [];
-  await db.batch([
-    db.insert(messages).values(row),
-    db.update(conversations).set({ updatedAt: now }).where(eq(conversations.id, conversationId)),
+  const [[saved]] = await db.batch([
+    db.insert(messages).values(row).returning(),
+    db.update(conversations).set({ updatedAt: sql`(select created_at from messages where id = ${id})` }).where(eq(conversations.id, conversationId)),
     ...(ids.length ? [db.update(chatAttachments).set({ messageId: row.id }).where(and(inArray(chatAttachments.id, ids), eq(chatAttachments.conversationId, conversationId), isNull(chatAttachments.messageId)))] : []),
   ]);
-  return toMessage(row, ids.map((id) => ({ id })));
+  return toMessage(saved, ids.map((id) => ({ id })));
 };
 
 /** Які з переданих фото справді мої, з цієї розмови й ще не прикріплені. */
@@ -186,7 +189,7 @@ const talkedIn = async (conversationIds: string[]): Promise<Set<string>> => {
     getDb()
       .selectDistinct({ id: messages.conversationId })
       .from(messages)
-      .where(and(inArray(messages.conversationId, chunk), eq(messages.kind, "text"))),
+      .where(and(inArray(messages.conversationId, chunk), eq(messages.kind, "text"), sql`${messages.from} <> 'support'`)),
   );
   return new Set(rows.map((row) => row.id));
 };
@@ -202,7 +205,7 @@ const unreadIn = async (conversationIds: string[], userId: string): Promise<Map<
     getDb()
       .select({
         id: messages.conversationId,
-        texts: sql<number>`sum(case when ${messages.kind} = 'text' and ${messages.from} = ${otherSide} then 1 else 0 end)`,
+        texts: sql<number>`sum(case when ${messages.kind} = 'text' and (${messages.from} = ${otherSide} or ${messages.from} = 'support') then 1 else 0 end)`,
         system: sql<number>`sum(case when ${messages.kind} = 'system' then 1 else 0 end)`,
       })
       .from(messages)

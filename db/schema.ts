@@ -39,6 +39,7 @@ export const users = sqliteTable("users", {
 (table) => [
   index("users_phone_hash_idx").on(table.phoneHash),
   index("users_fee_email_hash_idx").on(table.feeEmailHash),
+  index("users_live_created_idx").on(table.createdAt, table.id).where(sql`${table.deletedAt} is null`),
   uniqueIndex("users_phone_live_idx").on(table.phoneHash).where(sql`${table.deletedAt} is null and ${table.phoneHash} is not null`),
 ]);
 
@@ -321,6 +322,24 @@ export const mapRemovals = sqliteTable(
   (table) => [uniqueIndex("map_removals_active_idx").on(table.userId).where(sql`${table.liftedAt} is null`)],
 );
 
+/** Історія ручного розміщення. Останній запис визначає мінімальний рівень; null знімає його. */
+export const placementGrants = sqliteTable(
+  "placement_grants",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    operationId: text("operation_id").notNull().unique(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    tier: integer("tier"),
+    reason: text("reason").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    index("placement_grants_user_id_idx").on(table.userId, table.id),
+    check("placement_grants_tier", sql`${table.tier} between 2 and 6`),
+  ],
+);
+
 export const reviews = sqliteTable(
   "reviews",
   {
@@ -363,6 +382,8 @@ export const conversations = sqliteTable(
   (table) => [
     uniqueIndex("conversations_pair_idx").on(table.customerUserId, table.performerId),
     index("conversations_performer_user_idx").on(table.performerUserId),
+    index("conversations_customer_created_idx").on(table.customerUserId, table.createdAt, table.id),
+    index("conversations_performer_created_idx").on(table.performerUserId, table.createdAt, table.id),
   ],
 );
 
@@ -373,7 +394,7 @@ export const messages = sqliteTable(
     conversationId: text("conversation_id")
       .notNull()
       .references(() => conversations.id, { onDelete: "cascade" }),
-    from: text("from", { enum: ["customer", "performer"] }).notNull(),
+    from: text("from", { enum: ["customer", "performer", "support"] }).notNull(),
     text: text("text").notNull(),
     /** text — репліка людини; system — подія в стрічці («Угоду запропоновано»). */
     kind: text("kind", { enum: ["text", "system"] }).notNull().default("text"),
@@ -381,9 +402,18 @@ export const messages = sqliteTable(
     contextId: text("context_id"),
     /** Хто з адміністраторів відповів за профіль команди. ID лишається в журналі після видалення акаунта. */
     teamActorUserId: text("team_actor_user_id"),
+    moderatorUserId: text("moderator_user_id"),
+    moderatorCaseKind: text("moderator_case_kind", { enum: ["complaint", "fee", "stage"] }),
+    moderatorCaseId: text("moderator_case_id"),
+    moderatorCaseOpenedAt: text("moderator_case_opened_at"),
+    moderatorRequestId: text("moderator_request_id"),
     createdAt: integer("created_at").notNull(),
   },
-  (table) => [index("messages_conversation_idx").on(table.conversationId, table.createdAt)],
+  (table) => [
+    index("messages_conversation_idx").on(table.conversationId, table.createdAt),
+    uniqueIndex("messages_moderator_request_idx").on(table.moderatorUserId, table.moderatorRequestId)
+      .where(sql`${table.moderatorRequestId} is not null`),
+  ],
 );
 
 /**

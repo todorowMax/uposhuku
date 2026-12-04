@@ -15,6 +15,7 @@ import { ProfileCloseSheet } from "@/components/profile/parts/profile-close-shee
 import { ProfilePreview } from "@/components/profile/parts/profile-preview";
 import { ProfileWorksSection } from "@/components/profile/parts/profile-works-section";
 import { LocationPicker } from "@/components/profile/location-picker";
+import { OwnPlacementStatus } from "@/components/placement/parts/own-placement-status";
 import { PayoutSection } from "@/components/payouts/payout-section";
 import { RequisitesSection } from "@/components/requisites/requisites-section";
 import { useProfileEditor } from "@/components/profile/use-profile-editor";
@@ -76,7 +77,9 @@ export const ProfileEditor = () => {
       >
         <div className="pe-body">
           <ProfileChecklist checks={editor.checks} done={editor.done} />
-          <p className="pe-hint">{subtitle(isPublished, onMap)}</p>
+          {isPublished && onMap
+            ? <OwnPlacementStatus published onOpen={toPlacement} disabled={dirty || Boolean(busy)} />
+            : <p className="pe-hint">{subtitle(isPublished, onMap)}</p>}
           <div className="pe-layout">
             <form
               id={FORM_ID}

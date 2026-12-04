@@ -11,7 +11,7 @@ import { newAccountLimit } from "@/lib/deals/limits";
 import { performerUserId } from "@/lib/deals/parties";
 import { quoteStage } from "@/lib/deals/price";
 import { createInvoice, MonobankError, terminalToken } from "@/lib/monobank/client";
-import { logServer } from "@/lib/telemetry/log";
+import { logPaymentFailure } from "./payment-failure-log";
 import { reconcilePayment } from "./deal-money";
 import { eq } from "drizzle-orm";
 import { users } from "@/db/schema";
@@ -29,7 +29,7 @@ const fail = (status: number, title: string, detail: string): PayResult => ({ ok
 const BANK_DOWN = fail(502, "Банк не відповів", "Банк не відповів. Гроші не списано, спробуйте ще раз за хвилину.");
 
 /** Платіж етапу, що вже існує: використати, якщо живий; зупинити, якщо гроші вже прийшли; null, якщо можна створювати новий. */
-const existingPayment = async (dealId: string, stageId: string): Promise<PayResult | null> => {
+const existingPayment = async (dealId: string, stageId: string, userId: string): Promise<PayResult | null> => {
   const payment = await activeStagePayment(dealId, stageId);
   if (!payment) return null;
   if (payment.status === "creating") return fail(409, "Рахунок створюється", "Рахунок на оплату вже створюється. Оновіть сторінку за мить.");
@@ -40,7 +40,8 @@ const existingPayment = async (dealId: string, stageId: string): Promise<PayResu
     if (state.bank.status === "created" || state.bank.status === "processing") return { ok: true, pageUrl: payment.pageUrl, reused: true };
     if (state.bank.status === "hold" || state.bank.status === "success") return fail(409, "Оплату вже отримано", "Банк уже тримає кошти за цей етап. Оновіть сторінку.");
     return null;
-  } catch {
+  } catch (error) {
+    logPaymentFailure("deal_invoice_check_failed", { id: payment.id, userId }, error);
     return BANK_DOWN;
   }
 };
@@ -68,14 +69,18 @@ export const startStagePayment = async (input: { user: { id: string; email: stri
   let receiverId: string | null;
   try {
     receiverId = performer ? await freshReceiverId(performer) : null;
-  } catch {
+  } catch (error) {
+    logPaymentFailure("deal_receiver_check_failed", { id: stage.id, userId: user.id }, error);
     return BANK_DOWN;
   }
   if (!receiverId) return fail(409, "Виконавець не підключив виплати", "Виконавець ще не підключив виплати через банк. Оплатити безпечну угоду поки не можна.");
   const platformReceiver = readVar("MONOBANK_PLATFORM_RECEIVER_ID");
-  if (!platformReceiver || !terminalToken("split")) return fail(503, "Оплата тимчасово недоступна", "Оплата тимчасово недоступна. Спробуйте трохи згодом.");
+  if (!platformReceiver || !terminalToken("split")) {
+    logPaymentFailure("deal_payment_config_unavailable", { id: stage.id, userId: user.id });
+    return fail(503, "Оплата тимчасово недоступна", "Оплата тимчасово недоступна. Спробуйте трохи згодом.");
+  }
 
-  const reused = await existingPayment(deal.id, stage.id);
+  const reused = await existingPayment(deal.id, stage.id, user.id);
   if (reused) return reused;
 
   const quote = quoteStage(stage.amount);
@@ -96,7 +101,7 @@ export const startStagePayment = async (input: { user: { id: string; email: stri
     await attachInvoice(reservation.id, invoice);
     return { ok: true, pageUrl: invoice.pageUrl, reused: false };
   } catch (error) {
-    logServer({ level: "error", event: "deal_invoice_failed", message: error instanceof Error ? error.message : String(error), detail: { dealId: deal.id, stageId: stage.id } });
+    logPaymentFailure("deal_invoice_failed", { id: reservation.id, userId: user.id }, error);
     // Однозначна відмова банку звільняє етап одразу. Після мережевого збою невідомо, чи рахунок створено:
     // резерв лишається, а sweep зніме його за 15 хвилин, і за `reference` вебхук усе одно знайде платіж.
     if (error instanceof MonobankError) await abandonReservation(reservation.id);

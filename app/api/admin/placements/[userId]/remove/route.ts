@@ -9,7 +9,7 @@ import { getAdmin } from "@/lib/server/admin";
 import { checkSecondFactor } from "@/lib/server/admin-money";
 import { removeFromMap } from "@/lib/server/map-removal-repo";
 import { rateLimited } from "@/lib/server/rate-limit";
-import { pushGlobal } from "@/lib/server/realtime";
+import { pushGlobal, pushUser } from "@/lib/server/realtime";
 import { failure } from "@/lib/server/route";
 import { logServer } from "@/lib/telemetry/log";
 
@@ -30,6 +30,7 @@ export const POST = async (request: Request, { params }: { params: Promise<{ use
     if (outcome.kind === "already") return problem(409, "Уже знято", "Цю людину вже знято з карти, повторно нічого не записано.");
     logServer({ level: "info", event: "map_removed", message: "Людину знято з карти", detail: { userId, adminId: admin.id, adminEmail: admin.email, refunded: outcome.refunded, reason: checked.comment } });
     pushGlobal({ t: "map" });
+    pushUser(userId, { t: "my-placement" });
     return Response.json({ refunded: outcome.refunded }, { headers: { "cache-control": "private, no-store" } });
   } catch (error) {
     return failure(error, request);

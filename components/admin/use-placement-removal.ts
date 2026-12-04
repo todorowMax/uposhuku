@@ -10,7 +10,7 @@ import { DECISION_COMMENT_MAX, DECISION_COMMENT_MIN } from "@/lib/admin/types";
 
 const failureText = async (response: Response, fallback: string): Promise<string> => ((await response.json().catch(() => null)) as { detail?: string } | null)?.detail ?? fallback;
 
-export const usePlacementRemoval = (userId: string) => {
+export const usePlacementRemoval = (userId: string, onChanged?: () => void) => {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -32,7 +32,8 @@ export const usePlacementRemoval = (userId: string) => {
         setError(await failureText(response, fallback));
         return false;
       }
-      router.refresh();
+      if (onChanged) onChanged();
+      else router.refresh();
       return true;
     } catch {
       setError("Немає зв'язку з сервером. Спробуйте ще раз.");

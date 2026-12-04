@@ -3,7 +3,7 @@
 // Оплати розміщення: контракт сервера й клієнта.
 
 import type { PlacementTier } from "@/lib/map/types";
-import type { TierPrices } from "./pricing";
+import type { PaidTier, TierPrices } from "./pricing";
 
 export interface Payment {
   id: string;
@@ -16,7 +16,10 @@ export interface Payment {
 export interface Placement {
   /** Скільки сплачено разом. */
   total: number;
-  /** Рівень зараз: з нього видно, чи вас не перебили. Падає, якщо інші заплатили більше. */
+  /** Грошовий рівень і ручний мінімум розраховуються окремо. */
+  paidTier: PlacementTier;
+  grantedTier: PaidTier | null;
+  /** Видимий рівень: більший з грошового й ручного. */
   tier: PlacementTier;
   /** Скільки сумарно треба мати, щоб зараз стояти на кожному платному рівні. */
   prices: TierPrices;
@@ -32,6 +35,7 @@ export interface PlacementInvoice {
 export interface PendingPlacementInvoice {
   id: string;
   amount: number;
+  status: "creating" | "created" | "processing" | "hold";
 }
 
 export interface PlacementOverview {
@@ -41,7 +45,7 @@ export interface PlacementOverview {
 }
 
 /** Статуси рахунку від банку; фінальні: success, failure, expired, reversed. */
-export type InvoiceStatus = "created" | "processing" | "hold" | "success" | "failure" | "reversed" | "expired";
+export type InvoiceStatus = "creating" | "created" | "processing" | "hold" | "success" | "failure" | "reversed" | "expired";
 
 export interface InvoiceCheck {
   status: InvoiceStatus;

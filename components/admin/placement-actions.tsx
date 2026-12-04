@@ -10,8 +10,8 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { DECISION_COMMENT_MAX } from "@/lib/admin/types";
 import { usePlacementRemoval } from "./use-placement-removal";
 
-export const PlacementActions = ({ userId, removed, total }: { userId: string; removed: boolean; total: number }) => {
-  const form = usePlacementRemoval(userId);
+export const PlacementActions = ({ userId, removed, total, onChanged }: { userId: string; removed: boolean; total: number; onChanged?: () => void }) => {
+  const form = usePlacementRemoval(userId, onChanged);
   const id = `placement-${userId}`;
   if (removed) {
     return (

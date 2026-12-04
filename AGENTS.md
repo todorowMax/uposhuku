@@ -18,6 +18,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 | Managed performers and stats | `docs/features/managed-performers.md` | `app/admin/team`, `app/admin/stats`, `lib/server/managed-performer*.ts` |
 | Chat, realtime | `docs/features/chat.md` | `components/chat`, `lib/chat`, `lib/realtime`, `worker/realtime.ts`, `lib/server/chat-repo.ts` |
 | Requests, feed | `docs/features/requests.md` | `components/requests`, `lib/requests`, `lib/feed`, `lib/server/request-repo.ts` |
+| Map placement | `docs/features/placement.md` | `app/admin/placements`, `app/api/admin/placements`, `lib/placement`, `lib/server/placement-*.ts` |
 | Deals, payments, escrow | `docs/features/deals-payments.md` | `lib/deals`, `components/deals`, `lib/crypto`, `components/wallet`, `lib/monobank` |
 | Legal consents | `docs/features/legal-consents.md` | `lib/legal`, `components/legal`, `lib/server/legal-*.ts` |
 | Account deletion | `docs/features/account-deletion.md` | `lib/server/account-*.ts`, `lib/account`, `components/account` |

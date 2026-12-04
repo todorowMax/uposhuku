@@ -12,9 +12,9 @@ import { revertPayout } from "@/lib/deals/machine";
 import { applyPaymentStatus, type BankSnapshot } from "@/lib/deals/payment-status";
 import type { Deal, DealStage } from "@/lib/deals/types";
 import { cancelInvoice, finalizeInvoice, getInvoiceStatus, MonobankError, type InvoiceStatusResponse } from "@/lib/monobank/client";
-import { logServer } from "@/lib/telemetry/log";
 import { announceDealChange } from "./deal-announce";
 import { mutateDeal, ownerOfDeal } from "./deal-repo";
+import { logDealPaymentFailure } from "./payment-failure-log";
 import { acceptBankSnapshot, activeStagePayment, type DealPayment } from "./payment-repo";
 
 /** Безпечна угода живе на окремому терміналі розщеплення. */
@@ -64,7 +64,7 @@ export const applyBankStatus = async (payment: DealPayment, bank: InvoiceStatusR
   );
   const { before, anomaly } = seen;
   if (anomaly) {
-    logServer({ level: "error", event: "deal_money_anomaly", message: "Банк каже те, чого за записами угоди бути не може", detail: { dealId: payment.dealId, stageId: payment.stageId, invoiceId: payment.invoiceId, reason: anomaly, bankStatus: bank.status } });
+    await logDealPaymentFailure("deal_money_anomaly", payment);
   }
   if (typeof result === "string") throw new Error(`Угоду не оновлено: ${result}`);
   if (result === null) return { deal: null, changed: false, anomaly, bank };
@@ -135,7 +135,10 @@ const takeLease = async (dealId: string, stageId: string, now: number): Promise<
 
 /** Відмова банку: етап назад, але лише якщо рахунок досі в холді (інакше хтось уже виконує операцію). */
 const rejectIfStillHeld = async (payment: DealPayment, stageId: string, now: number): Promise<SettleOutcome> => {
-  const bank = await getInvoiceStatus(payment.invoiceId, TERMINAL).catch(() => null);
+  const bank = await getInvoiceStatus(payment.invoiceId, TERMINAL).catch(async (error: unknown) => {
+    await logDealPaymentFailure("deal_money_status_failed", payment, error);
+    return null;
+  });
   if (!bank || bank.status !== "hold") return { kind: "pending" };
   const result = await mutateDeal(payment.dealId, (deal) => {
     const reverted = revertPayout(deal, stageId, BANK_REJECTED);
@@ -150,7 +153,8 @@ const confirmAfterCall = async (payment: DealPayment, stageId: string, now: numb
     const after = await reconcilePayment(payment, now);
     const next = stageOf(after.deal, stageId);
     if (after.deal && next && !isMoney(next)) return { kind: "done", deal: after.deal };
-  } catch {
+  } catch (error) {
+    await logDealPaymentFailure("deal_money_status_failed", payment, error);
     // Підсумок дійде вебхуком чи звіркою.
   }
   return { kind: "pending" };
@@ -169,7 +173,8 @@ export const settleStage = async (dealId: string, stageId: string, now = Date.no
   let state: Reconciled;
   try {
     state = await reconcilePayment(payment, now);
-  } catch {
+  } catch (error) {
+    await logDealPaymentFailure("deal_money_status_failed", payment, error);
     return { kind: "unreachable" };
   }
   const stage = stageOf(state.deal, stageId);
@@ -180,7 +185,7 @@ export const settleStage = async (dealId: string, stageId: string, now = Date.no
   try {
     await callBank(payment, stage);
   } catch (error) {
-    logServer({ level: "error", event: "deal_money_call_failed", message: error instanceof Error ? error.message : String(error), detail: { dealId, stageId, kind: stage.status } });
+    await logDealPaymentFailure("deal_money_call_failed", payment, error);
     return definiteRejection(error) ? rejectIfStillHeld(payment, stageId, now) : { kind: "unreachable" };
   }
   return confirmAfterCall(payment, stageId, now);

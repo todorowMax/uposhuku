@@ -147,6 +147,11 @@ export const createInvoice = (input: CreateInvoiceInput): Promise<{ invoiceId: s
 export const getInvoiceStatus = (invoiceId: string, terminal: Terminal = "plain"): Promise<InvoiceStatusResponse> =>
   request(`/api/merchant/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`, invoiceStatusResponse, { method: "GET", terminal });
 
+export const getPlacementInvoiceStatus = (invoiceId: string): Promise<InvoiceStatusResponse> =>
+  request("/api/merchant/invoice/status?invoiceId=" + encodeURIComponent(invoiceId), invoiceStatusResponse, {
+    method: "GET", signal: AbortSignal.timeout(8_000),
+  });
+
 /** Статус рахунку комісії (звичайний термінал): `modifiedDate` може не прийти, чекаємо не довше `FEE_BANK_TIMEOUT_MS`. */
 export const getFeeInvoiceStatus = (invoiceId: string): Promise<FeeInvoiceStatusResponse> =>
   request(`/api/merchant/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`, feeInvoiceStatusResponse, { method: "GET", signal: AbortSignal.timeout(FEE_BANK_TIMEOUT_MS) });

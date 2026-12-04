@@ -7,6 +7,7 @@ import { useTestD1 } from "../helpers/d1";
 const NOW = Date.UTC(2026, 11, 2);
 const BROWSER_GROUP = "0011223344556677";
 const WORKER_GROUP = "1122334455667788";
+const PAYMENT_GROUP = "2233445566778899";
 
 describe("admin error journal", () => {
   let test: Awaited<ReturnType<typeof useTestD1>>;
@@ -31,6 +32,13 @@ describe("admin error journal", () => {
       insertLog.bind("c", BROWSER_GROUP, "error", "client", NOW - 8 * DAY, "outside window", null, null),
       insertLog.bind("d", BROWSER_GROUP, "info", "client", NOW, "information only", null, null),
       insertLog.bind("e", WORKER_GROUP, "warn", "worker", NOW - 1, "worker warning", null, null),
+      insertGroup.bind(PAYMENT_GROUP, "error", NOW, NOW, "open"),
+      db.prepare(`INSERT INTO logs (id, fingerprint, level, source, event, created_at, message, detail, user_id)
+        VALUES (?, ?, 'error', ?, 'placement_invoice_failed', ?, 'payment failed', ?, ?)`)
+        .bind("payment", PAYMENT_GROUP, "server", NOW, JSON.stringify({ operationId: "pin_12345678", secret: "not-for-display" }), "test-user"),
+      db.prepare(`INSERT INTO logs (id, fingerprint, level, source, event, created_at, message, detail, user_id)
+        VALUES (?, ?, 'error', ?, 'placement_invoice_failed', ?, 'forged', ?, ?)`)
+        .bind("forged", PAYMENT_GROUP, "client", NOW - 1, JSON.stringify({ operationId: "pin_00000000" }), "another-user"),
     ]);
   }, 20_000);
 
@@ -44,6 +52,7 @@ describe("admin error journal", () => {
       state: "ready",
       data: { groups: [
         { fingerprint: BROWSER_GROUP, occurrences: 2, message: "bad input [пошта]" },
+        { fingerprint: PAYMENT_GROUP, occurrences: 2 },
         { fingerprint: WORKER_GROUP, occurrences: 1 },
       ] },
     });
@@ -70,5 +79,28 @@ describe("admin error journal", () => {
       },
     });
     expect(JSON.stringify(result)).not.toMatch(/arbitrary private content|hidden|secret-token|private-user-id|name@example\.com/);
+  });
+
+  it("exposes a safe payment correlation only for trusted server events", async () => {
+    const result = await readErrorGroup(PAYMENT_GROUP, parseErrorFilters({}), NOW);
+    expect(result).toMatchObject({ state: "ready", data: { samples: [
+      { paymentUserId: "test-user", paymentOperationId: "pin_12345678" },
+      { paymentUserId: null, paymentOperationId: null },
+    ] } });
+    expect(JSON.stringify(result)).not.toContain("not-for-display");
+  });
+
+  it("correlates an escrow failure without exposing provider details", async () => {
+    const fingerprint = "3344556677889900";
+    await test.telemetry.batch([
+      test.telemetry.prepare(`INSERT INTO log_issues (fingerprint, event, message, level, first_seen, last_seen, count, status)
+        VALUES (?, 'escrow_sync_failed', '', 'error', ?, ?, 1, 'open')`).bind(fingerprint, NOW, NOW),
+      test.telemetry.prepare(`INSERT INTO logs (id, fingerprint, level, source, event, created_at, message, detail, user_id)
+        VALUES ('escrow', ?, 'error', 'server', 'escrow_sync_failed', ?, 'unavailable', ?, 'test-user')`)
+        .bind(fingerprint, NOW, JSON.stringify({ operationId: "deal_test", private: "secret-provider-detail" })),
+    ]);
+    const result = await readErrorGroup(fingerprint, parseErrorFilters({}), NOW);
+    expect(result).toMatchObject({ state: "ready", data: { samples: [{ paymentUserId: "test-user", paymentOperationId: "deal_test" }] } });
+    expect(JSON.stringify(result)).not.toContain("secret-provider-detail");
   });
 });
