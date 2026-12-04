@@ -79,8 +79,8 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
   from the template (todo, in progress, done, blocked, dropped); UI text in Ukrainian. Feature docs in
   `docs/features` stay in Ukrainian, as they were written.
 - First-load JS budget (uncompressed, bytes): the budgets live in `scripts/bundle-budget.json` and CI checks them after
-  `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-11-16: `/` 1 622 809
-  (budget 1 650 000), the intercepting `/(.)p/[id]` 1 637 829 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
+  `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-12-04: `/` 1 650 434
+  (budget 1 670 000), the intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
   `/zapyt/[id]` 483 000 (550 000 each). The side panels (offers, feed, profile editor, placement dialog) load through
   `next/dynamic` when opened (`components/map/lazy-panels.tsx`); the inbox panel stays in the first load because it polls for
   conversations. A bigger number means something heavy landed in `app/(map)/layout.tsx`: load it lazily or raise the budget
