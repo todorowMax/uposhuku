@@ -4,14 +4,16 @@ on:
   pull_request:
     branches: [development, main]
   push:
-    branches: [development]
+    branches: [development, production]
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
   check:
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,3 +37,53 @@ jobs:
       # маршрути читають змінні під час запиту, а не при збірці.
       - run: npm run build
       - run: npm run budget
+
+  deploy:
+    needs: check
+    # Змінні репозиторію вмикають публікацію окремо для кожної гілки.
+    if: >-
+      github.event_name == 'push' &&
+      ((github.ref == 'refs/heads/development' && vars.AUTO_DEPLOY_DEVELOPMENT == 'true') ||
+       (github.ref == 'refs/heads/production' && vars.AUTO_DEPLOY_PRODUCTION == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.ref_name }}
+    concurrency:
+      group: deploy-uposhuku-${{ github.ref_name }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run cf:build
+      - name: Check release commit
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
+          if [[ "$branch_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping deployment because the branch has moved."
+            exit 0
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+      - name: Migrate D1 and deploy Worker
+        if: steps.release.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the GitHub environment."
+            exit 1
+          fi
+          npm run "db:migrate:$GITHUB_REF_NAME"
+          npm run "db:telemetry:migrate:$GITHUB_REF_NAME"
+          npm run "cf:deploy:$GITHUB_REF_NAME"
