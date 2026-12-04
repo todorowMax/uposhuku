@@ -14,7 +14,7 @@ type Props = {
 };
 
 export const PlacementGrantFields = ({ person, onSaved }: Props) => {
-  const { open, setOpen, tier, setTier, reason, setReason, totp, setTotp, busy, error, setError, ready, save } = usePlacementGrant(person, onSaved);
+  const { open, setOpen, tier, setTier, reason, setReason, totp, setTotp, busy, error, setError, ready, hint, save } = usePlacementGrant(person, onSaved);
   const id = `grant-${person.id}`;
   if (!person.eligible) return null;
   if (!open) {
@@ -46,10 +46,12 @@ export const PlacementGrantFields = ({ person, onSaved }: Props) => {
       <Field label="Код автентифікатора" htmlFor={`${id}-totp`}>
         <Input id={`${id}-totp`} inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(event) => setTotp(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={busy} />
       </Field>
+      {hint && !busy && <p id={`${id}-hint`} className="adm-muted">{hint}</p>}
+      {tier === person.grantTier && <p className="adm-muted">Цей рівень уже видано: оберіть інший, щоб змінити.</p>}
       {error && <p role="alert" className="auth-error">{error}</p>}
       {busy && <p role="status" className="adm-muted">Зберігаємо розміщення…</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="w-auto px-4" disabled={!ready || person.missing.length > 0 || tier === person.grantTier}>Зберегти</Button>
+        <Button type="submit" className="w-auto px-4" aria-describedby={hint ? `${id}-hint` : undefined} disabled={!ready || person.missing.length > 0 || tier === person.grantTier}>Зберегти</Button>
         {person.grantTier && <Button type="button" variant="secondary" className="w-auto px-4" disabled={!ready} onClick={() => void save(null)}>Відкликати рівень</Button>}
         <Button type="button" variant="quiet" className="w-auto px-4" disabled={busy} onClick={() => { setOpen(false); setTotp(""); setError(""); }}>Скасувати</Button>
       </div>

@@ -13,6 +13,7 @@ export const usePlacementGrant = (person: AdminPlacementPerson, onSaved: () => v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ready = reason.trim().length >= DECISION_COMMENT_MIN && /^\d{6}$/.test(totp) && !busy;
+  const hint = !totp && reason.trim().length < DECISION_COMMENT_MIN ? `Щоб зберегти: причина від ${DECISION_COMMENT_MIN} символів і код автентифікатора з 6 цифр.` : reason.trim().length < DECISION_COMMENT_MIN ? `Причина має містити від ${DECISION_COMMENT_MIN} символів.` : !/^\d{6}$/.test(totp) ? "Код автентифікатора: 6 цифр." : "";
   const save = async (value: number | null) => {
     if (!ready) return;
     setError("");
@@ -30,5 +31,5 @@ export const usePlacementGrant = (person: AdminPlacementPerson, onSaved: () => v
     }
   };
 
-  return { open, setOpen, tier, setTier, reason, setReason, totp, setTotp, busy, error, setError, ready, save };
+  return { open, setOpen, tier, setTier, reason, setReason, totp, setTotp, busy, error, setError, ready, hint, save };
 };
