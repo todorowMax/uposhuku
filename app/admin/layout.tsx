@@ -3,8 +3,8 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getAdmin } from "@/lib/server/admin";
+import { notFound, redirect } from "next/navigation";
+import { getAdmin, getAdminIdentity, isAdminOwner } from "@/lib/server/admin";
 
 export const metadata: Metadata = {
   title: "Модерація · Findlyfy",
@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await getAdmin();
-  if (!admin) notFound();
+  if (!admin) {
+    if (await getAdminIdentity()) redirect("/admin-verify");
+    notFound();
+  }
   return (
     <div className="adm-page">
       <header className="adm-bar flex-wrap">
@@ -26,6 +29,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <span className="adm-who" title={admin.email}>
             {admin.email}
           </span>
+          {isAdminOwner(admin) && <Link href="/admin/access" className="adm-bar-link">Адміністратори</Link>}
+          <Link href="/admin/security" className="adm-bar-link">Моя безпека</Link>
           <Link href="/admin/team" className="adm-bar-link">
             Профілі команди
           </Link>

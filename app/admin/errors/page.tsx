@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { errorFilterLabel, errorJournalHref, parseErrorFilters } from "@/lib/telemetry/error-filters";
 import type { ErrorFiltersTypes } from "@/lib/telemetry/error-filters";
 import { ERROR_GROUP_LIMIT, listErrorGroups } from "@/lib/telemetry/error-journal";
@@ -14,7 +13,7 @@ export const metadata: Metadata = { title: "Журнал помилок · Findl
 const NUMBER = new Intl.NumberFormat("uk-UA");
 
 const AdminErrorsPage = async ({ searchParams }: { searchParams: Promise<ErrorFiltersTypes.Params> }) => {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const filters = parseErrorFilters(await searchParams);
   const result = await listErrorGroups(filters);
 

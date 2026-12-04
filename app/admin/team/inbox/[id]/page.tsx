@@ -5,7 +5,7 @@ import { TeamRefreshButton } from "@/components/admin/team-chat/team-refresh-but
 import { TeamReplyForm } from "@/components/admin/team-chat/team-reply-form";
 import { DELETED_NAME } from "@/lib/account/deletion";
 import { encodeCursor, parseCursor } from "@/lib/chat/cursor";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listMessagesPage } from "@/lib/server/chat-repo";
 import { getTeamThread, listTeamMessageActors } from "@/lib/server/team-chat-repo";
 
@@ -15,7 +15,7 @@ interface TeamThreadPageProps {
 }
 
 export default async function TeamThreadPage({ params, searchParams }: TeamThreadPageProps) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const thread = await getTeamThread(id);
   if (!thread) notFound();

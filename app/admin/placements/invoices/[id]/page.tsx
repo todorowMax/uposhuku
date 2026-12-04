@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { PlacementRecoveryForm } from "@/components/admin/placement-recovery-form";
 import { formatMoney, formatStamp } from "@/lib/admin/format";
 import { adminUserHref } from "@/lib/admin/users";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { isPlacementReserveId } from "@/lib/server/placement-invoice-recovery";
 import { readPlacementInvoiceRecovery } from "@/lib/server/placement-invoice-recovery-repo";
 
@@ -22,7 +22,7 @@ const STATUS: Record<string, string> = {
 };
 
 const PlacementInvoicePage = async ({ params }: { params: Promise<{ id: string }> }) => {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const { id } = await params;
   if (!isPlacementReserveId(id)) notFound();
   const recovery = await readPlacementInvoiceRecovery(id);

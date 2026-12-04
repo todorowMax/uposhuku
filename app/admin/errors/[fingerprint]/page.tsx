@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { getAdminUser } from "@/lib/server/admin-users";
 import { errorFilterLabel, errorJournalHref, parseErrorFilters } from "@/lib/telemetry/error-filters";
 import type { ErrorFiltersTypes } from "@/lib/telemetry/error-filters";
@@ -21,7 +21,7 @@ namespace ErrorGroupPageTypes {
 }
 
 const AdminErrorGroupPage = async ({ params, searchParams }: ErrorGroupPageTypes.Props) => {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const { fingerprint } = await params;
   if (!/^[a-f0-9]{16}$/.test(fingerprint)) notFound();
   const filters = parseErrorFilters(await searchParams);

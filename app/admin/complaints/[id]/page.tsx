@@ -11,12 +11,12 @@ import { DealSummary, PartyCard } from "@/components/admin/dispute-blocks";
 import { ArrowLeft } from "@/components/icons";
 import { DEAL_STATE, METHOD_LABEL } from "@/lib/admin/format";
 import { COMPLAINT_NOTE } from "@/lib/deals/complaints";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { complaintView, getDisputeCard } from "@/lib/server/admin-repo";
 import { getComplaint } from "@/lib/server/complaint-repo";
 
 export default async function ComplaintPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const stored = await getComplaint((await params).id);
   const card = stored ? await getDisputeCard(stored.dealId) : null;
   if (!stored || !card) notFound();

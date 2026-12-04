@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { TeamProfileForm } from "@/components/admin/team-profile-form";
 import { MANAGED_LIMIT } from "@/lib/profile/managed";
 import { TIER_NAMES } from "@/lib/placement/tiers";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { getManagedPerformer, listManagedPerformers } from "@/lib/server/managed-performer-repo";
 
 type Props = { searchParams: Promise<{ edit?: string; saved?: string }> };
 
 const AdminTeamPage = async ({ searchParams }: Props) => {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const { edit, saved } = await searchParams;
   const [people, selected] = await Promise.all([listManagedPerformers(), edit ? getManagedPerformer(edit) : null]);
   if (edit && !selected) notFound();

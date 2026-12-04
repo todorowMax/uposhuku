@@ -33,6 +33,9 @@
 import { revokePlacementFor } from "./placement-grant-state";
 import { and, eq, inArray, notExists, or, sql } from "drizzle-orm";
 import {
+  adminFactors,
+  adminInvites,
+  adminVerifiedSessions,
   adminTotpState,
   authAttempts,
   channelPosts,
@@ -245,6 +248,9 @@ export const deleteAccount = async (userId: string, now = Date.now()): Promise<D
     db.delete(walletChallenges).where(eq(walletChallenges.userId, userId)),
     db.delete(dealReleaseCodes).where(eq(dealReleaseCodes.userId, userId)),
     db.delete(adminTotpState).where(eq(adminTotpState.userId, userId)),
+    db.delete(adminFactors).where(eq(adminFactors.userId, userId)),
+    db.delete(adminVerifiedSessions).where(eq(adminVerifiedSessions.userId, userId)),
+    db.delete(adminInvites).where(eq(adminInvites.email, user.email.trim().toLowerCase())),
     db.delete(telegramLinks).where(eq(telegramLinks.userId, userId)),
     db.delete(telegramLinkTokens).where(eq(telegramLinkTokens.userId, userId)),
     db.delete(notificationPreferences).where(eq(notificationPreferences.userId, userId)),

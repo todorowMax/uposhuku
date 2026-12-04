@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { AdminUsersList } from "@/components/admin/users/admin-users-list";
 import { formatMoney } from "@/lib/admin/format";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { getAdminStats } from "@/lib/server/admin-stats";
 import { listAdminUsers } from "@/lib/server/admin-users";
 
@@ -11,7 +10,7 @@ export const metadata: Metadata = { title: "Статистика · Findlyfy" };
 const count = new Intl.NumberFormat("uk-UA");
 
 const AdminStatsPage = async () => {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const [{ accounts, published, placements, fees, team, teamChats }, initialPage] = await Promise.all([getAdminStats(), listAdminUsers(null)]);
   return (
     <>

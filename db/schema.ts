@@ -604,3 +604,5 @@ export * from "./schema-payments";
 // Згоди з правовими документами: теж окремо.
 export * from "./schema-legal";
 export * from "./schema-telegram-support";
+
+export * from "./schema-admin-access";

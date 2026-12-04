@@ -1,10 +1,9 @@
 // /admin: черга спорів по угодах. Відкриті зверху свіжими, нижче вкладка розглянутих.
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { DECISION_LABEL, type DisputeRow } from "@/lib/admin/types";
 import { formatMoney, formatStamp, holdLeft, METHOD_LABEL, openFor } from "@/lib/admin/format";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listDisputes, openComplaintItems, openFeeDisputeItems } from "@/lib/server/admin-repo";
 import { ComplaintList } from "@/components/admin/complaint-list";
 import { FeeDebtorList } from "@/components/admin/fee-debtor-list";
@@ -12,7 +11,7 @@ import { FeeDisputeList } from "@/components/admin/fee-dispute-list";
 import { listFeeDebtors } from "@/lib/server/fee-debtors";
 
 export default async function AdminDisputesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const requested = (await searchParams).tab;
   const tab = requested === "resolved" || requested === "complaints" || requested === "fees" ? requested : "open";
   const { open, resolved } = await listDisputes();

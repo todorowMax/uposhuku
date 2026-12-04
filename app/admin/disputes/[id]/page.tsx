@@ -11,11 +11,11 @@ import { DealTimelineView } from "@/components/admin/deal-timeline-view";
 import { DealSummary, DecisionLog, PartyCard } from "@/components/admin/dispute-blocks";
 import { ArrowLeft } from "@/components/icons";
 import { DEAL_STATE, formatStamp, holdLeft, METHOD_LABEL, openFor } from "@/lib/admin/format";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { getDisputeCard } from "@/lib/server/admin-repo";
 
 export default async function DisputePage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const card = await getDisputeCard((await params).id);
   if (!card) notFound();
   const { deal } = card;

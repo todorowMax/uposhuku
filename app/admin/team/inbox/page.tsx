@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { TeamRefreshButton } from "@/components/admin/team-chat/team-refresh-button";
 import { DELETED_NAME } from "@/lib/account/deletion";
 import { formatStamp } from "@/lib/admin/format";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listTeamChatProfiles, listTeamThreads } from "@/lib/server/team-chat-repo";
 
 const inboxUrl = (userId: string | null, page = 1) => {
@@ -18,7 +18,7 @@ interface InboxPageProps {
 }
 
 export default async function TeamInboxPage({ searchParams }: InboxPageProps) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const params = await searchParams;
   const userId = typeof params.userId === "string" ? params.userId : null;
   const rawPage = Number(params.page);

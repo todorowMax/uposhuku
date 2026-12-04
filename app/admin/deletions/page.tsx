@@ -1,12 +1,11 @@
 // /admin/deletions: журнал видалень акаунтів. Лише номер і час, без пошти й імені (рядок користувача лишається «могилою»).
 
-import { notFound } from "next/navigation";
 import { formatStamp } from "@/lib/admin/format";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listDeletions } from "@/lib/server/account-retention";
 
 export default async function AdminDeletionsPage() {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const { total, items } = await listDeletions();
   return (
     <>

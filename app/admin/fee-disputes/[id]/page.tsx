@@ -12,14 +12,14 @@ import { ArrowLeft } from "@/components/icons";
 import { DEAL_STATE, formatMoney, formatStamp, METHOD_LABEL } from "@/lib/admin/format";
 import { FEE_DECISION_LABEL } from "@/lib/admin/types";
 import { formatKop } from "@/lib/deals/price";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { feeDisputeView, getDisputeCard } from "@/lib/server/admin-repo";
 import { getFeeDispute } from "@/lib/server/fee-dispute-repo";
 
 const SIDE = { customer: "Замовник («Я не платив(ла)»)", performer: "Виконавець («Грошей не отримано»)" } as const;
 
 export default async function FeeDisputePage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const stored = await getFeeDispute((await params).id);
   const card = stored ? await getDisputeCard(stored.dealId) : null;
   if (!stored || !card) notFound();

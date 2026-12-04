@@ -262,3 +262,15 @@ export const requireApiUser = async (): Promise<SessionUser> => {
   if (!user) throw new AuthError(401, "Потрібен вхід", "Підтвердьте пошту, щоб продовжити.");
   return user;
 };
+
+/** Ідентифікатор вже перевіреної серверної сесії; викликати лише після getSessionUser(). */
+export const getSessionId = async (): Promise<string | null> => {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secret());
+    return payload.jti ?? null;
+  } catch {
+    return null;
+  }
+};

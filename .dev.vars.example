@@ -128,3 +128,6 @@ SITE_URL=
 # Індексація пошуковиками: відкрита лише коли DEPLOY_ENV=production і SEO_INDEXING=on. Інакше robots Disallow, meta robots
 # і X-Robots-Tag noindex. Типово закрито всюди; на dev і локально значення нічого не міняє. Перемикач: lib/seo/indexing.ts.
 SEO_INDEXING=
+
+# Base64, 32 random bytes; separate for each environment. Required for personal admin TOTP.
+ADMIN_FACTOR_KEY=

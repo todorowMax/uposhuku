@@ -38,12 +38,18 @@ export const claimTotpCounter = async (adminId: string, counter: number, now: nu
 /** Перевірка другого фактора перед грошовим рішенням. Кожна спроба рахується: код не підібрати перебором. */
 export const checkSecondFactor = async (input: { adminId: string; code: unknown; now?: number }): Promise<FactorResult> => {
   const { adminId, code, now = Date.now() } = input;
+  const { hasPersonalFactor, checkPersonalFactor } = await import("./admin-factor");
+  const personalPresent = await hasPersonalFactor(adminId);
   const secret = readVar("ADMIN_TOTP_SECRET");
-  if (!secret) {
+  if (!personalPresent && !secret) {
     return isProduction() ? { ok: false, status: 403, title: "Грошові рішення вимкнені", detail: "Не задано ADMIN_TOTP_SECRET: без другого фактора рішення з грошима недоступні." } : { ok: true };
   }
   if (await overLimit("adminTotp", adminId, now)) return { ok: false, status: 429, title: "Забагато спроб", detail: "Забагато спроб коду. Зачекайте кілька хвилин." };
-  const counter = await matchTotp({ secret, code, now });
+  if (personalPresent) {
+    const personal = await checkPersonalFactor(adminId, code, now);
+    return typeof personal === "string" ? { ok: true } : { ok: false, status: 403, title: "Потрібен код другого фактора", detail: "Введіть новий 6-значний код з автентифікатора." };
+  }
+  const counter = await matchTotp({ secret: secret!, code, now });
   if (counter === null) return { ok: false, status: 403, title: "Потрібен код другого фактора", detail: "Введіть поточний 6-значний код з автентифікатора." };
   if (!(await claimTotpCounter(adminId, counter, now))) return { ok: false, status: 403, title: "Код уже використано", detail: "Цей код уже приймали. Дочекайтеся наступного коду з автентифікатора." };
   return { ok: true };

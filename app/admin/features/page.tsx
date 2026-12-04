@@ -1,16 +1,15 @@
 // /admin/features: прапорці функцій. Режим (вимкнено, за списком, всім) і список пошт для кожної. Зміна грошових і
 // крипто-прапорців потребує коду TOTP.
 
-import { notFound } from "next/navigation";
 import { FeatureForm } from "@/components/admin/feature-form";
 import { FEATURE_LABEL, isMoneyFeature } from "@/lib/features/flags";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listFeatureSettings } from "@/lib/server/features";
 
 const SOURCE = { db: "задано в адмінці", env: "зі змінної середовища", default: "типово" } as const;
 
 export default async function AdminFeaturesPage() {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const features = await listFeatureSettings();
   return (
     <>

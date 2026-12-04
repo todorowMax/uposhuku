@@ -1,17 +1,16 @@
 // /admin/payouts: заявки виконавців на виплати безпечної угоди. Кнопка «Перевірити в банку» звіряє ІПН зі списком
 // отримувачів розщеплення й вмикає виплати; «Відхилити» і «Відключити» ставлять `rejected` з причиною. Самого ІПН на екрані немає, лише маска.
 
-import { notFound } from "next/navigation";
 import { PayoutRejectForm } from "@/components/admin/payout-reject-form";
 import { PayoutVerifyButton } from "@/components/admin/payout-verify-button";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listPayoutApplications } from "@/lib/server/payout-repo";
 
 const STATUS = { pending: "Чекає перевірки", active: "Підключено", rejected: "Відхилено" } as const;
 const WHEN = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Kyiv" });
 
 export default async function AdminPayoutsPage() {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const applications = await listPayoutApplications();
   return (
     <>

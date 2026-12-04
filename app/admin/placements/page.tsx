@@ -1,13 +1,13 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { PlacementRecoveryList } from "@/components/admin/placement-recovery-list";
 import { PlacementPeople } from "@/components/admin/placement-people";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { listPlacementPeople } from "@/lib/server/admin-placement-repo";
 import { isPlacementReserveId } from "@/lib/server/placement-invoice-recovery";
 import { listPlacementInvoiceReserves, readPlacementInvoiceRecovery } from "@/lib/server/placement-invoice-recovery-repo";
 
 export default async function AdminPlacementsPage({ searchParams }: { searchParams: Promise<{ reserve?: string | string[] }> }) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const { reserve } = await searchParams;
   const reference = typeof reserve === "string" ? reserve.trim().toLowerCase() : "";
   if (isPlacementReserveId(reference) && await readPlacementInvoiceRecovery(reference)) {

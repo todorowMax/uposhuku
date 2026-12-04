@@ -6,12 +6,12 @@ import { FeeAdjustForm } from "@/components/admin/fee-adjust-form";
 import { ArrowLeft } from "@/components/icons";
 import { formatKop } from "@/lib/deals/price";
 import { dueText, entryDateText, entryTitle, kindLabel, signedKop } from "@/lib/fees/view";
-import { getAdmin } from "@/lib/server/admin";
+import { requireAdminPage } from "@/lib/server/admin-page";
 import { feeDebtOf } from "@/lib/server/fee-debtors";
 import { feeAccount } from "@/lib/server/fee-repo";
 
 export default async function FeeDebtorPage({ params }: { params: Promise<{ userId: string }> }) {
-  if (!(await getAdmin())) notFound();
+  await requireAdminPage();
   const { userId } = await params;
   const { entries } = await feeAccount(userId);
   if (entries.length === 0) notFound();
