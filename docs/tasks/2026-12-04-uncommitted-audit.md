@@ -27,7 +27,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Платежи: `app/api/requisites/route.ts`, `components/deals/*`, `components/requisites/*`, `lib/deals/*`, `docs/features/deals-payments.md`, 2 теста | Wisetag в реквизитах и сделке; QR НБУ по постанове № 97 (UTF-8, `\n` в конце, проверка символов и длины), текст при отказе QR | Код, юнит-тесты и typecheck зелёные; Wisetag под флагом `foreign_links` на сервере, QR под флагом `nbu_qr` | Форма реквизитов и экран сделки в браузере (375 px и desktop) не проверены; Privat24 не проверен (Monobank проверен владельцем) | Деньги: форма сохраняет новый вид реквизитов. Старые реквизиты с одной ссылкой остаются чинными | done: закоммичено |
 | 2 | SEO, описание: `lib/seo/json-ld.ts` | `description` у Organization и WebSite | Тесты зелёные | Google Rich Results на новой версии не прогнан | Низкий | done: закоммичено |
-| 3 | SEO, удержано: `app/(site)/pro-servis/page.tsx`, `public/llms.txt` | Страница «Про сервіс» отвечает 404 через `LANDING_PUBLISHED = false`; `llms.txt` ссылается на неё | Код собирается | Нет явного решения владельца, что страница скрыта навсегда; `llms.txt` ведёт на 404; в `AGENTS.md` у страницы есть бюджет и описание как у рабочей | Выложенная 404 вместо страницы, ссылка в `llms.txt` на несуществующий адрес | blocked: вопрос 1 |
+| 3 | SEO: `app/(site)/pro-servis/page.tsx`, `public/llms.txt` | Страница отвечает 404 (решение владельца 04.12: оставить), из `llms.txt` ссылка убрана | Код собирается | Низкий | done: закоммичено |
 | 4 | Фон: `app/not-found.module.css`, `app/styles/space-backdrop.css`, `components/maplibre/maplibre-scene.tsx`, удалены `sky*`, `horizon-*`, задача фона, новый `starfield-findlyfy.webp` | Откат к простому звёздному фону без векторного горизонта и без `antialias` на главной | Владелец одобрил как есть; lint, typecheck и бюджет-тесты зелёные | `npm run budget` не гонял; вид на dev не смотрел | Удаление файлов видно только в git (восстановимы из 0a45a87); документ задачи фона удалён вместе с описанием откаченного решения | done: закоммичено |
 | 5 | Потолок: `package.json` | `lint:ci` 384 → 389 | ESLint сейчас 385 | Потолок можно снизить до 385 | Низкий | done: закоммичено как есть (389) |
 | 6 | Автодеплой: `.github/workflows/ci.yml`, `docs/tasks/2026-12-03-auto-deploy.md` | Job `deploy` после проверок, ветка `production`, миграции D1 и деплой | Черновик, YAML разобран | Нет ветки `production` и секретов GitHub; workflow не запускался; `AGENTS.md` пока говорит «CI не деплоит»; `queue: max` в concurrency не сверен с документацией GitHub | Выкладка в прод по push, если включить переменные; ошибочный синтаксис ломает CI целиком | blocked: вопрос 2 |
@@ -37,7 +37,7 @@
 
 ## Вопросы владельцу
 
-1. Страница «Про сервіс»: оставить 404 (тогда убрать её из `llms.txt` и `AGENTS.md`) или вернуть? Пока `pro-servis/page.tsx` и `llms.txt` не коммитятся.
+1. Страница «Про сервіс»: решено оставить 404.
 2. Автодеплой: нужна ветка `production` и секреты `CLOUDFLARE_API_TOKEN` и `CLOUDFLARE_ACCOUNT_ID` в окружениях GitHub; согласовать, затем проверить workflow. До этого `ci.yml` не коммитится.
 3. Задача avatar-save: закрыть как done по b6b44d1 или оставить?
 

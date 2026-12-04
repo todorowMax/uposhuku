@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/seo/json-ld";
 import { pageLinkClass } from "@/components/site-page/site-shell";
 import { aboutPageJsonLd } from "@/lib/seo/json-ld";
@@ -10,6 +11,7 @@ import { siteUrl } from "@/lib/server/env";
 const TITLE = "Про Findlyfy — виконавці й задачі на карті України";
 const DESCRIPTION = "Опишіть, що потрібно перевірити, виправити чи налаштувати. На Findlyfy виконавці можуть відгукнутися на вашу задачу.";
 const PATH = "/pro-servis";
+const LANDING_PUBLISHED: boolean = false;
 const SOCIAL_IMAGE = { url: "/og-findlyfy-v2.png", width: 1200, height: 630, alt: "Findlyfy" };
 
 // Адреса для JSON-LD відома воркеру під час запиту.
@@ -71,7 +73,7 @@ const LandingMap = () => (
   </figure>
 );
 
-const LandingPage = () => (
+const LandingContent = () => (
   <div className="min-h-dvh bg-brand-ink text-ink">
     <JsonLd data={aboutPageJsonLd({ site: siteUrl(), path: PATH, name: TITLE, description: DESCRIPTION })} />
     <a href="#main" className="skip-link">Перейти до змісту</a>
@@ -152,4 +154,8 @@ const LandingPage = () => (
   </div>
 );
 
-export default LandingPage;
+// Сторінку збережено для подальшої роботи, але до її готовності вона недоступна.
+export default function LandingPage() {
+  if (!LANDING_PUBLISHED) notFound();
+  return <LandingContent />;
+}
