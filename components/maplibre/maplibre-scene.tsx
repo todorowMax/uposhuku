@@ -570,8 +570,6 @@ export default function MapLibreScene() {
       maxZoom: MAX_ZOOM,
       maxPitch: 65,
       attributionControl: { compact: true },
-      // Без згладжування край глобуса на горизонті виходить сходинками.
-      canvasContextAttributes: { antialias: true },
       // У проєкції глобуса maxBounds не діє, тож межі задаємо самі.
       transformConstrain: (lngLat, zoom) => {
         const home = homeRef.current;

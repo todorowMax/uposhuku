@@ -34,6 +34,9 @@ export const OPERATOR = {
  */
 export const CONTACT_EMAIL = "hello@findlyfy.com";
 
+/** Відкрита група спільноти в Telegram: тут пишуть питання й пропозиції. */
+export const TELEGRAM_GROUP_URL = "https://t.me/findlyfy";
+
 /** Телефон Оператора для реквізитів оферти безпечної угоди (вимога банку до договору). */
 export const CONTACT_PHONE = "+34 656 940 473";
 

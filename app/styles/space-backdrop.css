@@ -1,6 +1,6 @@
 /* Зоряне тло спільне для головної карти й 404. */
 .space-surface {
-  background: var(--deep) url("/map/sky.svg") center / cover no-repeat;
+  background: var(--deep) url("/map/starfield-findlyfy.webp") center / cover no-repeat;
 }
 
 .space-bg {

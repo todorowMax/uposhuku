@@ -15,31 +15,15 @@
   position: absolute;
   --globe-top: max(10rem, 23svh);
 
-  /* Кадр 1400×930: коробка тримає його пропорції, щоб маска й свічення збігалися з краєм. */
-  inset-block-start: var(--globe-top);
+  /* На широкому екрані нижній край проходить під прозорими кутами кадру. */
+  inset-block: min(var(--globe-top), calc(100% - 16vw)) 0;
   inset-inline-start: 50%;
-  width: max(100%, 42rem, calc((100svh - var(--globe-top)) * 1.505));
-  aspect-ratio: 1400 / 930;
+  width: max(100%, 42rem);
   translate: -50% 0;
-}
-
-/* Планета: край задає векторна маска, а не пікселі знімка, тож горизонт гладкий. */
-.globe::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/map/not-found-globe.webp") center / 100% 100% no-repeat;
-  mask: url("/map/horizon-mask.svg") center / 100% 100% no-repeat;
-}
-
-/* Атмосфера: вузьке світле кільце по краю й м'яке сяйво назовні. */
-.globe::before {
-  content: "";
-  position: absolute;
-  inset-block-start: -12.04%;
-  inset-inline: 0;
-  height: 112.04%;
-  background: url("/map/horizon-glow.svg") center / 100% 100% no-repeat;
+  background: url("/map/not-found-globe.webp") center top / cover no-repeat;
+  filter:
+    drop-shadow(0 -0.15rem 0.35rem color-mix(in srgb, var(--hover-blue) 70%, transparent))
+    drop-shadow(0 -0.45rem 1.05rem color-mix(in srgb, var(--wave) 53%, transparent));
 }
 
 @media (width >= 48rem) {
@@ -50,7 +34,7 @@
 
   .globe {
     --globe-top: max(15rem, 29svh);
-    width: max(100%, 60rem, calc((100svh - var(--globe-top)) * 1.505));
+    width: max(100%, 60rem);
   }
 }
 

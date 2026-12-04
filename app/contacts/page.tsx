@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalDetails, LegalPage } from "@/components/legal/legal-page";
-import { CONTACT_EMAIL, OPERATOR, UPDATED } from "@/lib/legal/config";
+import { CONTACT_EMAIL, OPERATOR, TELEGRAM_GROUP_URL, UPDATED } from "@/lib/legal/config";
 import { botLink, telegramConfig, telegramSupportConfig } from "@/lib/telegram/config";
 
 export const metadata: Metadata = {
@@ -25,6 +25,15 @@ const ContactsPage = () => {
         <p>
           <a href={`mailto:${CONTACT_EMAIL}`} className="legal-link">
             {CONTACT_EMAIL}
+          </a>
+        </p>
+      </section>
+      <section className="legal-section">
+        <h2>Спільнота в Telegram</h2>
+        <p>
+          Група відкрита для всіх: пишіть питання, ідеї й що не працює.{" "}
+          <a href={TELEGRAM_GROUP_URL} className="legal-link" target="_blank" rel="noopener noreferrer">
+            Долучитися до групи
           </a>
         </p>
       </section>
