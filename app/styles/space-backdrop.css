@@ -1,12 +1,6 @@
-/* Зоряне тло спільне для головної карти й 404 (FLUX 3, затемнене: tmp рецепт у docs/tasks/2026-12-04-space-background.md). */
+/* Зоряне тло спільне для головної карти й 404. */
 .space-surface {
-  background: var(--deep) image-set(url("/map/sky.avif") type("image/avif"), url("/map/sky.webp") type("image/webp")) center / cover no-repeat;
-}
-
-@media (width >= 70rem) {
-  .space-surface {
-    background-image: image-set(url("/map/sky-large.avif") type("image/avif"), url("/map/sky-large.webp") type("image/webp"));
-  }
+  background: var(--deep) url("/map/starfield-findlyfy.webp") center / cover no-repeat;
 }
 
 .space-bg {
