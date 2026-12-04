@@ -1,4 +1,4 @@
-import { parseAdminUsersCursor } from "@/lib/admin/users";
+import { isUserFilter, parseAdminUsersCursor } from "@/lib/admin/users";
 import { problem } from "@/lib/api/problem";
 import { getAdmin } from "@/lib/server/admin";
 import { listAdminUsers } from "@/lib/server/admin-users";
@@ -17,7 +17,10 @@ export const GET = async (request: Request) => {
     const raw = new URL(request.url).searchParams.get("before");
     const before = raw === null ? null : parseAdminUsersCursor(raw);
     if (raw !== null && !before) return privateProblem(400, "Некоректний курсор");
-    return Response.json(await listAdminUsers(before), { headers: NO_STORE });
+    const filter = new URL(request.url).searchParams.get("status") ?? "all";
+    if (!isUserFilter(filter)) return privateProblem(400, "Некоректний фільтр");
+    const q = (new URL(request.url).searchParams.get("q") ?? "").slice(0, 80);
+    return Response.json(await listAdminUsers(before, { filter, q }), { headers: NO_STORE });
   } catch {
     return privateProblem(500, "Не вдалося завантажити користувачів");
   }

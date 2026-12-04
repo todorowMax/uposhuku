@@ -37,5 +37,5 @@ it("повертає наступну сторінку без кешування
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(await response.json()).toEqual({ items: [], next: null });
-  expect(listAdminUsers).toHaveBeenCalledExactlyOnceWith({ at: 123, id: "user-old" });
+  expect(listAdminUsers).toHaveBeenCalledExactlyOnceWith({ at: 123, id: "user-old" }, { filter: "all", q: "" });
 });

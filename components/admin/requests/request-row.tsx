@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge, type BadgeTypes } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
+import { HideReasonPanel } from "@/components/admin/hide-reason-panel";
 import { TableCell, TableHeaderCell, TableRow } from "@/components/ui/table";
 import { formatDay } from "@/lib/admin/format";
-import { HIDE_REASON_MAX, REQUEST_STATE_LABEL, type AdminRequestsTypes } from "@/lib/admin/requests";
+import { REQUEST_STATE_LABEL, type AdminRequestsTypes } from "@/lib/admin/requests";
 import { adminUserHref, adminUserName } from "@/lib/admin/users";
 
 export namespace RequestRowTypes {
@@ -22,16 +22,13 @@ const TONE: Record<AdminRequestsTypes.State, BadgeTypes.Tone> = { open: "ok", cl
 
 export const RequestRow = ({ row, busy, onModerate }: RequestRowTypes.Props) => {
   const [asking, setAsking] = useState(false);
-  const [reason, setReason] = useState("");
   const createdAt = new Date(row.createdAt).toISOString();
   const hidden = row.state === "hidden";
-  const valid = reason.trim().length >= 3;
 
-  const confirmHide = async () => {
-    if (await onModerate({ action: "hide", reason: reason.trim() })) {
-      setAsking(false);
-      setReason("");
-    }
+  const confirmHide = async (reason: string) => {
+    const done = await onModerate({ action: "hide", reason });
+    if (done) setAsking(false);
+    return done;
   };
 
   return (
@@ -60,13 +57,8 @@ export const RequestRow = ({ row, busy, onModerate }: RequestRowTypes.Props) => 
       {asking && (
         <TableRow>
           <TableCell colSpan={6} className="pb-4">
-            <label htmlFor={`hide-${row.id}`} className="adm-muted block">Причина приховування (її бачать лише адміністратори)</label>
-            <Textarea id={`hide-${row.id}`} rows={2} maxLength={HIDE_REASON_MAX} value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1" />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button aria-disabled={!valid || busy} onClick={() => void (valid && !busy && confirmHide())}>Сховати запит</Button>
-              <Button variant="secondary" onClick={() => setAsking(false)}>Скасувати</Button>
-            </div>
-            <p className="adm-muted mt-2">Запит закриється: зникне зі стрічки, карти, каталогу й каналу, автор його не відновить. Повернути можна кнопкою «Повернути».</p>
+            <HideReasonPanel id={row.id} busy={busy} submitLabel="Сховати запит" onSubmit={confirmHide} onCancel={() => setAsking(false)}
+              note="Запит закриється: зникне зі стрічки, карти, каталогу й каналу, автор його не відновить. Повернути можна кнопкою «Повернути»." />
           </TableCell>
         </TableRow>
       )}

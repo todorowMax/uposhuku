@@ -326,6 +326,8 @@ export const mapRemovals = sqliteTable(
     createdAt: integer("created_at").notNull(),
     liftedAt: integer("lifted_at"),
     liftedByEmail: text("lifted_by_email"),
+    /** Приховання без грошей: профіль був опублікований, тож зняття блоку публікує його знову. */
+    restorePublished: integer("restore_published", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [uniqueIndex("map_removals_active_idx").on(table.userId).where(sql`${table.liftedAt} is null`)],
 );

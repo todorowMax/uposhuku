@@ -10,6 +10,7 @@ import { organicUser } from "./admin-stats";
 
 const PAGE_SIZE = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const STATS_DAYS = 30;
 
 const stateExpr = sql<AdminRequestsTypes.State>`case when ${requests.hiddenAt} is not null then 'hidden' when ${requests.status} = 'open' then 'open' when ${requests.closeReason} = 'expired' then 'expired' else 'closed' end`;
 
@@ -47,7 +48,7 @@ export const listAdminRequests = async (input: { before: AdminRequestsTypes.Curs
 
 export const getAdminRequestStats = async (now = Date.now()): Promise<AdminRequestsTypes.Stats> => {
   const db = getDb();
-  const since14 = now - 14 * DAY_MS;
+  const since = now - (STATS_DAYS - 1) * DAY_MS;
   const base = db.select({ state: stateExpr, total: count() }).from(requests)
     .innerJoin(users, eq(users.id, requests.userId))
     .leftJoin(managedPerformers, eq(managedPerformers.userId, users.id))
@@ -62,13 +63,13 @@ export const getAdminRequestStats = async (now = Date.now()): Promise<AdminReque
       .leftJoin(managedPerformers, eq(managedPerformers.userId, users.id)).where(organicUser),
     db.select({ day: sql<string>`date(${requests.createdAt} / 1000, 'unixepoch')`, total: count() }).from(requests)
       .innerJoin(users, eq(users.id, requests.userId)).leftJoin(managedPerformers, eq(managedPerformers.userId, users.id))
-      .where(and(organicUser, sql`${requests.createdAt} >= ${since14}`)).groupBy(sql`date(${requests.createdAt} / 1000, 'unixepoch')`),
+      .where(and(organicUser, sql`${requests.createdAt} >= ${since}`)).groupBy(sql`date(${requests.createdAt} / 1000, 'unixepoch')`),
   ]);
   const counts: Record<AdminRequestsTypes.State, number> = { open: 0, closed: 0, expired: 0, hidden: 0 };
   for (const row of byState) counts[row.state] = row.total;
   const perDay = new Map(daily.map((row) => [row.day, row.total]));
-  const series = Array.from({ length: 14 }, (_, index) => {
-    const day = new Date(now - (13 - index) * DAY_MS).toISOString().slice(0, 10);
+  const series = Array.from({ length: STATS_DAYS }, (_, index) => {
+    const day = new Date(now - (STATS_DAYS - 1 - index) * DAY_MS).toISOString().slice(0, 10);
     return { day, total: perDay.get(day) ?? 0 };
   });
   return {

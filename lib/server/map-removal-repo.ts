@@ -52,6 +52,35 @@ export const removeFromMap = async (input: { userId: string; reason: string; adm
   }
 };
 
-/** Знімає блок. Профіль не публікує й рівень не повертає: людина публікується сама й платить заново. */
-export const liftMapBlock = async (userId: string, adminEmail: string): Promise<boolean> =>
-  (await getDb().update(mapRemovals).set({ liftedAt: Date.now(), liftedByEmail: adminEmail }).where(and(eq(mapRemovals.userId, userId), isNull(mapRemovals.liftedAt))).returning({ id: mapRemovals.id })).length > 0;
+/**
+ * Ховає профіль без грошових наслідків (тестовий, спірний): запис журналу з `refunded = 0` і `published = false` одним
+ * пакетом. Платежі й рівень не чіпаємо. Якщо профіль був опублікований, зняття блоку публікує його знову.
+ */
+export const hideProfile = async (input: { userId: string; reason: string; adminUserId: string; adminEmail: string }): Promise<"ok" | "missing" | "already"> => {
+  const { userId, reason, adminUserId, adminEmail } = input;
+  const db = getDb();
+  const [row] = await db.select({ published: profiles.published }).from(users).leftJoin(profiles, eq(profiles.userId, users.id)).where(eq(users.id, userId)).limit(1);
+  if (!row) return "missing";
+  if (await isMapBlocked(userId)) return "already";
+  const now = Date.now();
+  try {
+    await db.batch([
+      db.insert(mapRemovals).values({ id: `mrm_${crypto.randomUUID().slice(0, 8)}`, userId, reason, refunded: 0, adminUserId, adminEmail, createdAt: now, restorePublished: row.published === true }),
+      db.update(profiles).set({ published: false, updatedAt: now }).where(eq(profiles.userId, userId)),
+    ]);
+    return "ok";
+  } catch (error) {
+    if (await isMapBlocked(userId)) return "already";
+    throw error;
+  }
+};
+
+/** Знімає блок. Профіль після грошового зняття не публікує й рівень не повертає; після простого приховання публікує знову. */
+export const liftMapBlock = async (userId: string, adminEmail: string): Promise<boolean> => {
+  const db = getDb();
+  const [lifted] = await db.update(mapRemovals).set({ liftedAt: Date.now(), liftedByEmail: adminEmail })
+    .where(and(eq(mapRemovals.userId, userId), isNull(mapRemovals.liftedAt))).returning({ restore: mapRemovals.restorePublished });
+  if (!lifted) return false;
+  if (lifted.restore) await db.update(profiles).set({ published: true, updatedAt: Date.now() }).where(eq(profiles.userId, userId));
+  return true;
+};

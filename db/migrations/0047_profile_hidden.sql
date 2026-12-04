@@ -1,0 +1,1 @@
+ALTER TABLE `map_removals` ADD `restore_published` integer DEFAULT false NOT NULL;

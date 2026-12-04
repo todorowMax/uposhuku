@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { formatDay } from "@/lib/admin/format";
-import { adminUserHref, adminUserName } from "@/lib/admin/users";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableHead, TableHeaderCell, TableRow } from "@/components/ui/table";
+import { USER_FILTERS } from "@/lib/admin/users";
 import type { AdminUsersTypes } from "@/lib/admin/users.types";
+import { AdminUserRow } from "./admin-user-row";
 import { useAdminUsers } from "./use-admin-users";
 
 export namespace AdminUsersListTypes {
@@ -12,45 +13,44 @@ export namespace AdminUsersListTypes {
 }
 
 export const AdminUsersList = ({ initialPage }: AdminUsersListTypes.Props) => {
-  const { items, next, state, sentinel, rows, loadMore } = useAdminUsers(initialPage);
-  if (!items.length) return <p className="adm-muted">Поки що акаунтів немає.</p>;
+  const { items, next, state, filter, setFilter, query, setQuery, sentinel, rows, loadMore, moderate, moderating, actionError } = useAdminUsers(initialPage);
 
   return (
     <>
-      <table className="w-full table-fixed border-collapse text-start text-sm">
-        <caption className="sr-only">Акаунти користувачів</caption>
-        <thead className="border-b border-line text-ink-muted">
-          <tr>
-            <th scope="col" className="py-2 pe-2 text-start font-semibold">Акаунт</th>
-            <th scope="col" className="w-1/4 py-2 pe-2 text-start font-semibold wrap-anywhere">Реєстрація</th>
-            <th scope="col" className="w-1/3 py-2 text-start font-semibold sm:w-1/4">Профіль</th>
-          </tr>
-        </thead>
-        <tbody ref={rows}>
-          {items.map((user) => {
-            const registeredAt = new Date(user.registeredAt).toISOString();
-            return (
-              <tr key={user.id} className="border-b border-line last:border-b-0">
-                <th scope="row" className="py-3 pe-2 text-start align-top font-semibold wrap-anywhere">
-                  <Link href={adminUserHref(user.id)} prefetch={false} className="rounded-sm underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ink">
-                    {adminUserName(user.name)}
-                  </Link>
-                </th>
-                <td className="py-3 pe-2 align-top text-ink-muted wrap-anywhere">
-                  <time dateTime={registeredAt}>{formatDay(registeredAt)}</time>
-                </td>
-                <td className="py-3 align-top text-ink-muted wrap-anywhere">{user.published ? "Опубліковано" : "Не опубліковано"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <Input type="search" aria-label="Пошук за іменем чи поштою" placeholder="Пошук: ім'я, пошта" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-56" />
+      <div role="group" aria-label="Фільтр за станом профілю" className="mt-3 flex flex-wrap gap-2">
+        {USER_FILTERS.map((item) => (
+          <Button key={item.value} variant={filter === item.value ? "primary" : "secondary"} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+            {item.label}
+          </Button>
+        ))}
+      </div>
       <div role="status" className="adm-muted mt-3">
         {state === "loading" && "Завантажуємо акаунти…"}
         {state === "error" && "Не вдалося завантажити акаунти. Спробуйте ще раз."}
+        {actionError && `Дія не виконана: ${actionError}`}
       </div>
-      {initialPage.next && (
-        <Button variant="secondary" className="mt-2" aria-disabled={!next || state === "loading"} onClick={() => void loadMore(true)}>
+      {items.length === 0 && state === "idle" ? (
+        <p className="adm-muted mt-2">Акаунтів за цим фільтром немає.</p>
+      ) : (
+        <Table caption="Акаунти користувачів" className="mt-2">
+          <TableHead>
+            <TableRow>
+              <TableHeaderCell>Акаунт</TableHeaderCell>
+              <TableHeaderCell>Реєстрація</TableHeaderCell>
+              <TableHeaderCell>Профіль</TableHeaderCell>
+              <TableHeaderCell className="text-end"><span className="sr-only">Дії</span></TableHeaderCell>
+            </TableRow>
+          </TableHead>
+          <TableBody ref={rows}>
+            {items.map((user) => (
+              <AdminUserRow key={user.id} user={user} busy={moderating === user.id} onModerate={(change) => moderate(user.id, change)} />
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {(next || initialPage.next) && (
+        <Button variant="secondary" className="mt-3" aria-disabled={!next || state === "loading"} onClick={() => void loadMore(true)}>
           {next ? "Показати ще" : "Усі акаунти завантажено"}
         </Button>
       )}

@@ -24,7 +24,7 @@ const TableRow = ({ className, ...props }: React.ComponentProps<"tr">) => (
 );
 
 const TableHeaderCell = ({ className, scope = "col", ...props }: React.ComponentProps<"th">) => (
-  <th data-slot="table-header-cell" scope={scope} className={cn("py-2 pe-3 text-start font-semibold", className)} {...props} />
+  <th data-slot="table-header-cell" scope={scope} className={cn("py-2 pe-3 text-start font-semibold wrap-anywhere", className)} {...props} />
 );
 
 const TableCell = ({ className, ...props }: React.ComponentProps<"td">) => (

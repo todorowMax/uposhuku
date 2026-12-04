@@ -1,6 +1,6 @@
-import { and, count, desc, eq, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import {
-  deals, feeInvoices, managedPerformers, payments, profiles, requests, responses, users,
+  deals, feeInvoices, managedPerformers, mapRemovals, payments, profiles, requests, responses, users,
 } from "@/db/schema";
 import { encodeAdminUsersCursor } from "@/lib/admin/users";
 import type { AdminUsersTypes } from "@/lib/admin/users.types";
@@ -11,12 +11,28 @@ import { performerStatsOf } from "./stats-repo";
 
 const USER_PAGE_SIZE = 30;
 
-export const listAdminUsers = async (before: AdminUsersTypes.Cursor | null): Promise<AdminUsersTypes.Page> => {
-  const rows = await getDb().select({ id: users.id, name: users.displayName, registeredAt: users.createdAt, published: profiles.published })
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+const stateWhere = (filter: AdminUsersTypes.Filter) => {
+  if (filter === "hidden") return sql`${mapRemovals.id} is not null`;
+  if (filter === "published") return and(sql`${mapRemovals.id} is null`, eq(profiles.published, true));
+  if (filter === "unpublished") return and(sql`${mapRemovals.id} is null`, sql`${profiles.published} is not 1`);
+  return undefined;
+};
+
+export const listAdminUsers = async (before: AdminUsersTypes.Cursor | null, query: AdminUsersTypes.Query = { filter: "all", q: "" }): Promise<AdminUsersTypes.Page> => {
+  const term = query.q.trim().slice(0, 80);
+  const pattern = `%${escapeLike(term)}%`;
+  const search = term ? or(sql`${users.displayName} like ${pattern} escape '\\'`, sql`${users.email} like ${pattern} escape '\\'`) : undefined;
+  const rows = await getDb().select({
+    id: users.id, name: users.displayName, registeredAt: users.createdAt, published: profiles.published,
+    hidden: sql<boolean>`${mapRemovals.id} is not null`.mapWith(Boolean), hiddenReason: mapRemovals.reason,
+  })
     .from(users)
     .leftJoin(profiles, eq(profiles.userId, users.id))
     .leftJoin(managedPerformers, eq(managedPerformers.userId, users.id))
-    .where(and(organicActiveUser, before ? sql`(${users.createdAt}, ${users.id}) < (${before.at}, ${before.id})` : undefined))
+    .leftJoin(mapRemovals, and(eq(mapRemovals.userId, users.id), isNull(mapRemovals.liftedAt)))
+    .where(and(organicActiveUser, stateWhere(query.filter), search, before ? sql`(${users.createdAt}, ${users.id}) < (${before.at}, ${before.id})` : undefined))
     .orderBy(desc(users.createdAt), desc(users.id))
     .limit(USER_PAGE_SIZE + 1);
   const items = rows.slice(0, USER_PAGE_SIZE);

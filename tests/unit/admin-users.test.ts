@@ -29,7 +29,7 @@ it("читає старі акаунти без повтору за однако
   const second = await listAdminUsers(parseAdminUsersCursor(first.next ?? ""));
   expect(second.next).toBeNull();
   expect([...first.items, ...second.items].map(({ id }) => id)).toEqual([...[...users].reverse(), "legacy-test"]);
-  expect(first.items[0]).toEqual({ id: "org-32", name: null, registeredAt: createdAt, published: null });
+  expect(first.items[0]).toEqual({ id: "org-32", name: null, registeredAt: createdAt, published: null, hidden: false, hiddenReason: null });
 });
 
 it("розрізняє зараховані оплати за весь час і за 30 днів, виключає демо й команду", async () => {
