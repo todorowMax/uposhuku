@@ -2,7 +2,7 @@
 
 - Created: 2026-12-04
 - Project / repo: uposhuku (Findlyfy)
-- Final status: partly done (код, тесты и проверка в браузере готовы; на dev и prod не выложено)
+- Final status: partly done (в development и на dev выложено; prod и origin только по go владельца)
 
 ## Goal
 
@@ -46,7 +46,8 @@
 | 6 | Тесты (jsdom, мок `getContext`; маршрут) | done | 7 новых тестов; при `return true` вместо `false` в `hasWebGL2` 2 теста падают |
 | 7 | lint, typecheck, test, budget | done | lint 0 errors, typecheck чисто, test 222 файла/2015 зелёные, budget `/` 1 652 791 из 1 670 000 (+2,4 КБ) |
 | 8 | Проверка 375 px/desktop, клавиатура | done | iframe с подменой `getContext('webgl2')`: заглушка видна, canvas нет, панели видны; заметка: клавиатуру проверял по computed outline |
-| 9 | Деплой на dev | todo | |
+| 9 | Деплой на dev | done | версия 00c61d9f; `POST /api/map/unsupported` на dev даёт запись `info` `map_unsupported` `{reason: no-webgl2}` в `logs` (wrangler d1); на dev `/` с подменой `getContext` показывает заглушку |
+| 10 | Влить в `development` (rebase на 38904ff, lint/typecheck/test 223/2016, budget) | done | коммит 3b1df19 |
 
 ## Decisions
 
@@ -59,4 +60,4 @@
 
 ## Not verified
 
-- Реальный iPhone Safari и встроенный браузер Facebook; фактическая запись `map_unsupported` в журнал на dev; реальное нажатие Tab (кольцо фокуса проверено только по CSS-правилу).
+- Реальный iPhone Safari и встроенный браузер Facebook; реальное нажатие Tab (кольцо фокуса проверено только по CSS-правилу).
