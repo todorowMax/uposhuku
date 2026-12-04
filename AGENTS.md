@@ -26,6 +26,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 | Telegram, notifications | `docs/features/telegram.md` | `lib/telegram`, `lib/server/notify*.ts`, `app/api/telegram` |
 | SEO pages (profile, catalog, JSON-LD, sitemap) | `docs/features/seo.md` | `app/(site)`, `app/(map)/@modal`, `lib/seo`, `lib/tags/catalog.ts`, `lib/server/catalog-repo.ts`, `components/profile-page`, `components/catalog-page` |
 | Security (CSP, limits, Turnstile, ids) | `docs/features/security.md` | `lib/security-headers.ts`, `lib/server/rate-limit.ts`, `lib/server/turnstile.ts`, `lib/ids.ts` |
+| Admin access, personal authenticator | `docs/features/security.md` | `lib/server/admin*.ts`, `app/admin/access`, `app/admin/security`, `app/admin-verify`, `app/api/admin-auth`, `db/schema-admin-access.ts` |
 | Feature flags | `docs/features/feature-flags.md` | `lib/features`, `lib/server/features.ts`, `app/admin/features` |
 
 ## Stack
@@ -97,11 +98,13 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
   (`scripts/strip-prod-assets.mjs`); `opennextjs-cloudflare deploy` does not rebuild assets from `public/`, so run
   `npm run cf:build` again before a development deploy.
 - Per-environment variables (escrow cap `CRYPTO_MAX_DEAL_USDT`, safe-deal mode, feature-flag modes, Turnstile keys,
-  `PHONE_HASH_KEY`, `ADMIN_TOTP_SECRET`) are set in `wrangler.jsonc` or as secrets; what each does and the values
+  `PHONE_HASH_KEY`, `ADMIN_TOTP_SECRET`, `ADMIN_FACTOR_KEY`) are set in `wrangler.jsonc` or as secrets; what each does and the values
   per environment: the feature docs in the map above. Variable names with placeholders: `.dev.vars.example`.
 - Індексація й адреса сайту (`lib/seo/indexing.ts`, `lib/server/seo.ts`): сайт відкритий для пошуковиків лише коли `DEPLOY_ENV=production` і змінна `SEO_INDEXING=on`; типово закрито всюди, на dev і локально `on` нічого не відкриває. Від одного перемикача залежать `app/robots.ts` (`Sitemap:` лише коли відкрито), `robots` у `generateMetadata` кореневого layout і заголовок `X-Robots-Tag` у `worker/index.ts` (відкрито: не ставиться, щоб не перекрити `noindex` окремих сторінок, наприклад закритого запиту). `SITE_URL` (прод `https://findlyfy.com`, dev `https://dev.findlyfy.com`, у `wrangler.jsonc`) дає `metadataBase`, canonical і карту сайту; без нього `http://localhost:3031`. Карта сайту бере з бази лише id профілів.
 - `.github/workflows/ci.yml` only checks (lint:ci, deadcode, typecheck, tests, `next build` + `npm run budget`) on pushes to `development` and on
   pull requests to `development` and `main`. It does not deploy. A production branch is not set.
+
+- Admin access: the owner (`ADMIN_EMAILS`) invites administrators by email; invited admins see every section except admin management. Each admin has a personal TOTP, sealed with `ADMIN_FACTOR_KEY` (set per environment before the migration and deploy, never logged, losing it makes factors unreadable). A code is asked at sign-in to the admin host and for money actions. Admin pages use `requireAdminPage()` (redirect to `/admin-verify`), API routes answer 404. Details: `docs/features/security.md`.
 
 ## Styles
 
