@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HideReasonPanel } from "@/components/admin/hide-reason-panel";
 import { Badge, type BadgeTypes } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,12 +22,17 @@ const TONE: Record<AdminUsersTypes.State, BadgeTypes.Tone> = { published: "ok", 
 
 export const AdminUserRow = ({ user, busy, onModerate }: AdminUserRowTypes.Props) => {
   const [asking, setAsking] = useState(false);
+  const action = useRef<HTMLButtonElement>(null);
   const registeredAt = new Date(user.registeredAt).toISOString();
   const state = userState(user);
 
   const confirmHide = async (reason: string) => {
     const done = await onModerate({ action: "hide", reason });
-    if (done) setAsking(false);
+    if (done) {
+      setAsking(false);
+      // Панель причини закрилась разом із кнопкою, що мала фокус: повертаємо його на кнопку дії рядка.
+      requestAnimationFrame(() => action.current?.focus());
+    }
     return done;
   };
 
@@ -44,15 +49,15 @@ export const AdminUserRow = ({ user, busy, onModerate }: AdminUserRowTypes.Props
         <TableCell><Badge tone={TONE[state]}>{USER_STATE_LABEL[state]}</Badge></TableCell>
         <TableCell className="pe-0 text-end">
           {state === "hidden" ? (
-            <Button variant="secondary" aria-disabled={busy} onClick={() => void (!busy && onModerate({ action: "unhide" }))}>Повернути</Button>
+            <Button ref={action} variant="secondary" aria-disabled={busy} onClick={() => void (!busy && onModerate({ action: "unhide" }))}>Повернути</Button>
           ) : (
-            <Button variant="secondary" aria-expanded={asking} onClick={() => setAsking((value) => !value)}>Сховати</Button>
+            <Button ref={action} variant="secondary" aria-expanded={asking} onClick={() => setAsking((value) => !value)}>Сховати</Button>
           )}
         </TableCell>
       </TableRow>
       {asking && (
         <TableRow>
-          <TableCell colSpan={4} className="pb-4">
+          <TableCell colSpan={4} className="pb-4 max-sm:w-full">
             <HideReasonPanel id={user.id} busy={busy} submitLabel="Сховати профіль" onSubmit={confirmHide} onCancel={() => setAsking(false)}
               note="Профіль зникне з карти, автор не зможе опублікувати його сам. Грошей це не чіпає. Повернути можна кнопкою «Повернути»." />
           </TableCell>

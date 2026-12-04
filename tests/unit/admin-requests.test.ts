@@ -32,6 +32,11 @@ it("фільтрує за станом і шукає за текстом, не �
   expect((await listAdminRequests({ before: null, filter: "all", q: "%" })).items.map((item) => item.id)).toEqual(["r_expired"]);
 });
 
+it("шукає кирилицю без урахування регістру", async () => {
+  expect((await listAdminRequests({ before: null, filter: "all", q: "сайт" })).items.map((item) => item.id)).toEqual(["r_closed"]);
+  expect((await listAdminRequests({ before: null, filter: "all", q: "ЛОГОТИП" })).items.map((item) => item.id)).toEqual(["r_expired"]);
+});
+
 it("курсор не повторює рядки", async () => {
   const cursor = parseAdminRequestsCursor(`${now - 1000}:r_open`);
   expect((await listAdminRequests({ before: cursor, filter: "all", q: "" })).items.map((item) => item.id)).toEqual(["r_closed", "r_expired"]);

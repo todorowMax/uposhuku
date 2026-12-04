@@ -2,11 +2,12 @@
 // Прихований запит закритий (`status = closed`) і має `hidden_at`, тож усі вибірки «відкритих» його не бачать,
 // а автор його не відновлює (`restoreDeadline` у request-repo); публічна сторінка дає 404.
 
-import { and, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { managedPerformers, requests, responses, users } from "@/db/schema";
 import { encodeAdminRequestsCursor, type AdminRequestsTypes } from "@/lib/admin/requests";
 import { getDb } from "./db";
 import { organicUser } from "./admin-stats";
+import { containsAny } from "./like-search";
 
 const PAGE_SIZE = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,14 +23,9 @@ const stateWhere = (filter: AdminRequestsTypes.Filter) => {
   return undefined;
 };
 
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
-
 export const listAdminRequests = async (input: { before: AdminRequestsTypes.Cursor | null; filter: AdminRequestsTypes.Filter; q: string }): Promise<AdminRequestsTypes.Page> => {
   const term = input.q.trim().slice(0, 80);
-  const pattern = `%${escapeLike(term)}%`;
-  const search = term
-    ? or(sql`${requests.text} like ${pattern} escape '\\'`, sql`${users.displayName} like ${pattern} escape '\\'`, sql`${users.email} like ${pattern} escape '\\'`)
-    : undefined;
+  const search = term ? containsAny([sql`${requests.text}`, sql`${users.displayName}`, sql`${users.email}`], term) : undefined;
   const rows = await getDb()
     .select({
       id: requests.id, text: sql<string>`substr(${requests.text}, 1, 240)`, authorId: users.id, authorName: users.displayName,

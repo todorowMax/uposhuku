@@ -50,3 +50,9 @@ it("повернення знімає блок і публікує профіл�
   await liftMapBlock("p-draft", "admin@example.com");
   expect(await published("p-draft")).toBe(0);
 });
+
+it("пошук не залежить від регістру кирилиці: «слав» і «СЛАВ» знаходять «Слава Тест»", async () => {
+  expect(await ids("all", "слав")).toEqual(["p-live"]);
+  expect(await ids("all", "СЛАВ")).toEqual(["p-live"]);
+  expect(await ids("all", "тест")).toEqual(["p-live"]);
+});

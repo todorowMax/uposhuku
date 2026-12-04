@@ -7,11 +7,10 @@ import type { AdminUsersTypes } from "@/lib/admin/users.types";
 import { performerIdOf } from "@/lib/deals/parties";
 import { bankPlacement, organicActiveUser, successfulFee } from "./admin-stats";
 import { getDb } from "./db";
+import { containsAny } from "./like-search";
 import { performerStatsOf } from "./stats-repo";
 
 const USER_PAGE_SIZE = 30;
-
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 const stateWhere = (filter: AdminUsersTypes.Filter) => {
   if (filter === "hidden") return sql`${mapRemovals.id} is not null`;
@@ -22,8 +21,7 @@ const stateWhere = (filter: AdminUsersTypes.Filter) => {
 
 export const listAdminUsers = async (before: AdminUsersTypes.Cursor | null, query: AdminUsersTypes.Query = { filter: "all", q: "" }): Promise<AdminUsersTypes.Page> => {
   const term = query.q.trim().slice(0, 80);
-  const pattern = `%${escapeLike(term)}%`;
-  const search = term ? or(sql`${users.displayName} like ${pattern} escape '\\'`, sql`${users.email} like ${pattern} escape '\\'`) : undefined;
+  const search = term ? containsAny([sql`${users.displayName}`, sql`${users.email}`], term) : undefined;
   const rows = await getDb().select({
     id: users.id, name: users.displayName, registeredAt: users.createdAt, published: profiles.published,
     hidden: sql<boolean>`${mapRemovals.id} is not null`.mapWith(Boolean), hiddenReason: mapRemovals.reason,

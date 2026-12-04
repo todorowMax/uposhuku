@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge, type BadgeTypes } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HideReasonPanel } from "@/components/admin/hide-reason-panel";
@@ -22,12 +22,17 @@ const TONE: Record<AdminRequestsTypes.State, BadgeTypes.Tone> = { open: "ok", cl
 
 export const RequestRow = ({ row, busy, onModerate }: RequestRowTypes.Props) => {
   const [asking, setAsking] = useState(false);
+  const action = useRef<HTMLButtonElement>(null);
   const createdAt = new Date(row.createdAt).toISOString();
   const hidden = row.state === "hidden";
 
   const confirmHide = async (reason: string) => {
     const done = await onModerate({ action: "hide", reason });
-    if (done) setAsking(false);
+    if (done) {
+      setAsking(false);
+      // Панель причини закрилась разом із кнопкою, що мала фокус: повертаємо його на кнопку дії рядка.
+      requestAnimationFrame(() => action.current?.focus());
+    }
     return done;
   };
 
@@ -48,15 +53,15 @@ export const RequestRow = ({ row, busy, onModerate }: RequestRowTypes.Props) => 
         <TableCell className="text-ink-muted"><time dateTime={createdAt}>{formatDay(createdAt)}</time></TableCell>
         <TableCell className="pe-0 text-end">
           {hidden ? (
-            <Button variant="secondary" aria-disabled={busy} onClick={() => void (!busy && onModerate({ action: "unhide" }))}>Повернути</Button>
+            <Button ref={action} variant="secondary" aria-disabled={busy} onClick={() => void (!busy && onModerate({ action: "unhide" }))}>Повернути</Button>
           ) : (
-            <Button variant="secondary" aria-expanded={asking} onClick={() => setAsking((value) => !value)}>Сховати</Button>
+            <Button ref={action} variant="secondary" aria-expanded={asking} onClick={() => setAsking((value) => !value)}>Сховати</Button>
           )}
         </TableCell>
       </TableRow>
       {asking && (
         <TableRow>
-          <TableCell colSpan={6} className="pb-4">
+          <TableCell colSpan={6} className="pb-4 max-sm:w-full">
             <HideReasonPanel id={row.id} busy={busy} submitLabel="Сховати запит" onSubmit={confirmHide} onCancel={() => setAsking(false)}
               note="Запит закриється: зникне зі стрічки, карти, каталогу й каналу, автор його не відновить. Повернути можна кнопкою «Повернути»." />
           </TableCell>
