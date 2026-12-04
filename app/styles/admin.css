@@ -118,6 +118,8 @@
 .adm-tabs {
   display: flex;
   width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
