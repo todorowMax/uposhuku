@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { ProblemPage } from "@/components/problem-page";
 import { reportError } from "@/kit/telemetry/client";
+import { errorContext, isChunkLoadError, reloadOnceForChunkError } from "@/lib/ui/chunk-reload";
 import "./globals.css";
 
 /**
@@ -12,7 +13,11 @@ import "./globals.css";
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
-    reportError({ event: "render_error", message: error.message, detail: { digest: error.digest ?? null, stack: error.stack ?? null, boundary: "global" } });
+    if (isChunkLoadError(error) && reloadOnceForChunkError()) {
+      reportError({ event: "chunk_reload", level: "warn", message: error.message, detail: { stack: error.stack ?? null, boundary: "global", ...errorContext() } });
+      return;
+    }
+    reportError({ event: "render_error", message: error.message, detail: { digest: error.digest ?? null, stack: error.stack ?? null, boundary: "global", ...errorContext() } });
   }, [error]);
 
   return (
