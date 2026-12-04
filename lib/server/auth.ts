@@ -65,11 +65,22 @@ const sameText = (a: string, b: string) => {
   return diff === 0;
 };
 
+/** Лише https-адреса Google: чужу чи зламану адресу в кружок не віддаємо. */
+export const googleAvatar = (url: string | null): string | null => {
+  try {
+    const parsed = new URL(url ?? "");
+    return parsed.protocol === "https:" && parsed.hostname.endsWith(".googleusercontent.com") ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+};
+
 const toSessionUser = (user: typeof users.$inferSelect, via: SessionUser["via"]): SessionUser => ({
   id: user.id,
   email: user.email,
   name: user.displayName,
   via,
+  avatar: googleAvatar(user.avatarUrl),
 });
 
 const tooMany = () => new AuthError(429, "Забагато спроб", "Спробуйте ще раз за пів години.", "/problems/rate-limited");

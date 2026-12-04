@@ -19,7 +19,7 @@ import { useTelegramMissing } from "@/lib/telegram/use-telegram";
 export namespace AccountMenuScreenTypes {
   export type Props = {
     initial: string;
-    /** Фото профілю (наш /api/uploads/…); без нього кружечок з літерою. */
+    /** Фото профілю (наш /api/uploads/…) або аватарка Google; без них чи якщо не завантажилось, кружечок з літерою. */
     photo?: string;
     name: string | null;
     email: string;
@@ -37,13 +37,14 @@ export const AccountMenu = ({ initial, photo, name, email }: AccountMenuScreenTy
   const items = useAccountMenu();
   const desktop = useMediaQuery("(min-width: 768px)");
   const [open, setOpen] = useState(false);
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   const telegramMissing = useTelegramMissing();
   const dotId = useId();
   const trigger = (
     <Button variant="bare" aria-label={`Акаунт ${email}`} aria-describedby={telegramMissing ? dotId : undefined} className="account-avatar relative">
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- R2 через наш /api/uploads
-        <img src={photo} alt="" className="size-full rounded-full object-cover" />
+      {photo && photo !== brokenPhoto ? (
+        // eslint-disable-next-line @next/next/no-img-element -- R2 через наш /api/uploads або аватарка Google
+        <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBrokenPhoto(photo)} className="size-full rounded-full object-cover" />
       ) : (
         initial
       )}

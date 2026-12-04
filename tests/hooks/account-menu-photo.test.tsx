@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountMenu } from "@/components/account/account-menu";
 
@@ -19,6 +19,15 @@ describe("кнопка акаунта", () => {
 
   it("без фото лишається літера", () => {
     const { container } = render(<AccountMenu initial="О" name="Олена" email="o@example.com" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("button", { name: /Акаунт/ }).textContent).toContain("О");
+  });
+
+  it("якщо картинка не завантажилась, повертається літера", () => {
+    const { container } = render(<AccountMenu initial="О" photo="https://lh3.googleusercontent.com/a/x" name="Олена" email="o@example.com" />);
+    const image = container.querySelector("img");
+    expect(image?.getAttribute("referrerpolicy")).toBe("no-referrer");
+    fireEvent.error(image as HTMLImageElement);
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("button", { name: /Акаунт/ }).textContent).toContain("О");
   });

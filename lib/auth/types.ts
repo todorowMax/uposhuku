@@ -9,6 +9,8 @@ export interface SessionUser {
   /** Ім'я з Google або те, що людина вкаже в профілі. */
   name: string | null;
   via: "email" | "google";
+  /** Аватарка з Google (https на googleusercontent.com); показуємо, коли немає фото профілю. */
+  avatar?: string | null;
   /** Акаунт щойно створений цим входом (коротка cookie сервера): клієнт один раз показує підказки новачкові. */
   isNew?: boolean;
 }

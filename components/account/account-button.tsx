@@ -85,7 +85,7 @@ export const AccountButton = () => {
   const label = profile ? "Дописати профіль" : "Створити профіль";
   return (
     <div className="account-slot">
-      <AccountMenu initial={initial} photo={profile?.photo.startsWith("/api/uploads/") ? profile.photo : undefined} name={user.name} email={user.email} />
+      <AccountMenu initial={initial} photo={profile?.photo.startsWith("/api/uploads/") ? profile.photo : (user.avatar ?? undefined)} name={user.name} email={user.email} />
       {(canEditProfile || canPlaceProfile) && (
         <div className="relative flex shrink-0">
           <Button
