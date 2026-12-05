@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { ArrowRight, ArrowUp } from "@/components/icons";
 import { applyGlassPreference } from "@/lib/ui/glass";
 import { setRequestTags } from "@/lib/map/request-tags";
@@ -29,7 +30,6 @@ import { RestoreNotice } from "@/components/requests/restore-notice";
 import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/lib/auth/client";
 import { offersCollapsedStore, useActiveRequest } from "@/lib/requests/offers";
 import { useSidePanelOpen, useSidePanelWide } from "@/lib/requests/side-panel";
-import { DraftLinkNotice } from "@/components/composer/draft-link-notice";
 import { loadDraft, saveDraft } from "@/lib/requests/draft";
 import { noteDraftLinkInteraction, retryDraftLink } from "@/lib/requests/draft-link-client";
 import { draftAttemptStore, draftPublicationStore } from "@/lib/requests/draft-lifecycle";
@@ -39,6 +39,11 @@ import { useStore } from "@/lib/store";
 import * as tagEngine from "@/lib/tags/engine";
 import { EVENTS, track } from "@/lib/telemetry/track";
 import { useProposeTarget } from "./use-propose-target";
+
+const DraftLinkNotice = dynamic(() => import("./draft-link-notice").then((module) => module.DraftLinkNotice), {
+  ssr: false,
+  loading: () => <p role="status" className="text-sm text-ink-muted">Відкриваємо запит…</p>,
+});
 
 /** Скільки рядків поле показує, перш ніж почати прокручуватися всередині. */
 const MAX_ROWS = 5;
@@ -177,7 +182,7 @@ export function RequestComposer() {
     // activeTags — рядок, щоб новий масив того самого запиту не перезапускав ефект.
   }, [selected, activeTags, Boolean(activeRequest)]);
 
-  const { link, conflict, imported, setImported, fromLink, storageFailed, setStorageFailed, dateNotice,
+  const { link, conflict, imported, setImported, fromLink, storageFailed, setStorageFailed, expiredDate,
     storedWithFiles, attempt, paramsVersion, acceptIncoming, restorePrevious, dismiss, hasPrevious, restoreBlock, restoreFailure, swapFailed } = useDraftLinkImport({ text, setText, params, setParams,
       tags, files, selected, inputRef, setInputPhase, setNarrowing, clearPhaseTimer });
 
@@ -286,36 +291,31 @@ export function RequestComposer() {
   const cannotSwitch = Boolean(authFlow || publishing || files.items.length || files.busy || ((conflict || hasPrevious) && loadDraft()?.pending));
   const shownConflict = conflict === "replace" && cannotSwitch ? (files.items.length || files.busy ? "files" : "busy") : conflict;
   const showNotice = publishing || link.kind === "loading" || link.kind === "error" || shownConflict || fromLink || hasPrevious ||
-    storageFailed || swapFailed || Boolean(storedWithFiles) || (imported && (Boolean(dateNotice) || attempt?.result === "failed"));
+    storageFailed || swapFailed || Boolean(storedWithFiles) || (imported && (Boolean(expiredDate) || attempt?.result === "failed"));
   const notice = showNotice ? <DraftLinkNotice link={link} conflict={shownConflict} fromLink={fromLink} storageFailed={storageFailed}
-    failed={imported && attempt?.result === "failed"} dateNotice={imported ? dateNotice : null} storedWithFiles={storedWithFiles} swapFailed={swapFailed}
+    failed={imported && attempt?.result === "failed"} expiredDate={imported ? expiredDate : null} storedWithFiles={storedWithFiles} swapFailed={swapFailed}
     hasPrevious={hasPrevious} restoreBlock={restoreBlock} restoreFailure={restoreFailure} onRetry={retryDraftLink} onDismiss={dismiss}
     onApply={acceptIncoming} onRestorePrevious={restorePrevious} /> : null;
   const submitLabel = fromLink ? "Опублікувати запит" : "Знайти виконавців";
   const hasTray = showNotice || selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
 
-  const previousNotice = useRef({ link: null as typeof link | null, conflict: null as typeof conflict, imported: false, storageFailed: false,
-    storedWithFiles: false, hasPrevious: false, publishing: false, failed: false, activeRequest: false });
+  const previousNotice = useRef({ link: null as typeof link | null, flags: [] as boolean[], activeRequest: false });
   useEffect(() => {
     const previous = previousNotice.current;
-    const current = { link, conflict, imported, storageFailed, storedWithFiles: Boolean(storedWithFiles),
-      hasPrevious, publishing, failed: attempt?.result === "failed", activeRequest: Boolean(activeRequest) };
-    previousNotice.current = current;
+    const flags = [Boolean(conflict), imported, storageFailed, Boolean(storedWithFiles), hasPrevious, publishing, attempt?.result === "failed"];
+    previousNotice.current = { link, flags, activeRequest: Boolean(activeRequest) };
     // React to a new notice, not to the existing notice surviving an explicit close.
-    const newLinkNotice = current.link !== previous.link && ["loading", "error", "incoming"].includes(current.link.kind);
-    const newNotice = newLinkNotice || (current.conflict && !previous.conflict) || (current.imported && !previous.imported) ||
-      (current.storageFailed && !previous.storageFailed) || (current.storedWithFiles && !previous.storedWithFiles) ||
-      (current.hasPrevious && !previous.hasPrevious) || (current.publishing && !previous.publishing) || (current.failed && !previous.failed) ||
-      (previous.activeRequest && !current.activeRequest && showNotice);
+    const newLinkNotice = link !== previous.link && ["loading", "error", "incoming"].includes(link.kind);
+    const newNotice = newLinkNotice || flags.some((active, index) => active && !previous.flags[index]) ||
+      (previous.activeRequest && !activeRequest && showNotice);
     if (newNotice && showNotice && !activeRequest && (inputPhase === "closed" || inputPhase === "closing")) {
-      if (phaseTimerRef.current !== null) window.clearTimeout(phaseTimerRef.current);
-      phaseTimerRef.current = null;
+      clearPhaseTimer();
       queueMicrotask(() => {
         setNarrowing(false);
         setInputPhase("open");
       });
     }
-  }, [link, conflict, imported, storageFailed, storedWithFiles, hasPrevious, publishing, attempt?.result, activeRequest, showNotice, inputPhase]);
+  }, [link, conflict, imported, storageFailed, storedWithFiles, hasPrevious, publishing, attempt?.result, activeRequest, showNotice, inputPhase, clearPhaseTimer]);
 
   useLayoutEffect(() => {
     const form = formRef.current;

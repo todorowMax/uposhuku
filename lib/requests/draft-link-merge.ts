@@ -1,6 +1,5 @@
 import { daysUntil } from "./deadline-date";
 import type { DraftSnapshot } from "./draft";
-import { formChanged, formFromRequest } from "./edit-draft";
 import type { RequestDraft } from "./types";
 
 export const draftWithCurrentDeadline = (draft: RequestDraft, now: Date) => {
@@ -8,10 +7,19 @@ export const draftWithCurrentDeadline = (draft: RequestDraft, now: Date) => {
   return { draft: expired ? { ...draft, deadlineDate: null, deadline: null } : draft, expired };
 };
 
-/** Ignore display labels and tag order, not people’s text edits or the place/channel choices. */
-export const sameDraftSnapshot = (left: DraftSnapshot, right: DraftSnapshot): boolean =>
-  left.draft.text === right.draft.text && Boolean(left.remote) === Boolean(right.remote) &&
-  !formChanged(left.draft, formFromRequest(right.draft));
+/** Compare tag IDs without their display labels or order, and keep file IDs in their original order. */
+const comparableDetails = (draft: RequestDraft) => {
+  const date = draft.deadlineDate ?? null;
+  return JSON.stringify([draft.tags.map(({ id }) => id).sort(), draft.files.map(({ id }) => id),
+    date, date === null ? draft.deadline ?? null : null, draft.cityId ?? null, draft.channelOptIn !== false]);
+};
+
+export const sameDraftSnapshot = (left: DraftSnapshot, right: DraftSnapshot): boolean => {
+  const a = left.draft;
+  const b = right.draft;
+  return a.text === b.text && a.text === b.text.trim() && Boolean(left.remote) === Boolean(right.remote) &&
+    (a.budget ?? null) === (b.budget ?? null) && comparableDetails(a) === comparableDetails(b);
+};
 
 export const planDraftLinkMerge = ({ current, previous, incoming, normalized, editorOccupied, touched, replace }: {
   current: DraftSnapshot | null; previous: DraftSnapshot | null; incoming: DraftSnapshot; normalized: DraftSnapshot;

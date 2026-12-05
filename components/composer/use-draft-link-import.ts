@@ -19,7 +19,6 @@ export type DraftLinkConflict = "replace" | "busy" | "files" | "storage" | "copi
 type Incoming = Extract<DraftLinkState, { kind: "incoming" }>;
 
 const openOverlay = () => document.querySelector('[data-slot="popover-content"], [data-slot="sheet-content"], [role="dialog"]');
-const expiredDateNotice = (expired: string | null) => expired ? `Дата ${expired} вже минула. Оберіть новий термін.` : null;
 const wasFromLink = (saved: NonNullable<ReturnType<typeof loadDraft>>) => saved.fromLink ?? saved.imported ?? false;
 const finishIncoming = () => { discardDraftLink(); draftLinkStore.set({ kind: "applied" }); };
 
@@ -37,7 +36,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   const [storedWithFiles, setStoredWithFiles] = useState<RequestDraft | null>(null);
   const [hasPrevious, setHasPrevious] = useState(false);
   const attempt = useStore(draftAttemptStore);
-  const [dateNotice, setDateNotice] = useState<string | null>(null);
+  const [expiredDate, setExpiredDate] = useState<string | null>(null);
   const [conflict, setConflict] = useState<DraftLinkConflict | null>(null);
   const link = useStore(draftLinkStore);
   const restored = useRef(false);
@@ -74,7 +73,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
 
   const applyDraft = useCallback((value: DraftSnapshot) => {
     const { draft, expired } = draftWithCurrentDeadline(value.draft, new Date());
-    setDateNotice(expiredDateNotice(expired));
+    setExpiredDate(expired);
     setText(draft.text);
     restoreTags(initialTagState(tagEngine.detectTagMentions(draft.text).map((tag) => tag.tagId), draft.tags));
     setParams({ budget: draft.budget ?? null, deadline: draft.deadline ?? null, deadlineDate: draft.deadlineDate ?? null,
@@ -117,7 +116,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
       openForm();
       setImported(true);
       setFromLink(true);
-      if (expired) setDateNotice(expiredDateNotice(expired));
+      if (expired) setExpiredDate(expired);
     } else applyDraft(next);
     if (replace) focusAfterAction.current = true;
     setSwapFailed(false);
@@ -224,5 +223,5 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   }, [attempt, imported, files.items.length]);
 
   return { link, conflict, imported, setImported, fromLink: imported && fromLink, storageFailed, setStorageFailed,
-    dateNotice, storedWithFiles, attempt, paramsVersion, acceptIncoming, restorePrevious, dismiss, hasPrevious, restoreBlock, restoreFailure, swapFailed };
+    expiredDate, storedWithFiles, attempt, paramsVersion, acceptIncoming, restorePrevious, dismiss, hasPrevious, restoreBlock, restoreFailure, swapFailed };
 };

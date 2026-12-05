@@ -8,7 +8,7 @@ import type { RequestDraft } from "@/lib/requests/types";
 export namespace DraftLinkNoticeTypes {
   export type Props = {
     link: DraftLinkState; conflict: DraftLinkConflict | null; fromLink: boolean; storageFailed: boolean; failed: boolean; swapFailed: boolean;
-    dateNotice: string | null; storedWithFiles: RequestDraft | null; hasPrevious: boolean; restoreBlock: DraftLinkConflict | null; restoreFailure: DraftLinkConflict | null;
+    expiredDate: string | null; storedWithFiles: RequestDraft | null; hasPrevious: boolean; restoreBlock: DraftLinkConflict | null; restoreFailure: DraftLinkConflict | null;
     onRetry: () => void; onDismiss: () => void; onApply: () => void; onRestorePrevious: () => void;
   };
 }
@@ -29,7 +29,7 @@ const RESTORE_MESSAGE = {
   copies: "У полі та в браузері різні запити. Ми нічого не змінили.",
 } satisfies Record<DraftLinkConflict, string>;
 
-export const DraftLinkNotice = ({ link, conflict, fromLink, storageFailed, failed, swapFailed, dateNotice,
+export const DraftLinkNotice = ({ link, conflict, fromLink, storageFailed, failed, swapFailed, expiredDate,
   storedWithFiles, hasPrevious, restoreBlock, restoreFailure, onRetry, onDismiss, onApply, onRestorePrevious }: DraftLinkNoticeTypes.Props) => (
   <div className="min-w-0 space-y-2 break-words text-sm text-ink-muted" role="status">
     {link.kind === "loading" && <p>Відкриваємо запит…</p>}
@@ -60,7 +60,7 @@ export const DraftLinkNotice = ({ link, conflict, fromLink, storageFailed, faile
     </div>}
     {restoreFailure && restoreFailure !== restoreBlock && <p>{RESTORE_MESSAGE[restoreFailure]}</p>}
     {failed && <p role="alert">Не вдалося опублікувати запит. Опис збережено. Спробуйте ще раз.</p>}
-    {dateNotice && <p>{dateNotice}</p>}
+    {expiredDate && <p>Дата {expiredDate} вже минула. Оберіть новий термін.</p>}
     {swapFailed && <p role="alert">Не вдалося зберегти обидва запити в браузері. Ми нічого не змінили.</p>}
     {storageFailed && <p>Браузер не зберігає запит. Скопіюйте опис перед входом або переходом на іншу сторінку.</p>}
   </div>

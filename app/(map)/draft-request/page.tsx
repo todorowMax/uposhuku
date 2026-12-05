@@ -8,5 +8,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const DraftRequestPage = () => <DraftLinkEntry />;
+const DraftRequestPage = () => (
+  <>
+    <h1 className="sr-only">Запит за посиланням</h1>
+    <DraftLinkEntry />
+  </>
+);
 export default DraftRequestPage;
