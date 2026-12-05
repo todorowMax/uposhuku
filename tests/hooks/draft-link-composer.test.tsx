@@ -1,46 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RequestComposer } from "@/components/composer/request-composer";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { draft, replaceWithLinked, TestRequestComposer as RequestComposer } from "../helpers/draft-link-composer";
 import { authFlowStore, sessionStore, composingStore } from "@/lib/auth/client";
 import { draftLinkStore } from "@/lib/requests/draft-link-client";
 import { draftAttemptStore, finishDraftAttempt } from "@/lib/requests/draft-lifecycle";
 import { loadDraft, saveDraft } from "@/lib/requests/draft";
-
-vi.mock("@/components/composer/attachments", () => ({ Attachments: () => null }));
-vi.mock("@/components/composer/file-picker-button", () => ({
-  FilePickerButton: ({ onPick }: { onPick: (event: React.ChangeEvent<HTMLInputElement>) => void }) =>
-    <input aria-label="Додати файл" type="file" onChange={onPick} />,
-}));
-vi.mock("@/lib/requests/files-client", () => ({
-  uploadRequestFile: () => new Promise(() => {}),
-  discardRequestFile: vi.fn(),
-}));
-vi.mock("@/components/composer/request-tag-row", () => ({ RequestTagRow: () => null }));
-vi.mock("@/components/composer/specialist-filters", () => ({ SpecialistFilters: () => null }));
-vi.mock("@/components/first-steps/lazy-first-steps", () => ({ FirstSteps: () => null }));
-vi.mock("@/components/map/use-first-steps-availability", () => ({ useFirstStepsAvailability: () => false }));
-vi.mock("@/components/auth/auth-panel", () => ({ AuthPanel: () => null }));
-vi.mock("@/components/requests/request-dock", () => ({ RequestDock: () => null }));
-vi.mock("@/components/requests/restore-notice", () => ({ RestoreNotice: () => null }));
-vi.mock("@/lib/requests/side-panel", () => ({ useSidePanelOpen: () => false, useSidePanelWide: () => false }));
-vi.mock("@/components/composer/request-params", () => ({
-  EMPTY_PARAMS: { budget: null, deadline: null, deadlineDate: null, cityId: null, remote: false, channel: true },
-  RequestParams: ({ value, onChange }: { value: { budget: number | null }; onChange: (value: object) => void }) =>
-    <button type="button" onClick={() => onChange({ ...value, budget: 1200 })}>Бюджет {value.budget}</button>,
-}));
-
-const draft = { text: "Манікюр у Києві", tags: [{ id: "beauty", label: "Краса" }], files: [], budget: null, deadline: null, deadlineDate: null, cityId: "kyiv", channelOptIn: false };
-beforeEach(() => {
-  window.localStorage.clear();
-  window.history.replaceState(null, "", "/draft-request?auth=google");
-  authFlowStore.set(null);
-  sessionStore.set({ status: "guest" });
-  composingStore.set(false);
-  draftLinkStore.set({ kind: "idle" });
-  draftAttemptStore.set(null);
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
-});
-afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("імпорт у поле запиту", () => {
   it("заповнює поле без входу або публікації й зберігає pending=false", async () => {
@@ -51,6 +15,8 @@ describe("імпорт у поле запиту", () => {
     expect(composingStore.get()).toBe(true);
     expect(loadDraft()?.pending).toBe(false);
     expect(loadDraft()?.draft.channelOptIn).toBe(false);
+    expect(await screen.findByText("Перевірте опис і опублікуйте запит.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Опублікувати запит" })).toBeTruthy();
   });
   it("порожній імпорт згортається надовго і зберігає умови після повторного відкриття", async () => {
     render(<RequestComposer />);
@@ -227,7 +193,7 @@ describe("імпорт у поле запиту", () => {
     fireEvent.change(screen.getByLabelText("Що потрібно створити?"), { target: { value: "Мій власний текст" } });
     act(() => draftLinkStore.set({ kind: "incoming", draft, touched: true }));
     expect((screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement).value).toBe("Мій власний текст");
-    expect(await screen.findByText(/У вас уже є чернетка/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: replaceWithLinked })).toBeTruthy();
     expect(loadDraft()).toBeNull();
   });
   it("відновлює локальну чернетку після звичайного входу без публікації", async () => {
@@ -244,7 +210,7 @@ describe("імпорт у поле запиту", () => {
     const budget = await screen.findByRole("button", { name: /Бюджет/ });
     fireEvent.click(budget);
     act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
-    expect(await screen.findByText(/У вас уже є чернетка/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: replaceWithLinked })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Бюджет 1200/ })).toBeTruthy();
   });
   it("скасування власної спроби зберігає правки з pending=false", async () => {
@@ -281,7 +247,8 @@ describe("імпорт у поле запиту", () => {
     saveDraft({ ...draft, text: "Інша задача" }, true);
     render(<RequestComposer />);
     act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
-    expect(await screen.findByText(/У вас уже є чернетка/)).toBeTruthy();
+    expect(await screen.findByText(/Завершіть поточну дію/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: replaceWithLinked })).toBeNull();
     expect(loadDraft()?.draft.text).toBe("Інша задача");
     expect(loadDraft()?.pending).toBe(true);
     expect(authFlowStore.get()).toBeNull();

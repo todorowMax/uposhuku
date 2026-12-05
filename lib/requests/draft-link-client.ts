@@ -1,7 +1,6 @@
 "use client";
 
 import { createStore } from "@/lib/store";
-import { parseDraftValue } from "@/lib/requests/draft";
 import type { RequestDraft } from "@/lib/requests/types";
 
 export type DraftLinkState =
@@ -35,18 +34,13 @@ export const startDraftLink = (retryToken?: string) => {
   active = { token, abort };
   const startedAt = revision;
   draftLinkStore.set({ kind: "loading" });
-  void fetch("/api/request-draft-links/resolve", {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token }), cache: "no-store", signal: abort.signal,
-  }).then(async (response) => {
-    if (!response.ok) throw new Error("resolve failed");
-    const body: unknown = await response.json();
-    const validExpiry = typeof body === "object" && body !== null && "expiresAt" in body && typeof body.expiresAt === "number" && Number.isFinite(body.expiresAt) && body.expiresAt > Date.now();
-    const draft = validExpiry && "draft" in body ? parseDraftValue(body.draft) : null;
-    if (!draft || draft.files.length || draft.channelOptIn !== false) throw new Error("invalid draft");
-    if (run === current && !abort.signal.aborted && window.location.pathname === "/draft-request") draftLinkStore.set({ kind: "incoming", draft, touched: revision !== startedAt });
+  const isCurrent = () => run === current && !abort.signal.aborted && active?.cleanup === undefined && window.location.pathname === "/draft-request";
+  void import("./draft-link-resolve").then(async ({ resolveDraftLink }) => {
+    if (!isCurrent()) return;
+    const draft = await resolveDraftLink(token, abort.signal);
+    if (isCurrent()) draftLinkStore.set({ kind: "incoming", draft, touched: revision !== startedAt });
   }).catch(() => {
-    if (run === current && !abort.signal.aborted) draftLinkStore.set({ kind: "error", retryable: true });
+    if (isCurrent()) draftLinkStore.set({ kind: "error", retryable: true });
   });
 };
 
