@@ -76,4 +76,4 @@
 - [Заглушка карты без WebGL2](2026-12-04-map-webgl-fallback.md)
 - [Разбор незакоммиченного в рабочей папке](2026-12-04-uncommitted-audit.md)
 
-- [Повторное открытие пустого запроса](2026-12-05-draft-close-fix.md) — in progress.
+- [Повторное открытие пустого запроса и закрытие карточки](2026-12-05-draft-close-fix.md) — done: [PR6](https://github.com/todorowMax/uposhuku/pull/6),2101tests иdesktop/375touchPASS; production ждёт отдельного разрешения.

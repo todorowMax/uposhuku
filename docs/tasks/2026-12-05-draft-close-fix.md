@@ -2,7 +2,7 @@
 
 - Created: 2026-12-05
 - Project / repo: uposhuku
-- Final status: in progress
+- Final status: done (код и PR; production не выпущен)
 
 ## Goal
 
@@ -15,7 +15,7 @@
 - [x] Непустой текст/файлы защищены от закрытия как раньше; условия без текста не теряются; новые incoming/error notices доступны.
 - [x] Закрытие открытой карточки специалиста крестиком работает после очистки imported формы; отдельный audit map-card handlers.
 - [x] Regression fail before / pass after; targeted tests/lint/typecheck; browser desktop/375, keyboard focus.
-- [ ] PR готов, production не меняется без отдельного разрешения на этот follow-up batch.
+- [x] PR готов, production не меняется без отдельного разрешения на этот follow-up batch.
 
 ## Items
 
@@ -25,7 +25,7 @@
 | 2 | Минимальная lifecycle правка + regression; composer/hook/tests; риск потери условий/pending | done | Terra6.1 High + Sol independent review + root review;29targeted hooks,2новые regression fail-before/pass-after. |
 | 3 | Checks + real local browser desktop375; no publish; риск проверить старый bundle | done | Source Next3038: desktop1800×987,375×812,touch,keyboard/focus;235files/2099tests,lint,typecheck,build,budget PASS. |
 | 5 | Закрытие map-card/profile: maplibre-scene handlers + outside pointerdown; риск скрыть независимый баг | done | Read-only map audit; synthetic desktop X normal/hold≥175ms PASS, position stable until release. Mobile X остаётся gap. |
-| 4 | PR + итог и ограничение выпуска | in progress | Scoped PR к production; без merge/deploy. |
+| 4 | PR + итог и ограничение выпуска | done | PR6 кproduction; source commits11fc48d/fc222fc, всеrequiredchecks иbrowserPASS; безmerge/deploy. |
 
 ## Decisions
 
@@ -170,3 +170,17 @@ Geometry реализована в существующем mobile place() че�
 Deadcode не подтверждён: два180s timeout безdiagnostic; это неPASS. CSS иtimings не менялись. Локальный dev3038 остановлен, next-env.d.ts безdiff. Изменения Studio сохранены отдельно вrepo marketing-studio,commit2bccd25,bundle190148,900/1180native review.
 
 Следующий шаг здесь: commit mobile bounds иfeature/docs, push толькоcodex/draft-close-fix поSSH, scoped PR кproduction. Неmerge/deploy. ProductionHEAD поghAPI всёещёd203a939. Maincloneнетронут.
+
+## Final status и передача — 2026-12-05
+
+Done: [PR6](https://github.com/todorowMax/uposhuku/pull/6) открыт кproduction с двумя source commits11fc48d иfc222fc. Оба исходных бага закрыты в source иреальномChrome desktop/375touch. Независимые замечания ревью устранены;2101tests/lint/typecheck/build/budgetPASS. Knip остаётся неподтверждённым после2timeouts180s.
+
+Важное для следующей сессии:
+
+- Worktree `/private/tmp/uposhuku-request-draft-links`, branch `codex/draft-close-fix`. Сначала gitstatus/HEAD и этотдокумент; source ужеpush вPR6. Mainclone `/Users/maxtodorov/Files/GitHub/uposhuku` не трогать. Dev3038 остановлен,3037старыйpreviewне проверяетfix.
+- Для git hooks тоже нужен PATH сNode24 (`/Users/maxtodorov/.nvm/versions/node/v24.8.0/bin`). Первая push попытка сNode22 остановилась: experimentalwarning испортил JSONStylelint. Повтор сNode24 прошёл typecheck иratchet385/4 безbypass, пакетwarninglimitsне изменён.
+- Production этогоbatch НЕ выпускался. Отдельное разрешение владельца наmerge/release нужно поGIT-4; прежнийgoPR4не действует. Реальные Threads комментарии/запросы не отправлялись, встроенныйAIне реализован. PR5developmentsync не меняли.
+- MarketingStudio отдельно: `/Users/maxtodorov/Files/GitHub/marketing-studio`, branchcodex/card-center, commit2bccd25. Новаяapp`dist/Marketing Studio-20261205-190148.app`, task`docs/tasks/2026-12-05-inline-card-workspace.md`. Remoteотсутствует; это локальныйсрез, ownerappданныевQAне трогали. Native900/1180review пройден; полнаяnativeTab/scrollприёмка ограниченаCUAошибками, см.тотдокумент.
+- Не требуется повторятьуспешныеchecks безновыхcodechanges. Перед выпуском перепроверить актуальнуюproductionbase,PRhead/mergeability ивыбранныйbatch.
+
+Lessons: передgitоперациями использовать тотжеNode24,на котором проверенпроект. ПроверкуX доводитьдореальногоhit-test иtapнаstableopen,не останавливатьсянаобнаруженномперекрытии какunverified.
