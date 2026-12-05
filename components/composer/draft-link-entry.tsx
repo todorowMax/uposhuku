@@ -10,5 +10,5 @@ export const DraftLinkEntry = () => {
     window.addEventListener("hashchange", onHashChange);
     return () => { window.removeEventListener("hashchange", onHashChange); stopDraftLink(); };
   }, []);
-  return <h1 className="sr-only">Підготовлена чернетка запиту</h1>;
+  return <h1 className="sr-only">Запит за посиланням</h1>;
 };

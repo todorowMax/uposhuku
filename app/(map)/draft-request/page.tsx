@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { DraftLinkEntry } from "@/components/composer/draft-link-entry";
 
 export const metadata: Metadata = {
-  title: "Чернетка запиту · Findlyfy",
-  description: "Підготовлена чернетка запиту на Findlyfy.",
+  title: "Запит за посиланням · Findlyfy",
+  description: "Відкрийте запит на Findlyfy, перевірте опис і опублікуйте.",
   alternates: { canonical: "/draft-request" },
   robots: { index: false, follow: false },
 };

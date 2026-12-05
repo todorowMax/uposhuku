@@ -30,8 +30,8 @@ import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/li
 import { offersCollapsedStore, useActiveRequest } from "@/lib/requests/offers";
 import { useSidePanelOpen, useSidePanelWide } from "@/lib/requests/side-panel";
 import { DraftLinkNotice } from "@/components/composer/draft-link-notice";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/requests/draft";
-import { discardDraftLink, noteDraftLinkInteraction, retryDraftLink } from "@/lib/requests/draft-link-client";
+import { loadDraft, saveDraft } from "@/lib/requests/draft";
+import { noteDraftLinkInteraction, retryDraftLink } from "@/lib/requests/draft-link-client";
 import { draftAttemptStore, draftPublicationStore } from "@/lib/requests/draft-lifecycle";
 import { useDraftLinkImport } from "@/components/composer/use-draft-link-import";
 import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
@@ -177,8 +177,8 @@ export function RequestComposer() {
     // activeTags — рядок, щоб новий масив того самого запиту не перезапускав ефект.
   }, [selected, activeTags, Boolean(activeRequest)]);
 
-  const { link, conflict, setConflict, imported, setImported, storageFailed, setStorageFailed, dateNotice,
-    storedWithFiles, attempt, paramsVersion, acceptIncoming } = useDraftLinkImport({ text, setText, params, setParams,
+  const { link, conflict, imported, setImported, fromLink, storageFailed, setStorageFailed, dateNotice,
+    storedWithFiles, attempt, paramsVersion, acceptIncoming, restorePrevious, dismiss, hasPrevious, restoreBlock, restoreFailure, swapFailed } = useDraftLinkImport({ text, setText, params, setParams,
       tags, files, selected, inputRef, setInputPhase, setNarrowing, clearPhaseTimer });
 
   // Повернулися з Google з чернеткою: публікуємо її, як після коду з листа.
@@ -253,7 +253,7 @@ export function RequestComposer() {
       channelOptIn: params.channel,
     };
     draftAttemptStore.set(null);
-    const attempt = imported ? { imported: true, attemptId: crypto.randomUUID() } : undefined;
+    const attempt = imported ? { imported: true, attemptId: crypto.randomUUID(), fromLink, remote: params.remote } : undefined;
     if (!saveDraft(draft, true, attempt) && imported) {
       setStorageFailed(true);
       return;
@@ -283,27 +283,29 @@ export function RequestComposer() {
   };
 
   // Навіть коли тегів ще нема, під текстом стоїть «+ Додати тег».
-  const showNotice = publishing || link.kind === "loading" || link.kind === "error" || conflict || imported || storageFailed || Boolean(storedWithFiles);
-  const canClear = imported && text.trim() === "" && selected.length === 0 && !tags.dirty && files.items.length === 0 &&
-    params.budget === null && params.deadline === null && params.deadlineDate === null && params.cityId === null && !params.remote;
-  const notice = showNotice ? <DraftLinkNotice link={link} conflict={conflict} imported={imported} storageFailed={storageFailed}
-    failed={attempt?.result === "failed"} dateNotice={dateNotice} storedWithFiles={storedWithFiles} canClear={canClear}
-    onRetry={retryDraftLink} onDismiss={() => { discardDraftLink(); setConflict(false); }} onApply={acceptIncoming}
-    onClear={() => { clearDraft(); setImported(false); setParams(EMPTY_PARAMS); }} /> : null;
+  const cannotSwitch = Boolean(authFlow || publishing || files.items.length || files.busy || ((conflict || hasPrevious) && loadDraft()?.pending));
+  const shownConflict = conflict === "replace" && cannotSwitch ? (files.items.length || files.busy ? "files" : "busy") : conflict;
+  const showNotice = publishing || link.kind === "loading" || link.kind === "error" || shownConflict || fromLink || hasPrevious ||
+    storageFailed || swapFailed || Boolean(storedWithFiles) || (imported && (Boolean(dateNotice) || attempt?.result === "failed"));
+  const notice = showNotice ? <DraftLinkNotice link={link} conflict={shownConflict} fromLink={fromLink} storageFailed={storageFailed}
+    failed={imported && attempt?.result === "failed"} dateNotice={imported ? dateNotice : null} storedWithFiles={storedWithFiles} swapFailed={swapFailed}
+    hasPrevious={hasPrevious} restoreBlock={restoreBlock} restoreFailure={restoreFailure} onRetry={retryDraftLink} onDismiss={dismiss}
+    onApply={acceptIncoming} onRestorePrevious={restorePrevious} /> : null;
+  const submitLabel = fromLink ? "Опублікувати запит" : "Знайти виконавців";
   const hasTray = showNotice || selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
 
-  const previousNotice = useRef({ link: null as typeof link | null, conflict: false, imported: false, storageFailed: false,
-    storedWithFiles: false, publishing: false, failed: false, activeRequest: false });
+  const previousNotice = useRef({ link: null as typeof link | null, conflict: null as typeof conflict, imported: false, storageFailed: false,
+    storedWithFiles: false, hasPrevious: false, publishing: false, failed: false, activeRequest: false });
   useEffect(() => {
     const previous = previousNotice.current;
     const current = { link, conflict, imported, storageFailed, storedWithFiles: Boolean(storedWithFiles),
-      publishing, failed: attempt?.result === "failed", activeRequest: Boolean(activeRequest) };
+      hasPrevious, publishing, failed: attempt?.result === "failed", activeRequest: Boolean(activeRequest) };
     previousNotice.current = current;
     // React to a new notice, not to the existing notice surviving an explicit close.
     const newLinkNotice = current.link !== previous.link && ["loading", "error", "incoming"].includes(current.link.kind);
     const newNotice = newLinkNotice || (current.conflict && !previous.conflict) || (current.imported && !previous.imported) ||
       (current.storageFailed && !previous.storageFailed) || (current.storedWithFiles && !previous.storedWithFiles) ||
-      (current.publishing && !previous.publishing) || (current.failed && !previous.failed) ||
+      (current.hasPrevious && !previous.hasPrevious) || (current.publishing && !previous.publishing) || (current.failed && !previous.failed) ||
       (previous.activeRequest && !current.activeRequest && showNotice);
     if (newNotice && showNotice && !activeRequest && (inputPhase === "closed" || inputPhase === "closing")) {
       if (phaseTimerRef.current !== null) window.clearTimeout(phaseTimerRef.current);
@@ -313,7 +315,7 @@ export function RequestComposer() {
         setInputPhase("open");
       });
     }
-  }, [link, conflict, imported, storageFailed, storedWithFiles, publishing, attempt?.result, activeRequest, showNotice, inputPhase]);
+  }, [link, conflict, imported, storageFailed, storedWithFiles, hasPrevious, publishing, attempt?.result, activeRequest, showNotice, inputPhase]);
 
   useLayoutEffect(() => {
     const form = formRef.current;
@@ -412,10 +414,10 @@ export function RequestComposer() {
               type="submit"
               tabIndex={actionsVisible ? 0 : -1}
               disabled={files.busy}
-              aria-label="Знайти виконавців"
+              aria-label={submitLabel}
               className="composer-send composer-action flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 text-[15px] font-medium text-white hover:bg-[var(--brand-solid-hover)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60"
             >
-              <span className="pl-1">Знайти виконавців</span>
+              <span className="pl-1">{submitLabel}</span>
               <ArrowRight className="size-4" />
             </button>
           </div>

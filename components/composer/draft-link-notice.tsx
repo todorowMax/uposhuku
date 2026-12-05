@@ -1,20 +1,38 @@
 "use client";
 
+import type { DraftLinkConflict } from "@/components/composer/use-draft-link-import";
 import { Button } from "@/components/ui/button";
 import type { DraftLinkState } from "@/lib/requests/draft-link-client";
 import type { RequestDraft } from "@/lib/requests/types";
 
 export namespace DraftLinkNoticeTypes {
   export type Props = {
-    link: DraftLinkState; conflict: boolean; imported: boolean; storageFailed: boolean; failed: boolean;
-    dateNotice: string | null; storedWithFiles: RequestDraft | null; canClear: boolean;
-    onRetry: () => void; onDismiss: () => void; onApply: () => void; onClear: () => void;
+    link: DraftLinkState; conflict: DraftLinkConflict | null; fromLink: boolean; storageFailed: boolean; failed: boolean; swapFailed: boolean;
+    dateNotice: string | null; storedWithFiles: RequestDraft | null; hasPrevious: boolean; restoreBlock: DraftLinkConflict | null; restoreFailure: DraftLinkConflict | null;
+    onRetry: () => void; onDismiss: () => void; onApply: () => void; onRestorePrevious: () => void;
   };
 }
 
-export const DraftLinkNotice = ({ link, conflict, imported, storageFailed, failed, dateNotice, storedWithFiles, canClear, onRetry, onDismiss, onApply, onClear }: DraftLinkNoticeTypes.Props) => (
+const CONFLICT_MESSAGE = {
+  replace: "У полі вже є інший запит. Якщо відкриєте запит із посилання, свій зможете повернути.",
+  busy: "Завершіть поточну дію, перш ніж відкривати запит із посилання.",
+  files: "Запит із файлами не можна замінити. Ваші дані не змінилися.",
+  storage: "Не вдалося прочитати збережений запит. Ми нічого не змінили.",
+  copies: "У браузері вже є два незавершені запити. Відкрийте один зі збережених або залиште поточний.",
+} satisfies Record<DraftLinkConflict, string>;
+
+const RESTORE_MESSAGE = {
+  replace: "Попередній запит збережено.",
+  busy: "Попередній запит збережено. Повернути його можна після завершення поточної дії.",
+  files: "Попередній запит збережено. Повернути його можна, коли в полі немає файлів.",
+  storage: "Не вдалося прочитати попередній запит у браузері.",
+  copies: "У полі та в браузері різні запити. Ми нічого не змінили.",
+} satisfies Record<DraftLinkConflict, string>;
+
+export const DraftLinkNotice = ({ link, conflict, fromLink, storageFailed, failed, swapFailed, dateNotice,
+  storedWithFiles, hasPrevious, restoreBlock, restoreFailure, onRetry, onDismiss, onApply, onRestorePrevious }: DraftLinkNoticeTypes.Props) => (
   <div className="min-w-0 space-y-2 break-words text-sm text-ink-muted" role="status">
-    {link.kind === "loading" && <p>Завантажуємо підготовлену чернетку…</p>}
+    {link.kind === "loading" && <p>Відкриваємо запит…</p>}
     {link.kind === "error" && <>
       <p>Не вдалося відкрити посилання. Воно недійсне, прострочене або тимчасово недоступне.</p>
       <div className="flex flex-wrap gap-2">{link.retryable && <Button variant="link" onClick={onRetry}>Спробувати ще раз</Button>}<Button variant="link" onClick={onDismiss}>Закрити</Button></div>
@@ -29,16 +47,21 @@ export const DraftLinkNotice = ({ link, conflict, imported, storageFailed, faile
       </details>
     </>}
     {conflict && link.kind === "incoming" && <>
-      <p>У вас уже є чернетка або незавершена дія. Ми нічого не змінювали. Завершіть або очистіть її, перш ніж застосувати підготовлену.</p>
+      <p>{CONFLICT_MESSAGE[conflict]}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="link" onClick={onApply}>Спробувати застосувати</Button>
-        {canClear && <Button variant="link" onClick={onClear}>Очистити порожню збережену чернетку</Button>}
-        <Button variant="link" onClick={onDismiss}>Залишити мою чернетку</Button>
+        {conflict === "replace" && <Button variant="link" onClick={onApply}>Відкрити запит із посилання</Button>}
+        <Button variant="link" onClick={onDismiss}>{conflict === "replace" ? "Залишити мій запит" : "Закрити"}</Button>
       </div>
     </>}
-    {imported && <p>Підготовлена чернетка. Перевірте й опублікуйте від свого імені.</p>}
-    {imported && failed && <p role="alert">Не вдалося опублікувати запит. Чернетка збережена; спробуйте ще раз.</p>}
+    {fromLink && !conflict && <p>Перевірте опис і опублікуйте запит.</p>}
+    {hasPrevious && <div className="flex flex-wrap items-center gap-2">
+      {restoreBlock ? <p>{RESTORE_MESSAGE[restoreBlock]}</p> :
+        <Button variant="link" onClick={onRestorePrevious}>Повернути попередній запит</Button>}
+    </div>}
+    {restoreFailure && restoreFailure !== restoreBlock && <p>{RESTORE_MESSAGE[restoreFailure]}</p>}
+    {failed && <p role="alert">Не вдалося опублікувати запит. Опис збережено. Спробуйте ще раз.</p>}
     {dateNotice && <p>{dateNotice}</p>}
-    {storageFailed && <p>Браузер не зберігає чернетку. Скопіюйте текст перед входом або переходом на іншу сторінку.</p>}
+    {swapFailed && <p role="alert">Не вдалося зберегти обидва запити в браузері. Ми нічого не змінили.</p>}
+    {storageFailed && <p>Браузер не зберігає запит. Скопіюйте опис перед входом або переходом на іншу сторінку.</p>}
   </div>
 );

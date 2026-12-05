@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DraftLinkEntry } from "@/components/composer/draft-link-entry";
-import { draftLinkStore, noteDraftLinkInteraction } from "@/lib/requests/draft-link-client";
+import { draftLinkStore, noteDraftLinkInteraction, retryDraftLink } from "@/lib/requests/draft-link-client";
 import { authFlowStore } from "@/lib/auth/client";
 import { loadDraft, saveDraft } from "@/lib/requests/draft";
 
@@ -43,6 +43,21 @@ describe("підготовлена чернетка", () => {
     act(() => noteDraftLinkInteraction());
     await act(async () => complete(new Response(JSON.stringify({ draft, expiresAt: Date.now() + 1000 }), { status: 200 })));
     expect(draftLinkStore.get()).toEqual({ kind: "incoming", draft, touched: true });
+  });
+
+  it("не віддає прострочену копію у форму й дозволяє повторити завантаження", async () => {
+    const response = (expiresAt: number) => new Response(JSON.stringify({ draft, expiresAt }), { status: 200 });
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(response(Date.now() - 10_000))
+      .mockResolvedValueOnce(response(Date.now() + 10_000));
+    vi.stubGlobal("fetch", fetcher);
+    render(<DraftLinkEntry />);
+    await waitFor(() => expect(draftLinkStore.get()).toEqual({ kind: "error", retryable: true }));
+    expect(window.location.hash).toBe("");
+    act(() => retryDraftLink());
+    await waitFor(() => expect(draftLinkStore.get().kind).toBe("incoming"));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(loadDraft()).toBeNull();
   });
 
   it("не приймає пошкоджену або завелику локальну чернетку", () => {
