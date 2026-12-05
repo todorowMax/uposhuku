@@ -35,14 +35,14 @@ import { DURATION_MS, EASE_GSAP } from "@/lib/ui/motion-tokens";
 
 /** Один активний запит над мапою; решта доступні у списку, не займаючи екран. */
 export namespace RequestDockTypes {
-  export type Props = { requests: PublishedRequest[]; active: PublishedRequest };
+  export type Props = { requests: PublishedRequest[]; active: PublishedRequest; children?: React.ReactNode };
 }
 
 const focusAfterRender = (id: string) => {
   requestAnimationFrame(() => document.getElementById(id)?.focus());
 };
 
-export const RequestDock = ({ requests, active }: RequestDockTypes.Props) => {
+export const RequestDock = ({ requests, active, children }: RequestDockTypes.Props) => {
   const observedOffers = useStore(offersCountStore);
   const offersMap = useStore(offersMapStore);
   const offers = offersMap.requestId === active.id ? observedOffers : 0;
@@ -195,6 +195,7 @@ export const RequestDock = ({ requests, active }: RequestDockTypes.Props) => {
 
   return (
     <section ref={rootRef} className="request-summary glass-panel" aria-label={listOpen ? "Мої запити" : "Активний запит"} data-closed={closed || undefined} data-list-open={listOpen || undefined}>
+      {children}
       <div className="request-summary-bar">
         <Button variant="bare"
           type="button"

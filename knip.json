@@ -4,6 +4,7 @@
     "open-next.config.ts",
     "worker/**/*.{ts,js}",
     "scripts/**/*.{ts,mjs}",
+    "tools/local-draft-link-fixtures.ts",
     "vitest*.config.{ts,mts}",
     "tests/**/*.{ts,tsx}"
   ],

@@ -61,5 +61,10 @@ export const useRequestTags = (text: string, initial?: RequestTagsTypes.Initial)
     setAdded([]);
   }, []);
 
-  return { mentions, selected, suggestions, manualFull, removeTag, addTag, toggleTag, reset };
+  const restore = useCallback((state: RequestTagsTypes.Initial) => {
+    setAdded(state.added);
+    setDismissed(state.dismissed);
+  }, []);
+
+  return { mentions, selected, suggestions, manualFull, removeTag, addTag, toggleTag, reset, restore, dirty: added.length > 0 || dismissed.length > 0 };
 };

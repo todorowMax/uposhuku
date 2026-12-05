@@ -1,0 +1,56 @@
+import { StrictMode } from "react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DraftLinkEntry } from "@/components/composer/draft-link-entry";
+import { draftLinkStore, noteDraftLinkInteraction } from "@/lib/requests/draft-link-client";
+import { authFlowStore } from "@/lib/auth/client";
+import { loadDraft, saveDraft } from "@/lib/requests/draft";
+
+const draft = { text: "Манікюр у Києві", tags: [{ id: "beauty", label: "Краса" }], files: [], budget: null, deadline: null, deadlineDate: null, cityId: "kyiv", channelOptIn: false };
+const token = "A".repeat(32);
+
+beforeEach(() => {
+  window.localStorage.clear();
+  authFlowStore.set(null);
+  draftLinkStore.set({ kind: "idle" });
+  window.history.replaceState(null, "", `/draft-request?auth=google#${token}`);
+});
+afterEach(async () => {
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  vi.unstubAllGlobals();
+});
+
+describe("підготовлена чернетка", () => {
+  it("прибирає fragment до read-only POST та один раз обробляє Strict Mode", async () => {
+    const fetcher = vi.fn(async (_url: string) => {
+      expect(window.location.hash).toBe("");
+      return new Response(JSON.stringify({ draft, expiresAt: Date.now() + 1000 }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<StrictMode><DraftLinkEntry /></StrictMode>);
+    await waitFor(() => expect(draftLinkStore.get().kind).toBe("incoming"));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toBe("/api/request-draft-links/resolve");
+    expect(authFlowStore.get()).toBeNull();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("пізня відповідь позначає введення, навіть якщо поле потім очистили", async () => {
+    let complete!: (value: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; })));
+    render(<DraftLinkEntry />);
+    act(() => noteDraftLinkInteraction());
+    await act(async () => complete(new Response(JSON.stringify({ draft, expiresAt: Date.now() + 1000 }), { status: 200 })));
+    expect(draftLinkStore.get()).toEqual({ kind: "incoming", draft, touched: true });
+  });
+
+  it("не приймає пошкоджену або завелику локальну чернетку", () => {
+    window.localStorage.setItem("vm:request-draft", JSON.stringify({ pending: false, draft: { ...draft, tags: [null] } }));
+    expect(loadDraft()).toBeNull();
+    window.localStorage.setItem("vm:request-draft", "x".repeat(32001));
+    expect(loadDraft()).toBeNull();
+    expect(saveDraft(draft, false)).toBe(true);
+    expect(loadDraft()).toEqual({ draft, pending: false });
+  });
+});

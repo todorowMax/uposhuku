@@ -12,9 +12,10 @@ import { useTurnstile } from "@/components/auth/use-turnstile";
 import { askPhone } from "@/lib/phone/client";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
 import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
-import { ApiError, addPublishedRequest, authFlowStore, publishRequest, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
+import { ApiError, addPublishedRequest, authFlowStore, publishRequest, requestsStore, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/requests/draft";
+import { finishDraftAttempt, publishDraftAttempt } from "@/lib/requests/draft-lifecycle";
 import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
@@ -31,11 +32,13 @@ const emptyCode = (length = 6) => Array.from({ length }, () => "");
  * Публікація після підтвердження телефона, коли вікно входу вже закрите. Не вдалось (номер не підтвердили чи сервер
  * відмовив): чернетка лишається в полі запиту, людина опублікує її сама.
  */
-const publishAfterPhone = async (draft: RequestDraft, finish: (request: PublishedRequest) => void) => {
-  if (!(await askPhone())) return;
+const publishAfterPhone = async (draft: RequestDraft, attemptId: string | null, finish: (request: PublishedRequest) => void) => {
+  if (!(await askPhone())) { finishDraftAttempt("cancelled", attemptId); return; }
   try {
-    finish(await publishRequest(draft));
+    if (attemptId && loadDraft()?.attemptId !== attemptId) return;
+    finish(await publishDraftAttempt(draft, attemptId, publishRequest));
   } catch {
+    finishDraftAttempt("failed", attemptId);
     // Чернетка не стерта: поле запиту покаже її знову.
   }
 };
@@ -54,6 +57,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
   const [cooldown, setCooldown] = useState(0);
   const terms = useTermsConsent();
   const captcha = useTurnstile();
+  const [attemptId] = useState(() => mode === "publish" ? (loadDraft()?.attemptId ?? null) : null);
   const [draft] = useState<RequestDraft | null>(() => (mode === "publish" ? (loadDraft()?.draft ?? null) : null));
   const bodyRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef<{ focus: () => void }>(null);
@@ -65,10 +69,18 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
   }, [mode]);
 
   const close = () => {
-    if (step !== "publishing") authFlowStore.set(null);
+    if (step !== "publishing") {
+      if (mode === "publish") finishDraftAttempt("cancelled", attemptId);
+      authFlowStore.set(null);
+    }
   };
 
   const finishPublish = (request: PublishedRequest) => {
+    if (attemptId && loadDraft()?.attemptId !== attemptId) {
+      requestsStore.set([request, ...(requestsStore.get() ?? []).filter((item) => item.id !== request.id)]);
+      return;
+    }
+    finishDraftAttempt("published", attemptId);
     clearDraft();
     onPublished(request);
     addPublishedRequest(request);
@@ -83,21 +95,26 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
     setStep("publishing");
     setError(null);
     try {
-      finishPublish(await publishRequest(draft));
-      authFlowStore.set(null);
+      const published = await publishDraftAttempt(draft, attemptId, publishRequest);
+      const currentAttempt = !attemptId || loadDraft()?.attemptId === attemptId;
+      finishPublish(published);
+      if (currentAttempt) authFlowStore.set(null);
     } catch (reason) {
+      if (attemptId && loadDraft()?.attemptId !== attemptId) return;
       if (reason instanceof ApiError && reason.code === PHONE_REQUIRED_CODE) {
         // Шторка над шторкою заборонена (DESIGN.md, «Шари»): вхід закриваємо, чернетка лишається збереженою,
         // і після підтвердження телефона запит публікується вже без вікна входу.
         authFlowStore.set(null);
-        void publishAfterPhone(draft, finishPublish);
+        void publishAfterPhone(draft, attemptId, finishPublish);
         return;
       }
       // Так само з боргом: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
       if (reason instanceof ApiError && reason.code === FEE_OVERDUE_CODE) {
+        finishDraftAttempt("failed", attemptId);
         authFlowStore.set(null);
         return;
       }
+      // Keep the attempt while the failed panel offers its own retry. Closing it signals cancellation.
       setError(reason instanceof ApiError ? reason.message : "Не вдалося опублікувати запит.");
       setStep("failed");
     }
@@ -210,7 +227,11 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
   /** Перед переходом у Google чернетка запиту зберігається, щоб після повернення її опублікувати. */
   const beforeGoogle = (event: { preventDefault: () => void }) => {
     if (!terms.confirm()) return event.preventDefault();
-    if (draft) saveDraft(draft, true);
+    if (draft) {
+      const saved = loadDraft();
+      if (attemptId && saved?.attemptId !== attemptId) return event.preventDefault();
+      if (!saveDraft(draft, true, saved ? { imported: saved.imported, attemptId: saved.attemptId } : undefined) && saved?.imported) event.preventDefault();
+    }
   };
 
   return {

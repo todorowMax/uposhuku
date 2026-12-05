@@ -28,6 +28,7 @@ vi.mock("@/lib/server/tick-cleanup", () => ({
   pruneOrphanRequestFiles: run("prune_request_files", 5),
 }));
 vi.mock("@/lib/server/telegram-repo", () => ({ pruneTelegram: run("prune_telegram") }));
+vi.mock("@/lib/server/request-draft-link-repo", () => ({ pruneRequestDraftLinks: run("prune_request_draft_links", 1) }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => ({ delete: () => ({ where: run("prune_db") }) }) }));
 vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn() }));
 
@@ -43,6 +44,11 @@ beforeEach(() => {
 });
 
 describe("/api/internal/tick", () => {
+  it("прибирає чернетки окремим кроком, збій не скасовує решту", async () => {
+    expect(await (await tick()).json()).toMatchObject({ pruned: { requestDraftLinks: 1 } });
+    fail.step = "prune_request_draft_links";
+    expect(await (await tick()).json()).toMatchObject({ failed: ["prune_request_draft_links"], pruned: { requestDraftLinks: null, sessions: 3 } });
+  });
   it("звірка грошей іде першою", async () => {
     expect((await tick()).status).toBe(200);
     expect(calls[0]).toBe("sweep");
