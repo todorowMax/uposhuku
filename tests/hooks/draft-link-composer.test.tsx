@@ -15,7 +15,7 @@ describe("імпорт у поле запиту", () => {
     expect(composingStore.get()).toBe(true);
     expect(loadDraft()?.pending).toBe(false);
     expect(loadDraft()?.draft.channelOptIn).toBe(false);
-    expect(screen.getByText("Перевірте опис і опублікуйте запит.")).toBeTruthy();
+    expect(await screen.findByText("Перевірте опис і опублікуйте запит.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Опублікувати запит" })).toBeTruthy();
   });
   it("порожній імпорт згортається надовго і зберігає умови після повторного відкриття", async () => {
