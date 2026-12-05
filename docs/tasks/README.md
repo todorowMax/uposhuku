@@ -9,6 +9,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-05 | [Ссылки на подготовленные запросы](2026-12-05-request-draft-links.md) | partly done |
 | 2026-12-05 | [Favicon с белой подложкой: production](2026-12-05-favicon-white-production.md) | in progress |
 | 2026-12-04 | [Картинка к ссылке на проект](2026-12-04-project-image-upload.md) | partly done |
 | 2026-12-04 | [Глобальная аналитика сайта](2026-12-04-site-analytics.md) | in progress |

@@ -616,3 +616,4 @@ export * from "./schema-legal";
 export * from "./schema-telegram-support";
 
 export * from "./schema-admin-access";
+export * from "./schema-request-draft-links";
