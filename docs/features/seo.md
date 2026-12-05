@@ -3,6 +3,7 @@
 ## Іконки та поширення
 
 - Значки вкладки й Apple Touch — `app/favicon.ico`, `app/icon.svg` і `app/apple-icon.png`; значки вебзастосунку й адаптивний maskable варіант перелічені в `app/manifest.ts`. Маніфест не додає автономної роботи або service worker.
+- SVG та ICO мають спільне біле кругле тло, щоб знак було видно на темних і світлих вкладках.
 - Зображення для Open Graph і Twitter — `/og-findlyfy-v2.png` (1200 × 630); окремі метадані профілю й запиту явно використовують той самий файл. Версія в імені допомагає сервісам отримати оновлене зображення.
 
 Server-rendered pages for search, outside the map layout (no MapLibre). Indexing as a whole is closed until the owner
