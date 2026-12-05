@@ -77,3 +77,9 @@
 Локальные миграции применены в `.wrangler/`. Подготовлены две ссылки в ignored `.cache/local-draft-link-fixtures.json`: UI/UX mobile с предоставленным текстом и неизвестными бюджетом/географией; отдельный явно синтетический пример с cap 25000 UAH и cityId=kyiv. По обе стороны seed users=0, requests=0. Созданы только capability rows с creator=null; настоящий admin endpoint этим seed не проверен.
 
 Первый запуск остановился до побочных действий: top-level await несовместим с CJS tsx в этом package. Исправлен async main, повтор прошёл. URL содержит только случайную capability, исходный текст хранится в локальном payload. Никаких remote операций и публикаций.
+
+## PR и финальная проверка deadcode
+
+[Draft PR 4](https://github.com/todorowMax/uposhuku/pull/4), реализация commit `80dc3ec`. Merge/deploy не выполнялись. Pre-commit strict и pre-push typecheck/ratchet прошли (385 ESLint / 4 Stylelint baseline warnings).
+
+Повторный deadcode завершился с exit1: единственная находка `tools/local-draft-link-fixtures.ts`. Процесс стартовал до добавления точного entry в knip.json; исправление уже включено в80dc3ec. Других findings нет. Зелёный прогон с актуальным config ещё не подтверждён: PR CI pending. Первый запуск был остановлен по120s. Локальный preview3037 отвечает200.
