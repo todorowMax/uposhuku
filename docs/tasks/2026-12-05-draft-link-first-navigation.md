@@ -2,7 +2,7 @@
 
 - Created: 2026-12-05
 - Project / repo: uposhuku
-- Final status: in progress
+- Final status: partly done
 - Next step / owner: основная сессия оформляет PR.
 
 ## Goal
@@ -16,7 +16,7 @@
 - [x] Регрессия воспроизведена тестом до исправления. Прошли линтеры, проверка типов, тесты, сборка и проверка размера JS.
 - [x] Форма проверена в desktop Chrome на локальной сборке для гостя и вошедшего тестового пользователя.
 - [x] Проверить раскладку на 375 px и видимый фокус при проходе клавишей Tab.
-- [ ] Оформить PR.
+- [x] Оформить PR.
 
 ## Items
 
@@ -26,7 +26,7 @@
 | 2 | Исправить флаг в `components/composer/request-composer.tsx` и покрыть регрессию в `tests/hooks/draft-link-composer-switch.test.tsx` | done | `showNotice` теперь возвращает `boolean`. На базе `91dc238` пять проверок до исправления получили `replace`, `copies`, `storage`, `busy` и `files` в `data-tray`. С исправлением все пять получают `true`. Тест вошедшего пользователя проверяет сохранённый текст, элемент вложения и `tabIndex` кнопки отправки. |
 | 3 | Прогнать проверки | done | `lint:ci` и `typecheck` прошли. В четырёх связанных файлах прошли 52 теста. `npm test -- --maxWorkers=2` прошёл, 2 124 теста в 237 файлах за 341,34 с. `cf:build` и `budget` прошли. `/draft-request` занимает 1 669 921 из 1 670 000 байт, запас 79 байт. |
 | 4 | Проверить браузер на локальной сборке OpenNext | done | Desktop Chrome проверен в гостевом сеансе и после входа. На 375 px гость открыл вторую синтетическую ссылку поверх первой. Сразу получили `data-tray="true"` и сетку `"tray" "input" "actions"`. Форма шириной 343 px, поле и три ряда по 317 px. Между рядами 6 px, ширина документа 375 px. Старый текст остался в поле. Tab прошёл через кнопки предупреждения, поле, параметры и кнопку отправки. Синий контур на кнопке отправки виден на снимке Chrome. |
-| 5 | Оформить PR | todo | Изменения находятся в `codex/draft-link-first-navigation`. |
+| 5 | Оформить PR | done | [PR8](https://github.com/todorowMax/uposhuku/pull/8), commit9552253, branch `codex/draft-link-first-navigation`. |
 
 ## Decisions
 
