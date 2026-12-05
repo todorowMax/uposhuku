@@ -132,16 +132,41 @@ Lessons исполнителя: ранняя версия исправления
 
 ## Итоговая приёмка текущей сессии, 2026-12-05
 
-- Root повторно проверил окончательные source/test diff. Изменены только composer, use-draft-link-import и regression tests; CSS/map/API/auth/payments не менялись.
+- Root проверил source/test diff первого commit11fc48d: composer, use-draft-link-import и regression tests. Последующая mobile geometry доработка описана ниже; CSS/API/auth/payments не менялись.
 - Sol CUA: source3038 на desktop1800×987 и375×812, closed после обеих фаз и после повторного открытия; keyboard Tab/Enter, синий visible focus, условия budget25000/Kyiv сохранены. Три фильтра проверены hit-test, лишних групп нет. Непустой текст не сворачивается.
 - Desktop synthetic specialist X обычный и удержанный≥175ms: до release phase=open, центр X не двигается; после release карточки нет, форма closing→closed. На окончательной версии после двух внутренних race доработок повторён mobile composer smoke.
 - Terra regression proof:2новых теста падали до refinement;29/29targeted hooks прошли. Полный стандартный npm test без параллельной нагрузки:235/235files,2099/2099tests,152.60s. Первый совместный прогон был прерван180s и давал timeout в feed-city-paging; повтор без нагрузки полностью зелёный, baseline изменений не потребовалось.
 - Полный npm run lint PASS:385 ESLint/4Stylelint warnings, прежние ceilings. Typecheck PASS; lint:ci PASS. Next production build и budget PASS; /draft-request1 669 608/1 670 000bytes (392bytes запаса). Budget не повышали.
 - Dev3038 остановлен перед build. Build вернул next-env.d.ts к tracked содержимому; generated diff в commit не входит.
 
-### Не проверено после текущего исправления
+### Ограничения приёмки после финальной доработки
 
-- Mobile X: специалист открыт реальным тапом после одного drag карты, но финальный тап по X при375 не выполнен. Desktop normal/hold X подтверждён; не выдавать его за mobile X.
 - Медленная настоящая сеть/OAuth и новые notice events проверены regression hooks, без реальной публикации/входа.
 - Production текущего fix не выпускался, отдельного go нет. Реальных запросов/комментариев не отправляли.
 - CI для pull_request в production не запускается текущим workflow (только development/main); workflow вне scope. Локальные проверки приведены выше.
+
+## Остаточное перекрытие mobile X: подтверждено и расширение scope
+
+После commit11fc48d Sol довёл проверку до стабильного open на375×812 и доказал остаточную часть бага2. Form [16,24,343,288], topStack [0,0,375,360], card [12,316.5,351,415.5], X [312,337.5,30,30]. ЦентрX(327,353) отдаёт filter-action «Фільтри» через elementFromPoint,6/9 точек перекрыты. Это actual FAIL, а не только unverified. Desktop normal/hold fix работает.
+
+Причина source: mobile branch maplibre-scene place() полностью снимает max-height и не учитывает верхний stack; CSS .map-card-person считает max-height от постоянных13rem, хотя раскрытый imported composer+фильтры выше. Desktop уже измеряет stack через topEdgeUnderStack и ResizeObserver. Новый scope разрешает минимальную адаптацию mobile geometry этого же пути: обеспечить верх карточки ниже фактического composer/filter stack, сохранить нижнее крепление/CTA/внутреннюю прокрутку тела. Не менять размеры/позицию формы, z-index, анимационные timings или всю карту.
+
+Executor Terra6.1 High: до12мин/22calls. May edit components/maplibre/maplibre-scene.tsx, lib/maplibre/stack-edges.ts (если reusable geometry helper нужен), app/styles/map-controls.css только если требуется bound variable вместо константы, focused tests. Читать DESIGN, profile styles/react-logic/components/testing и feature map; ограничения остальных features сохраняются. Сначала точное минимальное решение root; затем meaningful regression fail-before/pass-after (геометрия с actual bounds, не snapshot стилей), lint/typecheck/targeted (hard timeout180s). Не повторять full suite/build до финального source и окончания dev browser3038; root/Sol повторят необходимые finalchecks. Никаких реальных публикаций/auth/payment/production изменений, no commit/push. Root ревьювит source, Sol CUA finaldesktop375/X. Не поднимать слой карточки поверх формы как обход.
+
+Проверки перед mobile-доработкой: lint/typecheck2099tests/build/budget PASS; deadcode дважды180s timeout безdiagnostic, не PASS. Commit11fc48d сохранён локально, push/PR ещё не выполнены.
+
+### Финальный browser после mobile geometry
+
+Sol CUA на375×812: card[12,372,351,360], X[312,393,30,30], центр(327,408) попадает вX; все9/9точек доступны (доfix3/9, центр попадал в«Фільтри»). Настоящий touch tap X убрал карточку сразу, composer closing→closed. Desktop1800×987 ordinary X иheld240ms PASS, при удержании phase=open и Xне движется, release убираетcard. Import117chars/25k/Kyiv,erase/outside/reopen,visiblekeyboardfocus,hit-test всех3filtersPASS. Resizeсохранилусловия.
+
+Geometry реализована в существующем mobile place() через reusable placeMobileCard и measured topEdgeUnderStack;bottom anchor не меняется. Regression2cases fail-before/pass-after; typecheck/lint:ciPASS. Финальный fullsuite/build/budget выполняются после этойправки. Постоянное поведение перенесено в docs/features/requests.md и DESIGN.md.
+
+Предыдущий mobile X gap выше теперь закрыт реальным touch тестом; это исторические записи до доработки. Production/публикаций нет.
+
+## Окончательные проверки, 2026-12-05
+
+После mobile geometry повторно PASS: npm run lint (0errors,385ESLint/4Stylelintwarnings), npm run typecheck, стандартный npm test (236/236files,2101/2101tests,152.17s), npm run build, npm run budget (все8routes; /draft-request1 669 608/1 670 000bytes). Геометрическая regression падала доfix и проходит после. Independent review замечания закрыты, root diffreviewPASS.
+
+Deadcode не подтверждён: два180s timeout безdiagnostic; это неPASS. CSS иtimings не менялись. Локальный dev3038 остановлен, next-env.d.ts безdiff. Изменения Studio сохранены отдельно вrepo marketing-studio,commit2bccd25,bundle190148,900/1180native review.
+
+Следующий шаг здесь: commit mobile bounds иfeature/docs, push толькоcodex/draft-close-fix поSSH, scoped PR кproduction. Неmerge/deploy. ProductionHEAD поghAPI всёещёd203a939. Maincloneнетронут.
