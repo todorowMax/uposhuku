@@ -27,7 +27,7 @@
 | 2 | Composer hook/notice, локальное хранение, регрессионные тесты | done | Первая ссылка заполняет форму, совпадающий снимок не сбрасывает поля. Разные запросы меняются местами только после успешной записи обеих копий. Основная сессия проверила diff по [brief](draft-link-ux-executor.md). |
 | 3 | Lint, typecheck, профильные unit/hooks и контроль исходной регрессии | done | До изменений `npm run test:hooks -- tests/hooks/draft-link-composer.test.tsx -t 'повторно відкриває'`: 2 fail (`applied` → `incoming`). После исправления: 44 hooks и 33 unit прошли; `npm run lint:ci` (0 ошибок, 385 ESLint и 4 Stylelint warnings, в действующих пределах); `next typegen` + неизменный `next-env.d.ts` + `npm run typecheck`; `git diff --check`. |
 | 4 | Браузер 1440/375 px и клавиатура | done | Основная сессия проверила первую ссылку, повтор, вторую ссылку, замену, перезагрузку и два обратных переключения. Возвращаются текст, теги и условия; у примера с бюджетом видны 25 000 ₴ и Киев, у первого их нет. На 375 px `scrollWidth=375`, форма `x=16`, `width=343`, кнопка целиком видна. На 1440 px без горизонтальной прокрутки; Tab показал фокус на «Повернути попередній запит» (`outline=1px`), Enter вернул запрос, фокус перешёл в поле. |
-| 5 | Черновой PR с проверенным локальным исправлением | in progress | codex/draft-link-ux от production6686b71; основной diff проверен, посторонних runtime изменений нет. |
+| 5 | Черновой PR с проверенным локальным исправлением | done | [PR7](https://github.com/todorowMax/uposhuku/pull/7), commit6eb84e3; draft, base production, head codex/draft-link-ux. Pre-commit strict и pre-push typecheck/ratchet прошли. |
 | 6 | Разобрать полный suite и отдельно выпустить production batch | todo | Без автоматического merge/deploy. |
 
 ## Decisions
@@ -60,4 +60,4 @@ npm run test:unit -- --maxWorkers=1 tests/unit/request-draft-links.test.ts tests
 
 ## Final status
 
-05.12.2026: исправление, профильные проверки, локальный браузер и ревью основной сессии готовы. Полный прогон не завершился в 300 с. Изменение оформляется отдельным черновым PR; production не менялся. Публичных отправок и реальных публикаций не было.
+05.12.2026: исправление, профильные проверки, локальный браузер и ревью основной сессии готовы. [Черновой PR7](https://github.com/todorowMax/uposhuku/pull/7), commit6eb84e3. Полный прогон не завершился в 300 с; production не менялся. Публичных отправок и реальных публикаций не было.
