@@ -290,8 +290,8 @@ export function RequestComposer() {
   // Навіть коли тегів ще нема, під текстом стоїть «+ Додати тег».
   const cannotSwitch = Boolean(authFlow || publishing || files.items.length || files.busy || ((conflict || hasPrevious) && loadDraft()?.pending));
   const shownConflict = conflict === "replace" && cannotSwitch ? (files.items.length || files.busy ? "files" : "busy") : conflict;
-  const showNotice = publishing || link.kind === "loading" || link.kind === "error" || shownConflict || fromLink || hasPrevious ||
-    storageFailed || swapFailed || Boolean(storedWithFiles) || (imported && (Boolean(expiredDate) || attempt?.result === "failed"));
+  const showNotice = Boolean(publishing || link.kind === "loading" || link.kind === "error" || shownConflict || fromLink || hasPrevious ||
+    storageFailed || swapFailed || storedWithFiles || (imported && (Boolean(expiredDate) || attempt?.result === "failed")));
   const notice = showNotice ? <DraftLinkNotice link={link} conflict={shownConflict} fromLink={fromLink} storageFailed={storageFailed}
     failed={imported && attempt?.result === "failed"} expiredDate={imported ? expiredDate : null} storedWithFiles={storedWithFiles} swapFailed={swapFailed}
     hasPrevious={hasPrevious} restoreBlock={restoreBlock} restoreFailure={restoreFailure} onRetry={retryDraftLink} onDismiss={dismiss}

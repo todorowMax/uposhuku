@@ -54,6 +54,23 @@ describe("перемикання запитів за посиланням", () =
     expect(await screen.findByRole("button", { name: replaceWithLinked })).toBeTruthy();
     expect(loadDraft()?.remote).toBe(true);
   });
+  it("розкладає попередження, поле та дії при першому відкритті іншого запиту після входу", async () => {
+    sessionStore.set({ status: "user", user: { id: "u1", email: "test@example.com", name: null, via: "email" } });
+    const initial = { ...draft, text: "Мій власний текст" };
+    saveDraft(initial, false);
+    render(<RequestComposer />);
+
+    await openIncoming(draft);
+
+    expect(await screen.findByRole("button", { name: replaceWithLinked })).toBeTruthy();
+    expect(requestField().value).toBe(initial.text);
+    expect(loadDraft()?.draft).toEqual(initial);
+    expect(screen.getByLabelText("Додати файл")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Знайти виконавців" }).tabIndex).toBe(0);
+    expect(requestField().closest("form")?.dataset).toMatchObject({
+      expanded: "true", wide: "true", actionsVisible: "true", tray: "true",
+    });
+  });
   it("відкриває інший запит лише після явної дії та відновлює попередній після перезавантаження", async () => {
     const initial = { ...draft, text: "Мій власний текст", budget: 2400 };
     saveDraft(initial, false);
@@ -105,6 +122,7 @@ describe("перемикання запитів за посиланням", () =
     expect(screen.queryByRole("button", { name: replaceWithLinked })).toBeNull();
     expect(requestField().value).toBe(draft.text);
     expect(readDraftStorage()).toMatchObject({ kind: "ready", previous: { draft: initial } });
+    expect(requestField().closest("form")?.dataset.tray).toBe("true");
   });
   it("нічого не замінює, якщо браузер не може зберегти обидва запити", async () => {
     const initial = { ...draft, text: "Мій власний текст" };
@@ -135,6 +153,7 @@ describe("перемикання запитів за посиланням", () =
     expect(await screen.findByText(/Не вдалося прочитати збережений запит/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: replaceWithLinked })).toBeNull();
     expect(window.localStorage.getItem("vm:request-draft")).toBe(malformed);
+    expect(requestField().closest("form")?.dataset.tray).toBe("true");
   });
   it("не замінює поточну дію входу або публікації", async () => {
     authFlowStore.set({ mode: "publish" });
@@ -144,6 +163,7 @@ describe("перемикання запитів за посиланням", () =
     expect(screen.queryByRole("button", { name: replaceWithLinked })).toBeNull();
     expect(authFlowStore.get()).toEqual({ mode: "publish" });
     expect(loadDraft()).toBeNull();
+    expect(requestField().closest("form")?.dataset.tray).toBe("true");
   });
   it("не дозволяє замінити поточні файли", async () => {
     sessionStore.set({ status: "user", user: { id: "u1", email: "test@example.com", name: null, via: "email" } });
@@ -154,6 +174,7 @@ describe("перемикання запитів за посиланням", () =
     expect(await screen.findByText(/Запит із файлами не можна замінити/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: replaceWithLinked })).toBeNull();
     expect(requestField().value).toBe(draft.text);
+    expect(requestField().closest("form")?.dataset.tray).toBe("true");
   });
   it("не показує конфлікт при повторному відкритті запиту з минулим терміном", async () => {
     const expired = { ...draft, deadlineDate: "2000-01-01" };
