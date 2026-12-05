@@ -15,10 +15,10 @@ import { useStore } from "@/lib/store";
 import * as tagEngine from "@/lib/tags/engine";
 
 type Phase = "closed" | "wide" | "opening" | "open" | "closing";
-export const useDraftLinkImport = ({ text, setText, params, setParams, tags, files, selected, inputRef, setInputPhase, setNarrowing }: {
+export const useDraftLinkImport = ({ text, setText, params, setParams, tags, files, selected, inputRef, setInputPhase, setNarrowing, clearPhaseTimer }: {
   text: string; setText: Dispatch<SetStateAction<string>>; params: RequestParamsValue; setParams: Dispatch<SetStateAction<RequestParamsValue>>;
   tags: ReturnType<typeof useRequestTags>; files: ReturnType<typeof useRequestFiles>; selected: string[];
-  inputRef: RefObject<HTMLTextAreaElement | null>; setInputPhase: Dispatch<SetStateAction<Phase>>; setNarrowing: Dispatch<SetStateAction<boolean>>;
+  clearPhaseTimer: () => void; inputRef: RefObject<HTMLTextAreaElement | null>; setInputPhase: Dispatch<SetStateAction<Phase>>; setNarrowing: Dispatch<SetStateAction<boolean>>;
 }) => {
   const [paramsVersion, setParamsVersion] = useState(0);
   const [imported, setImported] = useState(false);
@@ -45,13 +45,14 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setParams({ budget: draft.budget ?? null, deadline: draft.deadline ?? null, deadlineDate: draft.deadlineDate ?? null,
       cityId: draft.cityId ?? null, remote: false, channel: draft.channelOptIn ?? true });
     setParamsVersion((version) => version + 1);
+    clearPhaseTimer();
     setInputPhase("open");
     setNarrowing(false);
     composingStore.set(true);
     showRequestsListStore.set(false);
     setImported(true);
     if (persist) setStorageFailed(!saveDraft(draft, false, { imported: true }));
-  }, [restoreTags, setInputPhase, setNarrowing, setParams, setText]);
+  }, [clearPhaseTimer, restoreTags, setInputPhase, setNarrowing, setParams, setText]);
 
   const acceptIncoming = useCallback(() => {
     const incoming = draftLinkStore.get();

@@ -24,3 +24,15 @@ export const bottomEdgeAboveControls = (bounds: DOMRect, left: number, width: nu
   const overlaps = box && box.right - bounds.left > left && box.left - bounds.left < left + width;
   return overlaps ? box.top - bounds.top - 12 : bounds.height - 16;
 };
+
+/** Розміщення мобільної картки з нижнім кріпленням. */
+export const placeMobileCard = (card: HTMLElement, bounds: DOMRect) => {
+  card.style.removeProperty("left");
+  card.style.removeProperty("top");
+  const parent = card.offsetParent?.getBoundingClientRect();
+  if (!parent) return;
+  const left = parent.left + card.offsetLeft - bounds.left;
+  const top = topEdgeUnderStack(bounds, left, card.offsetWidth);
+  const bottom = parent.top + card.offsetTop + card.offsetHeight - bounds.top;
+  card.style.maxHeight = `${Math.max(0, bottom - top)}px`;
+};
