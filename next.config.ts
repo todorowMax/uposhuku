@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
   // Заголовки звідси перекривають заголовки маршруту, а з двох правил для одного шляху діє пізніше.
   headers: async () => [
     { source: "/:path*", headers: Object.entries(securityHeaders({ dev: process.env.NODE_ENV !== "production", rpcUrl: process.env.CRYPTO_RPC_URL })).map(([key, value]) => ({ key, value })) },
+    { source: "/draft-request", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     { source: REQUEST_FILE_SOURCE, headers: [{ key: "Content-Security-Policy", value: requestFilePolicy() }] },
   ],
 };

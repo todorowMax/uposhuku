@@ -28,7 +28,11 @@ import { RestoreNotice } from "@/components/requests/restore-notice";
 import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/lib/auth/client";
 import { offersCollapsedStore, useActiveRequest } from "@/lib/requests/offers";
 import { useSidePanelOpen, useSidePanelWide } from "@/lib/requests/side-panel";
-import { loadDraft, saveDraft } from "@/lib/requests/draft";
+import { DraftLinkNotice } from "@/components/composer/draft-link-notice";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/requests/draft";
+import { discardDraftLink, noteDraftLinkInteraction, retryDraftLink } from "@/lib/requests/draft-link-client";
+import { draftAttemptStore, draftPublicationStore } from "@/lib/requests/draft-lifecycle";
+import { useDraftLinkImport } from "@/components/composer/use-draft-link-import";
 import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import * as tagEngine from "@/lib/tags/engine";
@@ -59,6 +63,8 @@ export function RequestComposer() {
   const files = useRequestFiles();
   const { mentions, selected, suggestions } = tags;
   const authFlow = useStore(authFlowStore);
+  const publishingId = useStore(draftPublicationStore);
+  const publishing = Boolean(publishingId && loadDraft()?.attemptId === publishingId);
   const session = useStore(sessionStore);
   const requests = useStore(requestsStore);
   /**
@@ -170,10 +176,14 @@ export function RequestComposer() {
     // activeTags — рядок, щоб новий масив того самого запиту не перезапускав ефект.
   }, [selected, activeTags, Boolean(activeRequest)]);
 
+  const { link, conflict, setConflict, imported, setImported, storageFailed, setStorageFailed, dateNotice,
+    storedWithFiles, attempt, paramsVersion, acceptIncoming } = useDraftLinkImport({ text, setText, params, setParams,
+      tags, files, selected, inputRef, setInputPhase, setNarrowing });
+
   // Повернулися з Google з чернеткою: публікуємо її, як після коду з листа.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("auth") !== "google") return;
+    if (url.pathname === "/draft-request" || url.searchParams.get("auth") !== "google") return;
     url.searchParams.delete("auth");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     if (loadDraft()?.pending) authFlowStore.set({ mode: "publish" });
@@ -214,8 +224,17 @@ export function RequestComposer() {
    * Чернетку кладемо в браузер до входу: після Google сторінка
    * перезавантажується, і без неї запит загубився б.
    */
+  const isPublishingCurrent = () => Boolean(draftPublicationStore.get() && draftPublicationStore.get() === loadDraft()?.attemptId);
+  const guardedTags = {
+    ...tags,
+    removeTag: (id: string) => { if (!isPublishingCurrent()) tags.removeTag(id); },
+    addTag: (id: string, source?: Parameters<typeof tags.addTag>[1]) => { if (!isPublishingCurrent()) tags.addTag(id, source); },
+    toggleTag: (id: string) => !isPublishingCurrent() && tags.toggleTag(id),
+  };
+
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
+    if (isPublishingCurrent()) return;
     if (text.trim().length < 3) {
       inputRef.current?.focus();
       return;
@@ -232,12 +251,18 @@ export function RequestComposer() {
       cityId: params.cityId,
       channelOptIn: params.channel,
     };
-    saveDraft(draft, true);
+    draftAttemptStore.set(null);
+    const attempt = imported ? { imported: true, attemptId: crypto.randomUUID() } : undefined;
+    if (!saveDraft(draft, true, attempt) && imported) {
+      setStorageFailed(true);
+      return;
+    }
     track(EVENTS.requestSubmitClicked, { tags: draft.tags.length, has_budget: Boolean(draft.budget), has_city: Boolean(draft.cityId), files: draft.files.length });
     authFlowStore.set({ mode: "publish" });
   };
 
   const onPublished = (_request: PublishedRequest) => {
+    setImported(false);
     setMapMode("performers");
     offersCollapsedStore.set(true);
     setText("");
@@ -257,7 +282,18 @@ export function RequestComposer() {
   };
 
   // Навіть коли тегів ще нема, під текстом стоїть «+ Додати тег».
-  const hasTray = selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
+  const showNotice = publishing || link.kind === "loading" || link.kind === "error" || conflict || imported || storageFailed || Boolean(storedWithFiles);
+  const canClear = imported && text.trim() === "" && selected.length === 0 && !tags.dirty && files.items.length === 0 &&
+    params.budget === null && params.deadline === null && params.deadlineDate === null && params.cityId === null && !params.remote;
+  const notice = showNotice ? <DraftLinkNotice link={link} conflict={conflict} imported={imported} storageFailed={storageFailed}
+    failed={attempt?.result === "failed"} dateNotice={dateNotice} storedWithFiles={storedWithFiles} canClear={canClear}
+    onRetry={retryDraftLink} onDismiss={() => { discardDraftLink(); setConflict(false); }} onApply={acceptIncoming}
+    onClear={() => { clearDraft(); setImported(false); setParams(EMPTY_PARAMS); }} /> : null;
+  const hasTray = showNotice || selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
+
+  useEffect(() => {
+    if (showNotice && !activeRequest && inputPhase === "closed") queueMicrotask(() => setInputPhase("open"));
+  }, [showNotice, activeRequest, inputPhase]);
 
   useLayoutEffect(() => {
     const form = formRef.current;
@@ -284,7 +320,7 @@ export function RequestComposer() {
       if (element) observer.observe(element);
     }
     return () => observer.disconnect();
-  }, [inputPhase, expanded, text, selected, suggestions, files.items, files.notice]);
+  }, [inputPhase, expanded, text, selected, suggestions, files.items, files.notice, showNotice, conflict, link, storedWithFiles]);
 
   return (
     <div
@@ -294,11 +330,15 @@ export function RequestComposer() {
       }`}
     >
       <RestoreNotice />
-      {activeRequest && requests && <RequestDock key={activeRequest.id} requests={requests} active={activeRequest} />}
+      {activeRequest && requests && <RequestDock key={activeRequest.id} requests={requests} active={activeRequest}>{notice}</RequestDock>}
+      <span className="sr-only" role="status">{publishing ? "Публікуємо запит. Зачекайте завершення." : ""}</span>
       <form
+        aria-busy={publishing || undefined}
         hidden={Boolean(activeRequest)}
         ref={formRef}
         onSubmit={submit}
+        onChangeCapture={noteDraftLinkInteraction}
+        onInputCapture={noteDraftLinkInteraction}
         data-expanded={expanded}
         data-wide={wide}
         data-actions-visible={actionsVisible}
@@ -308,11 +348,18 @@ export function RequestComposer() {
       >
         {expanded && hasTray && (
           <div className="composer-tray">
-            <Attachments items={files.items} notice={files.notice} onRemove={files.remove} />
-            <RequestTagRow tags={tags} canPropose={session.status === "user"} />
+            {notice}
+            {publishing && <p className="text-sm text-ink-muted">Публікуємо запит. Зачекайте завершення.</p>}
+            <fieldset disabled={publishing} className="contents">
+              <legend className="sr-only">Теги й файли запиту</legend>
+              <Attachments items={files.items} notice={files.notice} onRemove={(id) => { if (!isPublishingCurrent()) files.remove(id); }} />
+              <RequestTagRow tags={guardedTags} canPropose={session.status === "user"} />
+            </fieldset>
           </div>
         )}
 
+        <fieldset disabled={publishing} className="contents">
+        <legend className="sr-only">Редагування запиту</legend>
         <label htmlFor="request" className="sr-only">
           {proposeLabel ?? "Що потрібно створити?"}
         </label>
@@ -325,7 +372,7 @@ export function RequestComposer() {
             id="request"
             ref={inputRef}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => { if (!isPublishingCurrent()) setText(event.target.value); }}
             onFocus={openInput}
             onKeyDown={onKeyDown}
             onScroll={(event) => {
@@ -340,7 +387,7 @@ export function RequestComposer() {
         {expanded && (
           <div className="composer-actions">
             {session.status === "user" && <FilePickerButton onPick={files.pick} tabIndex={actionsVisible ? 0 : -1} />}
-            <RequestParams value={params} onChange={setParams} />
+            <RequestParams key={paramsVersion} value={params} onChange={(value) => { if (!isPublishingCurrent()) setParams(value); }} />
             <button
               type="submit"
               tabIndex={actionsVisible ? 0 : -1}
@@ -368,6 +415,7 @@ export function RequestComposer() {
           </button>
         </span>
         {showFirstSteps && <FirstSteps audience="customer" />}
+        </fieldset>
       </form>
 
       {authFlow ? (

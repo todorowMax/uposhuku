@@ -17,6 +17,7 @@ export interface RateRule {
 
 /** Правила за маршрутами: скільки звернень користувача за вікно. */
 export const RATE_RULES = {
+  draftLinkResolve: { max: 60, windowMs: 10 * MINUTE },
   dealCreate: { max: 20, windowMs: 60 * MINUTE },
   dealAction: { max: 60, windowMs: 10 * MINUTE },
   feeInvoice: { max: 10, windowMs: 60 * MINUTE },
