@@ -7,7 +7,14 @@ import { draftAttemptStore, finishDraftAttempt } from "@/lib/requests/draft-life
 import { loadDraft, saveDraft } from "@/lib/requests/draft";
 
 vi.mock("@/components/composer/attachments", () => ({ Attachments: () => null }));
-vi.mock("@/components/composer/file-picker-button", () => ({ FilePickerButton: () => null }));
+vi.mock("@/components/composer/file-picker-button", () => ({
+  FilePickerButton: ({ onPick }: { onPick: (event: React.ChangeEvent<HTMLInputElement>) => void }) =>
+    <input aria-label="Додати файл" type="file" onChange={onPick} />,
+}));
+vi.mock("@/lib/requests/files-client", () => ({
+  uploadRequestFile: () => new Promise(() => {}),
+  discardRequestFile: vi.fn(),
+}));
 vi.mock("@/components/composer/request-tag-row", () => ({ RequestTagRow: () => null }));
 vi.mock("@/components/composer/specialist-filters", () => ({ SpecialistFilters: () => null }));
 vi.mock("@/components/first-steps/lazy-first-steps", () => ({ FirstSteps: () => null }));
@@ -33,7 +40,7 @@ beforeEach(() => {
   draftAttemptStore.set(null);
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("імпорт у поле запиту", () => {
   it("заповнює поле без входу або публікації й зберігає pending=false", async () => {
@@ -44,6 +51,176 @@ describe("імпорт у поле запиту", () => {
     expect(composingStore.get()).toBe(true);
     expect(loadDraft()?.pending).toBe(false);
     expect(loadDraft()?.draft.channelOptIn).toBe(false);
+  });
+  it("порожній імпорт згортається надовго і зберігає умови після повторного відкриття", async () => {
+    render(<RequestComposer />);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    vi.useFakeTimers();
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(document.body);
+    const form = field.closest("form")!;
+    expect(form.dataset.phase).toBe("closing");
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(form.dataset.phase).toBe("closed");
+    expect(loadDraft()?.draft.cityId).toBe("kyiv");
+    expect(loadDraft()?.pending).toBe(false);
+    fireEvent.focus(field);
+    await act(async () => { vi.advanceTimersByTime(240); });
+    await act(async () => { vi.advanceTimersByTime(680); });
+    expect(form.dataset.phase).toBe("open");
+    fireEvent.click(document.body);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(form.dataset.phase).toBe("closed");
+    expect(loadDraft()?.draft.cityId).toBe("kyiv");
+    expect(loadDraft()?.pending).toBe(false);
+  });
+  it("зовнішня кнопка виконує click до початку згортання порожнього поля", async () => {
+    const phasesAtClick: (string | undefined)[] = [];
+    const closeProfile = vi.fn(() => phasesAtClick.push(document.querySelector("#request")?.closest("form")?.dataset.phase));
+    render(<><RequestComposer /><button type="button" onClick={closeProfile}>Закрити профіль</button></>);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    vi.useFakeTimers();
+    fireEvent.change(field, { target: { value: "" } });
+    const button = screen.getByRole("button", { name: "Закрити профіль" });
+    fireEvent.pointerDown(button);
+    expect(field.closest("form")!.dataset.phase).toBe("open");
+    expect(closeProfile).not.toHaveBeenCalled();
+    fireEvent.pointerUp(button);
+    fireEvent.click(button);
+    expect(closeProfile).toHaveBeenCalledOnce();
+    expect(phasesAtClick).toEqual(["open"]);
+    expect(field.closest("form")!.dataset.phase).toBe("closing");
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(field.closest("form")!.dataset.phase).toBe("closed");
+  });
+  it("click всередині поля та порталу не закриває порожню форму", async () => {
+    render(<RequestComposer />);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    fireEvent.change(field, { target: { value: "" } });
+    const form = field.closest("form")!;
+    fireEvent.click(field);
+    expect(form.dataset.phase).toBe("open");
+    const portal = document.createElement("div");
+    portal.dataset.slot = "popover-content";
+    document.body.appendChild(portal);
+    try {
+      fireEvent.click(portal);
+      expect(form.dataset.phase).toBe("open");
+    } finally { portal.remove(); }
+  });
+  it("клавіатурний click зовні згортає порожню форму", async () => {
+    const closeProfile = vi.fn();
+    render(<><RequestComposer /><button type="button" onClick={closeProfile}>Закрити профіль</button></>);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Закрити профіль" }), { detail: 0 });
+    expect(closeProfile).toHaveBeenCalledOnce();
+    expect(field.closest("form")!.dataset.phase).toBe("closing");
+  });
+  it("нове повідомлення про помилку розкриває закрите поле", async () => {
+    render(<RequestComposer />);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    vi.useFakeTimers();
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(document.body);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(field.closest("form")!.dataset.phase).toBe("closed");
+    await act(async () => { draftLinkStore.set({ kind: "error", retryable: false }); });
+    expect(field.closest("form")!.dataset.phase).toBe("open");
+    expect(screen.getByText(/Не вдалося відкрити посилання/)).toBeTruthy();
+    expect(loadDraft()?.draft.cityId).toBe("kyiv");
+  });
+  it.each([
+    { notice: { kind: "loading" } as const, elapsed: 0 },
+    { notice: { kind: "loading" } as const, elapsed: 300 },
+    { notice: { kind: "error", retryable: false } as const, elapsed: 0 },
+    { notice: { kind: "error", retryable: false } as const, elapsed: 300 },
+  ])(
+    "нове повідомлення $notice.kind після $elapsed мс згортання лишається видимим",
+    async ({ notice, elapsed }) => {
+      render(<RequestComposer />);
+      act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+      const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+      await waitFor(() => expect(field.value).toBe(draft.text));
+      vi.useFakeTimers();
+      fireEvent.change(field, { target: { value: "" } });
+      fireEvent.click(document.body);
+      await act(async () => { vi.advanceTimersByTime(elapsed); });
+      expect(field.closest("form")!.dataset.phase).toBe("closing");
+      await act(async () => { draftLinkStore.set(notice); });
+      expect(field.closest("form")!.dataset.phase).toBe("open");
+      await act(async () => { vi.advanceTimersByTime(680); });
+      expect(field.closest("form")!.dataset.phase).toBe("open");
+      expect(loadDraft()?.draft.cityId).toBe("kyiv");
+      expect(loadDraft()?.pending).toBe(false);
+    },
+  );
+  it("імпорт під час згортання скасовує таймер закриття", async () => {
+    render(<RequestComposer />);
+    await act(async () => { draftLinkStore.set({ kind: "loading" }); });
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    const form = field.closest("form")!;
+    expect(form.dataset.phase).toBe("open");
+    vi.useFakeTimers();
+    fireEvent.click(document.body);
+    expect(form.dataset.phase).toBe("closing");
+    await act(async () => { draftLinkStore.set({ kind: "incoming", draft, touched: false }); });
+    expect(field.value).toBe(draft.text);
+    expect(form.dataset.phase).toBe("open");
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(form.dataset.phase).toBe("open");
+    expect(field.value).toBe(draft.text);
+  });
+  it("нова помилка того самого типу відкриває форму, стара не відкриває", async () => {
+    render(<RequestComposer />);
+    const error = { kind: "error", retryable: false } as const;
+    await act(async () => { draftLinkStore.set(error); });
+    const form = screen.getByLabelText("Що потрібно створити?").closest("form")!;
+    expect(form.dataset.phase).toBe("open");
+    vi.useFakeTimers();
+    fireEvent.click(document.body);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(form.dataset.phase).toBe("closed");
+    await act(async () => { draftLinkStore.set(error); });
+    expect(form.dataset.phase).toBe("closed");
+    await act(async () => { draftLinkStore.set({ kind: "error", retryable: false }); });
+    expect(form.dataset.phase).toBe("open");
+  });
+  it("текст не згортає форму при натисканні поза нею", async () => {
+    render(<RequestComposer />);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    fireEvent.click(document.body);
+    expect(field.closest("form")!.dataset.phase).toBe("open");
+    expect(field.value).toBe(draft.text);
+  });
+  it("порожній текст із файлом не згортає форму", async () => {
+    sessionStore.set({ status: "user", user: { id: "u1", email: "test@example.com", name: null, via: "email" } });
+    render(<RequestComposer />);
+    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
+    await waitFor(() => expect(field.value).toBe(draft.text));
+    fireEvent.change(screen.getByLabelText("Додати файл"), { target: { files: [new File(["data"], "test.txt", { type: "text/plain" })] } });
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(document.body);
+    expect(field.closest("form")!.dataset.phase).toBe("open");
   });
   it("не замінює введений текст після пізньої відповіді", async () => {
     render(<RequestComposer />);
@@ -108,5 +285,13 @@ describe("імпорт у поле запиту", () => {
     expect(loadDraft()?.draft.text).toBe("Інша задача");
     expect(loadDraft()?.pending).toBe(true);
     expect(authFlowStore.get()).toBeNull();
+    vi.useFakeTimers();
+    const form = screen.getByLabelText("Що потрібно створити?").closest("form")!;
+    fireEvent.click(document.body);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    await act(async () => { vi.advanceTimersByTime(380); });
+    expect(form.dataset.phase).toBe("closed");
+    expect(loadDraft()?.draft.text).toBe("Інша задача");
+    expect(loadDraft()?.pending).toBe(true);
   });
 });

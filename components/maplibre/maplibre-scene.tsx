@@ -39,7 +39,7 @@ import { setMapReady } from "@/lib/map/ready";
 import { getRequestTags, getServerRequestTags, subscribeRequestTags } from "@/lib/map/request-tags";
 import type { Performer, PlacementTier } from "@/lib/map/types";
 import { cityFilter, filterTags, groupFilter, onlineFilter, tagMatches, useStore } from "@/lib/map/filters";
-import { bottomEdgeAboveControls, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
+import { bottomEdgeAboveControls, placeMobileCard, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
 import { groupTitle } from "@/lib/map/short-card";
 import { whenStyleReady } from "@/lib/maplibre/style-ready";
 import { isChromium } from "@/lib/ui/glass";
@@ -1659,9 +1659,7 @@ export default function MapLibreScene() {
     if (!ready || !map || !card || !anchor) return;
     const place = () => {
       if (window.innerWidth < 640) {
-        card.style.removeProperty("left");
-        card.style.removeProperty("top");
-        card.style.removeProperty("max-height");
+        placeMobileCard(card, map.getContainer().getBoundingClientRect());
         return;
       }
       const point = map.project([anchor.lng, anchor.lat]);

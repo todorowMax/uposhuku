@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -90,10 +91,10 @@ export function RequestComposer() {
     if (phaseTimerRef.current !== null) window.clearTimeout(phaseTimerRef.current);
   }, []);
 
-  const clearPhaseTimer = () => {
+  const clearPhaseTimer = useCallback(() => {
     if (phaseTimerRef.current !== null) window.clearTimeout(phaseTimerRef.current);
     phaseTimerRef.current = null;
-  };
+  }, []);
 
   const openInput = () => {
     if (!focusTracked.current) {
@@ -143,14 +144,14 @@ export function RequestComposer() {
 
   useEffect(() => {
     if (inputPhase === "closed") return;
-    const onPointer = (event: PointerEvent) => {
+    const onOutsideClick = (event: MouseEvent) => {
       const target = event.target as Element;
       // Вибір тегу відкривається поза формою (портал), але це ще наше поле.
       if (target.closest?.('[data-slot="popover-content"], [data-slot="sheet-content"]')) return;
       if (!formRef.current?.contains(target)) closeInput();
     };
-    document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("click", onOutsideClick);
+    return () => document.removeEventListener("click", onOutsideClick);
   }, [inputPhase, text, files.items.length]);
 
   // Порожнє поле — чистий аркуш: прибрані й додані теги забуваємо.
@@ -178,7 +179,7 @@ export function RequestComposer() {
 
   const { link, conflict, setConflict, imported, setImported, storageFailed, setStorageFailed, dateNotice,
     storedWithFiles, attempt, paramsVersion, acceptIncoming } = useDraftLinkImport({ text, setText, params, setParams,
-      tags, files, selected, inputRef, setInputPhase, setNarrowing });
+      tags, files, selected, inputRef, setInputPhase, setNarrowing, clearPhaseTimer });
 
   // Повернулися з Google з чернеткою: публікуємо її, як після коду з листа.
   useEffect(() => {
@@ -291,9 +292,28 @@ export function RequestComposer() {
     onClear={() => { clearDraft(); setImported(false); setParams(EMPTY_PARAMS); }} /> : null;
   const hasTray = showNotice || selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
 
+  const previousNotice = useRef({ link: null as typeof link | null, conflict: false, imported: false, storageFailed: false,
+    storedWithFiles: false, publishing: false, failed: false, activeRequest: false });
   useEffect(() => {
-    if (showNotice && !activeRequest && inputPhase === "closed") queueMicrotask(() => setInputPhase("open"));
-  }, [showNotice, activeRequest, inputPhase]);
+    const previous = previousNotice.current;
+    const current = { link, conflict, imported, storageFailed, storedWithFiles: Boolean(storedWithFiles),
+      publishing, failed: attempt?.result === "failed", activeRequest: Boolean(activeRequest) };
+    previousNotice.current = current;
+    // React to a new notice, not to the existing notice surviving an explicit close.
+    const newLinkNotice = current.link !== previous.link && ["loading", "error", "incoming"].includes(current.link.kind);
+    const newNotice = newLinkNotice || (current.conflict && !previous.conflict) || (current.imported && !previous.imported) ||
+      (current.storageFailed && !previous.storageFailed) || (current.storedWithFiles && !previous.storedWithFiles) ||
+      (current.publishing && !previous.publishing) || (current.failed && !previous.failed) ||
+      (previous.activeRequest && !current.activeRequest && showNotice);
+    if (newNotice && showNotice && !activeRequest && (inputPhase === "closed" || inputPhase === "closing")) {
+      if (phaseTimerRef.current !== null) window.clearTimeout(phaseTimerRef.current);
+      phaseTimerRef.current = null;
+      queueMicrotask(() => {
+        setNarrowing(false);
+        setInputPhase("open");
+      });
+    }
+  }, [link, conflict, imported, storageFailed, storedWithFiles, publishing, attempt?.result, activeRequest, showNotice, inputPhase]);
 
   useLayoutEffect(() => {
     const form = formRef.current;
