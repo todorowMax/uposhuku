@@ -38,11 +38,10 @@ export default function MapLayout({ children, modal }: Readonly<{ children: Reac
       {/* Заставка в першому HTML: видна до завантаження JS карти. */}
       <MapSkeleton />
       <VibeMap />
-      <RequestComposer />
-      <div className="bottom-controls">
+      <RequestComposer>
         <AccountButton />
         <MapModeSwitch />
-      </div>
+      </RequestComposer>
       <FirstStepsHub />
       <ChromeReveal />
       <DeepLinkSync />

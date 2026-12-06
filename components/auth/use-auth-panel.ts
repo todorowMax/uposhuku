@@ -7,6 +7,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { gsap } from "gsap";
+import type { AuthPanelScreenTypes } from "./auth-panel";
 import { useTermsConsent } from "@/components/auth/use-terms-consent";
 import { useTurnstile } from "@/components/auth/use-turnstile";
 import { askPhone } from "@/lib/phone/client";
@@ -14,9 +15,9 @@ import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
 import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
 import { ApiError, addPublishedRequest, authFlowStore, publishRequest, requestsStore, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/requests/draft";
+import { clearDraft, loadDraft, sameDraftRevision, type StoredDraft } from "@/lib/requests/draft";
 import { finishDraftAttempt, publishDraftAttempt } from "@/lib/requests/draft-lifecycle";
-import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
+import type { PublishedRequest } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
 
@@ -32,19 +33,21 @@ const emptyCode = (length = 6) => Array.from({ length }, () => "");
  * Публікація після підтвердження телефона, коли вікно входу вже закрите. Не вдалось (номер не підтвердили чи сервер
  * відмовив): чернетка лишається в полі запиту, людина опублікує її сама.
  */
-const publishAfterPhone = async (draft: RequestDraft, attemptId: string | null, finish: (request: PublishedRequest) => void) => {
+const publishAfterPhone = async (saved: StoredDraft, finish: (request: PublishedRequest) => void) => {
+  const attemptId = saved.attemptId ?? null;
   if (!(await askPhone())) { finishDraftAttempt("cancelled", attemptId); return; }
   try {
-    if (attemptId && loadDraft()?.attemptId !== attemptId) return;
-    finish(await publishDraftAttempt(draft, attemptId, publishRequest));
+    if (!sameDraftRevision(saved, loadDraft())) return;
+    finish(await publishDraftAttempt(saved.draft, attemptId, publishRequest));
   } catch {
     finishDraftAttempt("failed", attemptId);
     // Чернетка не стерта: поле запиту покаже її знову.
   }
 };
 
-export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) => {
-  const flow = useStore(authFlowStore);
+export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, intent?: AuthPanelScreenTypes.Intent) => {
+  const activeFlow = useStore(authFlowStore);
+  const [flow] = useState(() => intent ? intent.flow : activeFlow);
   const session = useStore(sessionStore);
   const mode = flow?.mode ?? "login";
   const [step, setStep] = useState<AuthPanelTypes.Step>("email");
@@ -57,8 +60,9 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
   const [cooldown, setCooldown] = useState(0);
   const terms = useTermsConsent();
   const captcha = useTurnstile();
-  const [attemptId] = useState(() => mode === "publish" ? (loadDraft()?.attemptId ?? null) : null);
-  const [draft] = useState<RequestDraft | null>(() => (mode === "publish" ? (loadDraft()?.draft ?? null) : null));
+  const [savedDraft] = useState(() => intent ? intent.savedDraft : mode === "publish" ? loadDraft() : null);
+  const attemptId = savedDraft?.attemptId ?? null;
+  const ownsDraft = () => sameDraftRevision(savedDraft, loadDraft());
   const bodyRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef<{ focus: () => void }>(null);
   const startedRef = useRef(false);
@@ -68,26 +72,21 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
     track(EVENTS.authStarted, { from: mode === "publish" ? "request" : mode === "performer" ? "performer" : "account" });
   }, [mode]);
 
-  const close = () => {
-    if (step !== "publishing") {
-      if (mode === "publish") finishDraftAttempt("cancelled", attemptId);
-      authFlowStore.set(null);
-    }
-  };
 
   const finishPublish = (request: PublishedRequest) => {
-    if (attemptId && loadDraft()?.attemptId !== attemptId) {
+    const current = ownsDraft();
+    if (current) finishDraftAttempt("published", attemptId);
+    if (savedDraft) clearDraft(savedDraft);
+    if (!current) {
       requestsStore.set([request, ...(requestsStore.get() ?? []).filter((item) => item.id !== request.id)]);
       return;
     }
-    finishDraftAttempt("published", attemptId);
-    clearDraft();
     onPublished(request);
     addPublishedRequest(request);
   };
 
   const publish = async () => {
-    if (!draft) {
+    if (!savedDraft?.pending || authFlowStore.get() !== flow || !ownsDraft()) {
       setError("Чернетка запиту загубилась. Напишіть його ще раз.");
       setStep("failed");
       return;
@@ -95,17 +94,19 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
     setStep("publishing");
     setError(null);
     try {
-      const published = await publishDraftAttempt(draft, attemptId, publishRequest);
-      const currentAttempt = !attemptId || loadDraft()?.attemptId === attemptId;
+      const published = await publishDraftAttempt(savedDraft.draft, attemptId, publishRequest);
       finishPublish(published);
-      if (currentAttempt) authFlowStore.set(null);
+      if (authFlowStore.get() === flow) authFlowStore.set(null);
     } catch (reason) {
-      if (attemptId && loadDraft()?.attemptId !== attemptId) return;
+      if (!ownsDraft()) {
+        if (authFlowStore.get() === flow) authFlowStore.set(null);
+        return;
+      }
       if (reason instanceof ApiError && reason.code === PHONE_REQUIRED_CODE) {
         // Шторка над шторкою заборонена (DESIGN.md, «Шари»): вхід закриваємо, чернетка лишається збереженою,
         // і після підтвердження телефона запит публікується вже без вікна входу.
         authFlowStore.set(null);
-        void publishAfterPhone(draft, attemptId, finishPublish);
+        void publishAfterPhone(savedDraft, finishPublish);
         return;
       }
       // Так само з боргом: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
@@ -224,13 +225,12 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
               ? "Профіль виконавця"
               : "Вхід";
 
-  /** Перед переходом у Google чернетка запиту зберігається, щоб після повернення її опублікувати. */
+  /** До Google переходимо, якщо збережена спроба ще належить цій формі. */
   const beforeGoogle = (event: { preventDefault: () => void }) => {
     if (!terms.confirm()) return event.preventDefault();
-    if (draft) {
-      const saved = loadDraft();
-      if (attemptId && saved?.attemptId !== attemptId) return event.preventDefault();
-      if (!saveDraft(draft, true, saved ? { imported: saved.imported, attemptId: saved.attemptId } : undefined) && saved?.imported) event.preventDefault();
+    if (mode === "publish" && (!savedDraft?.pending || !ownsDraft())) {
+      event.preventDefault();
+      setError("Чернетка змінилася. Перевірте запит і спробуйте ще раз.");
     }
   };
 
@@ -251,7 +251,6 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
     captchaRef: captcha.boxRef,
     bodyRef,
     codeRef,
-    close,
     publish,
     sendCode,
     onDigits,

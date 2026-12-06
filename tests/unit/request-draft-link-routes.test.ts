@@ -56,7 +56,7 @@ it("resolve needs no session, does not expose identity, and errors never echo to
   const missing = await resolve(request(JSON.stringify({ token }))); privateHeaders(missing);
   expect(missing.status).toBe(404); expect(await missing.text()).not.toContain(token);
   expect(state.session).not.toHaveBeenCalled(); expect(state.create).not.toHaveBeenCalled(); expect(state.revoke).not.toHaveBeenCalled();
-  const snapshot = { draft: { text: "Тест", files: [], channelOptIn: false }, expiresAt: 123 };
+  const snapshot = { draft: { text: "Тест", files: [], channelOptIn: false }, sourceId: "rdl_1234567890abcdef", expiresAt: 123 };
   state.resolve.mockResolvedValue(snapshot);
   const found = await resolve(request(JSON.stringify({ token }))); privateHeaders(found);
   expect(await found.json()).toEqual(snapshot);

@@ -32,9 +32,9 @@ vi.mock("@/components/composer/request-params", () => ({
 }));
 
 export const requestField = () => screen.getByLabelText<HTMLTextAreaElement>("Що потрібно створити?");
-export const openIncoming = (draft: RequestDraft, touched = false) => act(async () => { draftLinkStore.set({ kind: "incoming", draft, touched }); });
-export const replaceWithLinked = "Відкрити запит із посилання";
-export const restorePrevious = "Повернути попередній запит";
+export const SOURCE_ID = "rdl_0000000000000001";
+export const openIncoming = (draft: RequestDraft, sourceId = SOURCE_ID) =>
+  act(async () => { draftLinkStore.set({ kind: "incoming", draft, sourceId }); });
 
 export const draft = { text: "Манікюр у Києві", tags: [{ id: "beauty", label: "Краса" }], files: [], budget: null, deadline: null, deadlineDate: null, cityId: "kyiv", channelOptIn: false };
 beforeEach(() => {

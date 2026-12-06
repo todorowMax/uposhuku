@@ -6,12 +6,10 @@ import type { RequestDraft } from "@/lib/requests/types";
 export type DraftLinkState =
   | { kind: "idle" | "loading" | "applied" }
   | { kind: "error"; retryable: boolean }
-  | { kind: "incoming"; draft: RequestDraft; touched: boolean };
+  | { kind: "incoming"; draft: RequestDraft; sourceId: string };
 export const draftLinkStore = createStore<DraftLinkState>({ kind: "idle" });
 
 let run = 0;
-let revision = 0;
-export const noteDraftLinkInteraction = () => { revision++; };
 let active: { token: string; abort: AbortController; cleanup?: ReturnType<typeof setTimeout> } | null = null;
 
 /** Fragment is removed before the first network call and never enters storage. */
@@ -32,13 +30,12 @@ export const startDraftLink = (retryToken?: string) => {
   }
   const abort = new AbortController();
   active = { token, abort };
-  const startedAt = revision;
   draftLinkStore.set({ kind: "loading" });
   const isCurrent = () => run === current && !abort.signal.aborted && active?.cleanup === undefined && window.location.pathname === "/draft-request";
   void import("./draft-link-resolve").then(async ({ resolveDraftLink }) => {
     if (!isCurrent()) return;
-    const draft = await resolveDraftLink(token, abort.signal);
-    if (isCurrent()) draftLinkStore.set({ kind: "incoming", draft, touched: revision !== startedAt });
+    const resolved = await resolveDraftLink(token, abort.signal);
+    if (isCurrent()) draftLinkStore.set({ kind: "incoming", ...resolved });
   }).catch(() => {
     if (isCurrent()) draftLinkStore.set({ kind: "error", retryable: true });
   });

@@ -38,7 +38,7 @@ it("D1 stores only hash; repeat reads are stable and cannot create requests or o
   expect(JSON.stringify(rows)).not.toContain(link!.token);
   expect(link!.expiresAt).toBe(now + DRAFT_LINK_TTL_MS);
   const result = await resolveRequestDraftLink(link!.token, now);
-  expect(result).toEqual({ expiresAt: link!.expiresAt, draft: {
+  expect(result).toEqual({ expiresAt: link!.expiresAt, sourceId: link!.id, draft: {
     text: input.text, tags: [{ id: TAGS[0].id, label: TAGS[0].label }], budget: null,
     deadline: null, deadlineDate: null, cityId: null, files: [], channelOptIn: false,
   } });

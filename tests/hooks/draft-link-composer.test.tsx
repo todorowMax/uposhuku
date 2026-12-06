@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { draft, replaceWithLinked, TestRequestComposer as RequestComposer } from "../helpers/draft-link-composer";
+import { draft, openIncoming, SOURCE_ID, TestRequestComposer as RequestComposer } from "../helpers/draft-link-composer";
 import { authFlowStore, sessionStore, composingStore } from "@/lib/auth/client";
 import { draftLinkStore } from "@/lib/requests/draft-link-client";
 import { draftAttemptStore, finishDraftAttempt } from "@/lib/requests/draft-lifecycle";
-import { loadDraft, saveDraft } from "@/lib/requests/draft";
+import { loadDraft, readDraftStorage, saveDraft } from "@/lib/requests/draft";
 
 describe("імпорт у поле запиту", () => {
   it("заповнює поле без входу або публікації й зберігає pending=false", async () => {
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     await waitFor(() => expect((screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement).value).toBe(draft.text));
     expect(authFlowStore.get()).toBeNull();
     expect(composingStore.get()).toBe(true);
@@ -20,7 +20,7 @@ describe("імпорт у поле запиту", () => {
   });
   it("порожній імпорт згортається надовго і зберігає умови після повторного відкриття", async () => {
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     vi.useFakeTimers();
@@ -48,7 +48,7 @@ describe("імпорт у поле запиту", () => {
     const phasesAtClick: (string | undefined)[] = [];
     const closeProfile = vi.fn(() => phasesAtClick.push(document.querySelector("#request")?.closest("form")?.dataset.phase));
     render(<><RequestComposer /><button type="button" onClick={closeProfile}>Закрити профіль</button></>);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     vi.useFakeTimers();
@@ -68,7 +68,7 @@ describe("імпорт у поле запиту", () => {
   });
   it("click всередині поля та порталу не закриває порожню форму", async () => {
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     fireEvent.change(field, { target: { value: "" } });
@@ -86,7 +86,7 @@ describe("імпорт у поле запиту", () => {
   it("клавіатурний click зовні згортає порожню форму", async () => {
     const closeProfile = vi.fn();
     render(<><RequestComposer /><button type="button" onClick={closeProfile}>Закрити профіль</button></>);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     fireEvent.change(field, { target: { value: "" } });
@@ -96,7 +96,7 @@ describe("імпорт у поле запиту", () => {
   });
   it("нове повідомлення про помилку розкриває закрите поле", async () => {
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     vi.useFakeTimers();
@@ -107,7 +107,8 @@ describe("імпорт у поле запиту", () => {
     expect(field.closest("form")!.dataset.phase).toBe("closed");
     await act(async () => { draftLinkStore.set({ kind: "error", retryable: false }); });
     expect(field.closest("form")!.dataset.phase).toBe("open");
-    expect(screen.getByText(/Не вдалося відкрити посилання/)).toBeTruthy();
+    vi.useRealTimers();
+    expect(await screen.findByText(/Не вдалося відкрити посилання/)).toBeTruthy();
     expect(loadDraft()?.draft.cityId).toBe("kyiv");
   });
   it.each([
@@ -119,7 +120,7 @@ describe("імпорт у поле запиту", () => {
     "нове повідомлення $notice.kind після $elapsed мс згортання лишається видимим",
     async ({ notice, elapsed }) => {
       render(<RequestComposer />);
-      act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+      act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
       const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
       await waitFor(() => expect(field.value).toBe(draft.text));
       vi.useFakeTimers();
@@ -144,7 +145,7 @@ describe("імпорт у поле запиту", () => {
     vi.useFakeTimers();
     fireEvent.click(document.body);
     expect(form.dataset.phase).toBe("closing");
-    await act(async () => { draftLinkStore.set({ kind: "incoming", draft, touched: false }); });
+    await act(async () => { draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }); });
     expect(field.value).toBe(draft.text);
     expect(form.dataset.phase).toBe("open");
     await act(async () => { vi.advanceTimersByTime(300); });
@@ -170,7 +171,7 @@ describe("імпорт у поле запиту", () => {
   });
   it("текст не згортає форму при натисканні поза нею", async () => {
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     fireEvent.click(document.body);
@@ -180,7 +181,7 @@ describe("імпорт у поле запиту", () => {
   it("порожній текст із файлом не згортає форму", async () => {
     sessionStore.set({ status: "user", user: { id: "u1", email: "test@example.com", name: null, via: "email" } });
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     fireEvent.change(screen.getByLabelText("Додати файл"), { target: { files: [new File(["data"], "test.txt", { type: "text/plain" })] } });
@@ -188,13 +189,14 @@ describe("імпорт у поле запиту", () => {
     fireEvent.click(document.body);
     expect(field.closest("form")!.dataset.phase).toBe("open");
   });
-  it("не замінює введений текст після пізньої відповіді", async () => {
+  it("зберігає введений текст перед відкриттям пізньої відповіді", async () => {
     render(<RequestComposer />);
+    await act(async () => {});
     fireEvent.change(screen.getByLabelText("Що потрібно створити?"), { target: { value: "Мій власний текст" } });
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: true }));
-    expect((screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement).value).toBe("Мій власний текст");
-    expect(await screen.findByRole("button", { name: replaceWithLinked })).toBeTruthy();
-    expect(loadDraft()).toBeNull();
+    await openIncoming(draft);
+    expect((screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement).value).toBe(draft.text);
+    expect(await screen.findByRole("button", { name: "Чернетки · 2" })).toBeTruthy();
+    expect(readDraftStorage().drafts.map(({ draft }) => draft.text)).toEqual([draft.text, "Мій власний текст"]);
   });
   it("відновлює локальну чернетку після звичайного входу без публікації", async () => {
     saveDraft(draft, false);
@@ -204,18 +206,17 @@ describe("імпорт у поле запиту", () => {
     expect(authFlowStore.get()).toBeNull();
     expect(loadDraft()?.pending).toBe(false);
   });
-  it("не перезаписує умови, вибрані без тексту", async () => {
+  it("зберігає умови, вибрані без тексту, як окрему чернетку", async () => {
     render(<RequestComposer />);
     fireEvent.focus(screen.getByLabelText("Що потрібно створити?"));
     const budget = await screen.findByRole("button", { name: /Бюджет/ });
     fireEvent.click(budget);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
-    expect(await screen.findByRole("button", { name: replaceWithLinked })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Бюджет 1200/ })).toBeTruthy();
+    await openIncoming(draft);
+    expect(readDraftStorage().drafts.map(({ draft }) => draft.budget)).toEqual([null, 1200]);
   });
   it("скасування власної спроби зберігає правки з pending=false", async () => {
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     await waitFor(() => expect(loadDraft()?.imported).toBe(true));
     fireEvent.submit(screen.getByLabelText("Що потрібно створити?").closest("form")!);
     const id = loadDraft()?.attemptId;
@@ -246,9 +247,9 @@ describe("імпорт у поле запиту", () => {
   it("не перезаписує збережений pending=true навіть без тексту у формі", async () => {
     saveDraft({ ...draft, text: "Інша задача" }, true);
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     expect(await screen.findByText(/Завершіть поточну дію/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: replaceWithLinked })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Чернетки/ })).toBeNull();
     expect(loadDraft()?.draft.text).toBe("Інша задача");
     expect(loadDraft()?.pending).toBe(true);
     expect(authFlowStore.get()).toBeNull();
