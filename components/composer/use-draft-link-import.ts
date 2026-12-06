@@ -6,7 +6,7 @@ import type { useRequestTags } from "@/components/composer/use-request-tags";
 import type { useRequestFiles } from "@/components/composer/use-request-files";
 import { authFlowStore, composingStore, showRequestsListStore } from "@/lib/auth/client";
 import {
-  DRAFT_STORAGE_KEY, migrateDraftStorage, openStoredDraft, readDraftStorage, sameDraftRevision, writeDraft,
+  DRAFT_STORAGE_KEY, deleteStoredDraft, migrateDraftStorage, openStoredDraft, readDraftStorage, sameDraftRevision, writeDraft,
   type DraftSnapshot, type StoredDraft,
 } from "@/lib/requests/draft";
 import { discardDraftLink, draftLinkStore, type DraftLinkState } from "@/lib/requests/draft-link-client";
@@ -260,8 +260,40 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setStale(false);
   };
 
+  const deleteDraft = (entry: StoredDraft) => {
+    if (authFlowStore.get() || draftPublicationStore.get() || files.busy || files.items.length ||
+      ["loading", "incoming"].includes(draftLinkStore.get().kind) || otherComposerLayer()) return false;
+    const editing = entry.id === editorId;
+    const saved = basis.current;
+    if (editing && (stale || !editorApplied.current || !sameDraftRevision(entry, saved) ||
+      savedSnapshot.current !== snapshot || (inputRef.current && inputRef.current.value !== text))) return false;
+    const result = deleteStoredDraft(entry, editing ? saved : null);
+    if ("error" in result) {
+      // Refresh the list without adopting another tab's editor state or hiding the local error.
+      const state = readDraftStorage();
+      if (state.kind === "ready") setDrafts(state.drafts);
+      if (state.kind === "ready" && !sameDraftRevision(basis.current, state.current)) showError("stale");
+      return false;
+    }
+    setDrafts(result.state.drafts);
+    if (editing) {
+      basis.current = null;
+      editorApplied.current = false;
+      skipSave.current = true;
+      setEditorId(null);
+      setFromLink(false);
+      setExpiredDate(null);
+      setIssue(null);
+      setText("");
+      setParams(EMPTY_PARAMS);
+      tags.reset();
+      setParamsVersion((version) => version + 1);
+    }
+    return true;
+  };
+
   return {
-    link, fromLink, issue, stale, expiredDate, storedWithFiles, attempt, paramsVersion, drafts, editorId,
+    link, fromLink, issue, stale, expiredDate, storedWithFiles, attempt, paramsVersion, drafts, editorId, deleteDraft,
     selectDraft: (id: string) => {
       const selected = switchDraft({ id });
       if (selected) discardDraftLink();

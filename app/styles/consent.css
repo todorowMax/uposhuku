@@ -63,6 +63,15 @@
   body:has(.map-page) .consent-banner {
     bottom: calc(88px + env(safe-area-inset-bottom));
   }
+
+  /* Банер вище за язичок запитів та кнопку чернеток, не накриває їх. */
+  body:has(.map-page > .feed-tab) .consent-banner {
+    bottom: calc(var(--feed-tab-bottom) + var(--feed-tab-height) + var(--draft-tab-gap));
+  }
+
+  body:has(.map-page .draft-library-trigger) .consent-banner {
+    bottom: calc(var(--feed-tab-bottom) + var(--feed-tab-height) + var(--draft-tab-gap) * 2 + var(--draft-tab-height));
+  }
 }
 
 @media (max-width: 639px) {

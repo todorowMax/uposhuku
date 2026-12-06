@@ -22,11 +22,13 @@ export namespace DraftLibraryControlTypes {
     currentId: string | null;
     inputRef: RefObject<HTMLTextAreaElement | null>;
     blocked: boolean;
+    stale: boolean;
     onSelect: (id: string) => boolean;
+    onDelete: (entry: StoredDraft) => boolean;
   };
 }
 
-export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, onSelect }: DraftLibraryControlTypes.Props) => {
+export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, stale, onSelect, onDelete }: DraftLibraryControlTypes.Props) => {
   const [status, setStatus] = useState<"idle" | "open" | "closed">("idle");
   const dockRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -34,10 +36,10 @@ export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, onSe
   const registerClose = useCallback((handler: (() => void) | null) => { closeRef.current = handler; }, []);
   const panelId = useId();
   const desktop = useMediaQuery("(min-width: 768px)");
-  const hasAlternative = drafts.some(({ id, pending, draft }) => id !== currentId && !pending && !draft.files.length);
-  const visible = status === "open" && hasAlternative && !blocked;
+  const hasDrafts = drafts.some(({ pending }) => !pending);
+  const visible = status === "open" && !blocked;
   const close = useCallback(() => setStatus("closed"), []);
-  useKeyboardInset(dockRef, hasAlternative);
+  useKeyboardInset(dockRef, hasDrafts || visible);
 
   useEffect(() => {
     if (status !== "open") return;
@@ -61,16 +63,16 @@ export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, onSe
     setStatus("open");
   };
 
-  if (!hasAlternative && status === "idle") return null;
+  if (!hasDrafts && status === "idle") return null;
   return (
     <div className="draft-library-dock" ref={dockRef}>
-      {hasAlternative && <Button ref={triggerRef} variant="secondary" aria-expanded={visible} aria-pressed={visible}
+      {hasDrafts && <Button ref={triggerRef} variant="secondary" className="draft-library-trigger" aria-expanded={visible} aria-pressed={visible}
         aria-controls={visible ? panelId : undefined} onClick={toggle} disabled={blocked}>
         <Files aria-hidden className="size-4" />
         Чернетки · {drafts.length}
       </Button>}
       {status !== "idle" && <DraftLibrary id={panelId} open={visible} desktop={desktop} drafts={drafts} currentId={currentId} inputRef={inputRef}
-        onSelect={onSelect} onClose={close} opener={triggerRef} registerClose={registerClose} />}
+        stale={stale} onDelete={onDelete} onSelect={onSelect} onClose={close} opener={triggerRef} registerClose={registerClose} />}
     </div>
   );
 };
