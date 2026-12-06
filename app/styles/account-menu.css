@@ -1,7 +1,15 @@
+.map-page {
+  --bottom-controls-inset: max(16px, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .map-page { --bottom-controls-inset: 24px; }
+}
+
 /* Кнопки акаунта й сервісу по центру нижнього краю мапи. */
 .bottom-controls {
   position: absolute;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: var(--bottom-controls-inset);
   left: 50%;
   z-index: var(--z-controls);
   display: flex;
@@ -10,10 +18,6 @@
   gap: 10px;
   max-width: calc(100% - 16px);
   translate: -50% 0;
-}
-
-@media (min-width: 640px) {
-  .bottom-controls { bottom: 24px; }
 }
 
 .account-slot {

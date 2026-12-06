@@ -179,6 +179,17 @@ export const openStoredDraft = (expected: StoredDraft | null, live: DraftSnapsho
   return commit({ ...library, activeId: selected.id, drafts: [selected, ...library.drafts.filter(({ id }) => id !== selected.id)] }, raw);
 };
 
+/** Remove an explicitly confirmed revision. Only a synchronized editor can authorize removing the active entry. */
+export const deleteStoredDraft = (expected: StoredDraft, editor: StoredDraft | null): DraftWrite => {
+  const { state, raw } = read();
+  if (state.kind !== "ready") return { error: "storage" };
+  const entry = state.drafts.find(({ id }) => id === expected.id);
+  if (!entry || entry.pending || !sameDraftRevision(entry, expected)) return { error: "stale" };
+  const active = entry.id === state.activeId;
+  if (active && !sameDraftRevision(entry, editor)) return { error: "stale" };
+  return commit({ ...state, activeId: active ? null : state.activeId, drafts: state.drafts.filter(({ id }) => id !== entry.id) }, raw);
+};
+
 /** Publication owns one revision. Removing it never promotes or overwrites an alternative. */
 export const clearDraft = (expected?: StoredDraft): boolean => {
   const { state, raw } = read();

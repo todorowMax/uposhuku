@@ -21,7 +21,7 @@ describe("бібліотека чернеток", () => {
     expect(draftLinkStore.get().kind).toBe("applied");
     expect(readDraftStorage().drafts).toHaveLength(1);
     expect(loadDraft()).toMatchObject({ sourceId: SOURCE_ID, pending: false });
-    expect(screen.queryByRole("button", { name: /Чернетки/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Чернетки · 1" })).toBeTruthy();
   });
 
   it("звичайний ввід та умови самі зберігаються й відновлюються після reload", async () => {
@@ -90,7 +90,7 @@ describe("бібліотека чернеток", () => {
     const cards = within(list).getAllByRole("button");
     expect(cards[0].textContent).toContain(edited);
     expect(cards[0].getAttribute("aria-current")).toBe("true");
-    fireEvent.click(within(list).getByRole("button", { name: new RegExp(initial.text) }));
+    fireEvent.click(within(list).getByRole("button", { name: new RegExp(`^(?!Видалити).*${initial.text}`) }));
     await waitFor(() => expect(requestField().value).toBe(initial.text));
     expect(loadDraft()?.draft.budget).toBe(2400);
     expect(screen.queryByRole("list", { name: "Збережені чернетки" })).toBeNull();
@@ -107,9 +107,58 @@ describe("бібліотека чернеток", () => {
     expect(loadDraft()).toBeNull();
     render(<RequestComposer />);
     const list = await openList(1);
-    fireEvent.click(within(list).getByRole("button", { name: new RegExp(initial.text) }));
+    fireEvent.click(within(list).getByRole("button", { name: new RegExp(`^(?!Видалити).*${initial.text}`) }));
     expect(requestField().value).toBe(initial.text);
-    expect(screen.queryByRole("button", { name: /Чернетки/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Чернетки · 1" })).toBeTruthy();
+  });
+
+  it("скасовує видалення або прибирає лише обрану чернетку, не змінюючи текст редактора", async () => {
+    saveDraft(initial, false);
+    render(<RequestComposer />);
+    await openIncoming(draft);
+    const list = await openList(2);
+    const remove = () => fireEvent.click(within(list).getByRole("button", { name: `Видалити чернетку: ${initial.text}` }));
+    remove();
+    expect(screen.getByRole("button", { name: "Скасувати" })).toBe(document.activeElement);
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
+    expect(readDraftStorage().drafts).toHaveLength(2);
+    remove();
+    fireEvent.click(screen.getByRole("button", { name: "Видалити назавжди" }));
+    expect(screen.getByText("Чернетку видалено.")).toBeTruthy();
+    expect(readDraftStorage().drafts.map(({ draft }) => draft.text)).toEqual([draft.text]);
+    expect(requestField().value).toBe(draft.text);
+    expect(screen.queryByRole("button", { name: `Видалити чернетку: ${initial.text}` })).toBeNull();
+  });
+
+  it("видаляє останню синхронізовану чернетку та не відновлює її автозбереженням", async () => {
+    saveDraft(initial, false);
+    const view = render(<RequestComposer />);
+    await waitFor(() => expect(requestField().value).toBe(initial.text));
+    const list = await openList(1);
+    fireEvent.click(within(list).getByRole("button", { name: `Видалити чернетку: ${initial.text}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Видалити назавжди" }));
+    expect(requestField().value).toBe("");
+    expect(screen.getByText("Збережених чернеток немає.")).toBeTruthy();
+    expect(loadDraft()).toBeNull();
+    expect(readDraftStorage().drafts).toEqual([]);
+    view.unmount();
+    render(<RequestComposer />);
+    await act(async () => {});
+    expect(requestField().value).toBe("");
+  });
+
+  it("не видаляє чернетку, якщо її ревізія змінилася після підтвердження вибору", async () => {
+    saveDraft(initial, false);
+    render(<RequestComposer />);
+    await waitFor(() => expect(requestField().value).toBe(initial.text));
+    const list = await openList(1);
+    fireEvent.click(within(list).getByRole("button", { name: `Видалити чернетку: ${initial.text}` }));
+    const remote = { ...initial, text: "Нова ревізія в іншій вкладці" };
+    saveDraft(remote, false);
+    fireEvent.click(screen.getByRole("button", { name: "Видалити назавжди" }));
+    expect(screen.getByText(/Не вдалося видалити чернетку/)).toBeTruthy();
+    expect(loadDraft()?.draft).toEqual(remote);
+    expect(requestField().value).toBe(initial.text);
   });
 
   it("закриває стрічку чернеток, коли відкривається список групи на мапі", async () => {

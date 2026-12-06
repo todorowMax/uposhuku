@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearDraft, loadDraft, openStoredDraft, readDraftStorage, saveDraft, writeDraft } from "@/lib/requests/draft";
+import { clearDraft, deleteStoredDraft, loadDraft, openStoredDraft, readDraftStorage, saveDraft, writeDraft } from "@/lib/requests/draft";
 import { parseDraftValue } from "@/lib/requests/draft-value";
 
 const draft = { text: "Манікюр у Києві", tags: [], files: [], budget: null, cityId: "kyiv", deadline: null, deadlineDate: null, channelOptIn: false };
@@ -74,6 +74,36 @@ describe("обмежена перевірка локальної чернетк�
     expect(writeDraft(draft, current)).toEqual({ error: "stale" });
     expect(loadDraft()?.draft).toEqual(edited);
     expect(storage.setItem).toHaveBeenCalledTimes(2);
+  });
+
+  it("видаляє лише обрану ревізію і зберігає активну та інші чернетки", () => {
+    stubStorage();
+    for (let index = 1; index <= 3; index++) expect(open(draft, index)).toHaveProperty("state");
+    const { drafts, current } = readDraftStorage();
+    const [active, selected, other] = drafts;
+    expect(deleteStoredDraft(selected, null)).toHaveProperty("state");
+    expect(readDraftStorage().drafts).toEqual([active, other]);
+    expect(loadDraft()).toEqual(current);
+    expect(deleteStoredDraft(selected, null)).toEqual({ error: "stale" });
+  });
+
+  it("захищає активну, незавершену або змінену ревізію та збій запису", () => {
+    const storage = stubStorage();
+    saveDraft(draft, false);
+    const old = loadDraft()!;
+    expect(deleteStoredDraft(old, null)).toEqual({ error: "stale" });
+    saveDraft({ ...draft, text: "Інша ревізія" }, true);
+    const pending = loadDraft()!;
+    expect(deleteStoredDraft(old, old)).toEqual({ error: "stale" });
+    expect(deleteStoredDraft(pending, pending)).toEqual({ error: "stale" });
+    saveDraft(draft, false);
+    const editable = loadDraft()!;
+    const before = storage.raw();
+    storage.setItem.mockImplementationOnce(() => { throw new Error("storage full"); });
+    expect(deleteStoredDraft(editable, editable)).toEqual({ error: "storage" });
+    expect(storage.raw()).toBe(before);
+    expect(deleteStoredDraft(editable, editable)).toHaveProperty("state");
+    expect(loadDraft()).toBeNull();
   });
 
   it("успішна публікація видаляє лише свою копію й ревізію", () => {

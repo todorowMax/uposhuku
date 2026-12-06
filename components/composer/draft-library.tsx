@@ -21,22 +21,27 @@ export namespace DraftLibraryTypes {
     inputRef: RefObject<HTMLTextAreaElement | null>;
     opener: RefObject<HTMLButtonElement | null>;
     registerClose: (handler: (() => void) | null) => void;
+    stale: boolean;
+    onDelete: (entry: StoredDraft) => boolean;
     onSelect: (id: string) => boolean;
     onClose: () => void;
   };
   export type CardProps = {
     value: StoredDraft;
     current: boolean;
+    stale: boolean;
+    onAskDelete: (entry: StoredDraft, button: HTMLButtonElement) => void;
     onChoose: (id: string, event: MouseEvent<HTMLButtonElement>) => void;
   };
 }
 
 const CHANGED = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-const DraftCard = ({ value, current, onChoose }: DraftLibraryTypes.CardProps) => {
+const DraftCard = ({ value, current, stale, onAskDelete, onChoose }: DraftLibraryTypes.CardProps) => {
   const { deadlineDate, ...draft } = value.draft;
   const facts = requestFacts({ ...draft, deadlineDate: deadlineDate && /^\d{4}-\d{2}-\d{2}$/.test(deadlineDate) ? deadlineDate : null }, new Date());
   if (value.remote) facts.push("Віддалено");
+  const label = draft.text.trim().slice(0, 60) || "Без опису";
   const unavailable = value.pending || value.draft.files.length > 0;
   return (
     <li className="draft-library-slide">
@@ -52,6 +57,15 @@ const DraftCard = ({ value, current, onChoose }: DraftLibraryTypes.CardProps) =>
             ...(value.pending ? ["Публікується"] : []), ...(value.draft.files.length ? ["З файлами"] : [])].join(" · ")}
         </span>
       </Button>
+      <div className="draft-library-card-actions">
+        {value.pending || (current && stale) ? (
+          <span className="text-xs text-ink-muted">{value.pending ? "Дочекайтеся публікації" : "Спершу відновіть чернетку"}</span>
+        ) : (
+          <Button variant="link" aria-label={`Видалити чернетку: ${label}`} onClick={(event) => onAskDelete(value, event.currentTarget)}>
+            Видалити
+          </Button>
+        )}
+      </div>
     </li>
   );
 };
@@ -83,10 +97,29 @@ const useDraftTrack = (open: boolean, desktop: boolean, count: number) => {
   return { track, edges, sync, step };
 };
 
-export const DraftLibrary = ({ id, open, desktop, drafts, currentId, inputRef, opener, registerClose, onSelect, onClose }: DraftLibraryTypes.Props) => {
+export const DraftLibrary = ({ id, open, desktop, drafts, currentId, inputRef, opener, registerClose, stale, onDelete, onSelect, onClose }: DraftLibraryTypes.Props) => {
   const panelRef = useRef<HTMLElement>(null);
   const focusOnClose = useRef<RefObject<HTMLElement | null> | null>(null);
   const closing = useRef(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement | null>(null);
+  const [confirming, setConfirming] = useState<StoredDraft | null>(null);
+  const [deleteMessage, setDeleteMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const cancelDelete = () => {
+    setConfirming(null);
+    requestAnimationFrame(() => deleteButton.current?.isConnected ? deleteButton.current.focus() : closeButton.current?.focus());
+  };
+
+  const confirmDelete = () => {
+    if (!confirming) return;
+    const deleted = onDelete(confirming);
+    setConfirming(null);
+    setDeleteMessage(deleted
+      ? { error: false, text: "Чернетку видалено." }
+      : { error: true, text: "Не вдалося видалити чернетку. Вона могла змінитися. Спробуйте ще раз." });
+    requestAnimationFrame(() => closeButton.current?.focus({ preventScroll: true }));
+  };
   const { track, edges, sync, step } = useDraftTrack(open, desktop, drafts.length);
   const ordered = [...drafts].sort((a, b) => Number(b.id === currentId) - Number(a.id === currentId) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
 
@@ -101,19 +134,33 @@ export const DraftLibrary = ({ id, open, desktop, drafts, currentId, inputRef, o
   });
 
   const close = () => {
+    setConfirming(null);
+    setDeleteMessage(null);
     if (!desktop) { onClose(); return; }
     if (closing.current) return;
     closing.current = true;
-    if (panelRef.current?.contains(document.activeElement)) focusOnClose.current ??= opener;
+    if (panelRef.current?.contains(document.activeElement)) focusOnClose.current ??= opener.current ? opener : inputRef;
     closeStrip();
     if (panelRef.current) panelRef.current.inert = true;
   };
 
-  const closeFromKey = useEffectEvent(close);
+  useLayoutEffect(() => {
+    if (confirming) cancelButton.current?.focus({ preventScroll: true });
+  }, [confirming]);
+
+  const escapeConfirmation = (event: KeyboardEvent | { preventDefault: () => void }) => {
+    if (!confirming) return;
+    event.preventDefault();
+    cancelDelete();
+  };
+  const closeFromKey = useEffectEvent((event: KeyboardEvent) => {
+    if (confirming) escapeConfirmation(event);
+    else close();
+  });
   useEffect(() => {
     if (!open || !desktop) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) closeFromKey();
+      if (event.key === "Escape" && !event.defaultPrevented) closeFromKey(event);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -149,23 +196,49 @@ export const DraftLibrary = ({ id, open, desktop, drafts, currentId, inputRef, o
         {desktop ? <p className="text-xs text-ink-muted">Збережені в цьому браузері</p> :
           <SheetDescription className="text-xs text-ink-muted">Збережені в цьому браузері</SheetDescription>}
       </div>
-      <Button variant="icon" aria-label="Закрити чернетки" onClick={close}><X aria-hidden className="size-4" /></Button>
+      <Button ref={closeButton} variant="icon" aria-label="Закрити чернетки" onClick={close}><X aria-hidden className="size-4" /></Button>
     </div>
   );
 
   const contents = (
     <>
       {header}
-      <ul className="draft-library-track" ref={track} onScroll={sync} aria-label="Збережені чернетки">
-        {ordered.map((entry) => <DraftCard key={entry.id} value={entry} current={entry.id === currentId} onChoose={choose} />)}
-      </ul>
-      <div className="draft-library-nav">
-        <Button variant="icon" aria-label="Попередні чернетки" disabled={edges.start} onClick={() => step(-1)}>
-          <ChevronLeft aria-hidden className="size-5" />
-        </Button>
-        <Button variant="icon" aria-label="Наступні чернетки" disabled={edges.end} onClick={() => step(1)}>
-          <ChevronRight aria-hidden className="size-5" />
-        </Button>
+      <div className="draft-library-feedback">
+        <p role="status">{deleteMessage?.error === false ? deleteMessage.text : ""}</p>
+        {deleteMessage?.error && <p role="alert">{deleteMessage.text}</p>}
+      </div>
+      {confirming && (
+        <div className="draft-library-confirm">
+          <div>
+            <p className="font-semibold">Видалити чернетку?</p>
+            <p className="line-clamp-2 break-words">{confirming.draft.text.trim() || "Без опису"}</p>
+            <p className="text-xs text-ink-muted">{confirming.id === currentId
+              ? "Поточний текст і налаштування в редакторі буде видалено."
+              : "Цю чернетку не можна буде відновити."}</p>
+          </div>
+          <div className="draft-library-confirm-actions">
+            <Button ref={cancelButton} variant="secondary" onClick={cancelDelete}>Скасувати</Button>
+            <Button onClick={confirmDelete}>Видалити назавжди</Button>
+          </div>
+        </div>
+      )}
+      <div inert={Boolean(confirming)} hidden={Boolean(confirming)}>
+        {ordered.length > 0 ? (
+          <ul className="draft-library-track" ref={track} onScroll={sync} aria-label="Збережені чернетки">
+            {ordered.map((entry) => (
+              <DraftCard key={entry.id} value={entry} current={entry.id === currentId} stale={stale} onChoose={choose}
+                onAskDelete={(value, button) => { deleteButton.current = button; setDeleteMessage(null); setConfirming(value); }} />
+            ))}
+          </ul>
+        ) : <p className="draft-library-feedback">Збережених чернеток немає.</p>}
+        {ordered.length > 1 && <div className="draft-library-nav">
+          <Button variant="icon" aria-label="Попередні чернетки" disabled={edges.start} onClick={() => step(-1)}>
+            <ChevronLeft aria-hidden className="size-5" />
+          </Button>
+          <Button variant="icon" aria-label="Наступні чернетки" disabled={edges.end} onClick={() => step(1)}>
+            <ChevronRight aria-hidden className="size-5" />
+          </Button>
+        </div>}
       </div>
     </>
   );
@@ -175,11 +248,10 @@ export const DraftLibrary = ({ id, open, desktop, drafts, currentId, inputRef, o
   }
   return (
     <Sheet open={open} onOpenChange={(value) => { if (!value) close(); }}>
-      <SheetContent id={id} data-draft-library onCloseAutoFocus={(event) => {
+      <SheetContent id={id} data-draft-library onEscapeKeyDown={escapeConfirmation} onCloseAutoFocus={(event) => {
         if (otherComposerLayer()) { event.preventDefault(); return; }
-        if (!focusOnClose.current) return;
         event.preventDefault();
-        focusOnClose.current.current?.focus({ preventScroll: true });
+        (focusOnClose.current?.current ?? opener.current ?? inputRef.current)?.focus({ preventScroll: true });
       }}>
         {contents}
       </SheetContent>

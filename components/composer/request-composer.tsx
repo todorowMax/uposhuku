@@ -437,10 +437,10 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
     </div>
     <div className="bottom-controls">
       {children}
-      <DraftLibraryControl drafts={library.drafts} currentId={library.stale ? null : library.editorId} inputRef={inputRef}
+      <DraftLibraryControl drafts={library.drafts} currentId={library.editorId} stale={library.stale} inputRef={inputRef}
         blocked={Boolean(authFlow || publishing || files.busy || files.items.length || link.kind === "loading" ||
           link.kind === "incoming" || library.drafts.some(({ pending }) => pending))}
-        onSelect={library.selectDraft} />
+        onSelect={library.selectDraft} onDelete={library.deleteDraft} />
     </div>
     </>
   );

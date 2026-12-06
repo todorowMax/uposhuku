@@ -112,11 +112,6 @@ html:not([data-chrome-ready]) :is([data-top-stack], .bottom-controls, .inbox-but
 }
 
 @media (max-width: 639px) {
-  .offers-tab,
-  .inbox-button {
-    bottom: 94px;
-  }
-
   .offers-tab {
     left: 12px;
     max-width: calc(100% - 12px - 56px - 12px);
@@ -126,6 +121,7 @@ html:not([data-chrome-ready]) :is([data-top-stack], .bottom-controls, .inbox-but
 
   .inbox-button {
     position: absolute;
+    bottom: 94px;
     right: 12px;
     justify-content: center;
     width: 44px;
