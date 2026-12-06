@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDraftReplyRef } from "./draft-value";
 import { CITIES } from "@/lib/map/cities";
 import { daysUntil, resolveDeadlineDate } from "@/lib/requests/deadline-date";
 import { DEADLINES, REQUEST_TEXT_MAX, REQUEST_TEXT_MIN, type RequestDraft } from "@/lib/requests/types";
@@ -9,6 +10,7 @@ export const draftLinkTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
 export const resolveDraftLinkSchema = z.strictObject({ token: draftLinkTokenSchema });
 const fields = z.strictObject({
   text: z.string().trim().min(REQUEST_TEXT_MIN).max(REQUEST_TEXT_MAX),
+  replyRef: z.string().refine(isDraftReplyRef).optional(),
   tagIds: z.array(z.string().refine((id) => TAGS_BY_ID.has(id))).max(10).refine((ids) => new Set(ids).size === ids.length),
   budget: z.number().int().min(100).max(10_000_000).nullable(),
   deadline: z.enum(Object.keys(DEADLINES) as [keyof typeof DEADLINES, ...(keyof typeof DEADLINES)[]]).nullable(),

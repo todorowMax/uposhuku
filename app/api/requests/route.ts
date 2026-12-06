@@ -15,15 +15,18 @@ import { recordUnknownTerms } from "@/lib/server/tag-term-repo";
 import { telemetryConfig } from "@/lib/telemetry/server";
 import { notifyMatchingPerformers } from "@/lib/server/notify-matching";
 import { route } from "@/lib/server/route";
+import { verifyDraftSource } from "@/lib/server/request-draft-source";
 
 export const POST = route({ auth: "user", rate: "requestCreate", unauthorized: () => problem(401, "Потрібен вхід", "Підтвердьте пошту, щоб опублікувати запит.") }, async ({ request, user }) => {
   const refused = (await feeGate(user)) ?? (await phoneGate(user));
   if (refused) return refused;
-  const draft = parseDraft(await readJson(request), { now: new Date() });
+  const body = await readJson(request);
+  const draft = parseDraft(body, { now: new Date() });
   if (typeof draft === "string") return problem(400, "Запит не заповнено", draft);
   const filesError = await checkDraftFiles(user.id, null, draft.files);
   if (filesError) return problem(400, "Файли не прийнято", filesError);
-  const created = await createRequest(user.id, draft);
+  const source = await verifyDraftSource(body?.sourceProof).catch(() => null);
+  const created = await createRequest(user.id, draft, source);
   // Слова, яких словник не знає, лічимо без зв'язку з людиною: звідти росте словник. Після відповіді, помилка не страшна.
   const counting = recordUnknownTerms(draft.text);
   if (telemetryConfig.waitUntil) telemetryConfig.waitUntil(counting);

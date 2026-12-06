@@ -14,13 +14,13 @@ export const draftPublicationStore = createStore<string | null>(null);
 export const publishDraftAttempt = async (
   draft: RequestDraft,
   attemptId: string | null,
-  publish: (draft: RequestDraft) => Promise<PublishedRequest>,
+  publish: (draft: RequestDraft, sourceProof?: string) => Promise<PublishedRequest>,
 ): Promise<PublishedRequest> => {
   const saved = loadDraft();
   const tracked = Boolean(attemptId && saved?.pending && saved.attemptId === attemptId);
   if (tracked) draftPublicationStore.set(attemptId);
   try {
-    return await publish(draft);
+    return await publish(draft, tracked ? saved?.sourceProof : undefined);
   } finally {
     if (tracked && draftPublicationStore.get() === attemptId) draftPublicationStore.set(null);
   }

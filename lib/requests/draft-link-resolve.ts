@@ -1,4 +1,4 @@
-import { isDraftRecord, isDraftSourceId, parseDraftValue } from "./draft-value";
+import { isDraftRecord, isDraftSourceId, isDraftSourceProof, parseDraftValue } from "./draft-value";
 
 export const resolveDraftLink = async (token: string, signal: AbortSignal) => {
   const response = await fetch("/api/request-draft-links/resolve", {
@@ -11,5 +11,6 @@ export const resolveDraftLink = async (token: string, signal: AbortSignal) => {
     typeof body.expiresAt !== "number" || !Number.isFinite(body.expiresAt) || body.expiresAt <= Date.now()) throw new Error("invalid link");
   const draft = parseDraftValue(body.draft);
   if (!draft || draft.files.length || draft.channelOptIn !== false) throw new Error("invalid draft");
-  return { draft, sourceId: body.sourceId };
+  const sourceProof = isDraftSourceProof(body.sourceProof) ? body.sourceProof : undefined;
+  return { draft, sourceId: body.sourceId, ...(sourceProof ? { sourceProof } : {}) };
 };

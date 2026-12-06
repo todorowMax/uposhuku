@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeConsent } from "@/kit/telemetry/client/consent";
 import { RequestComposer } from "@/components/composer/request-composer";
 import { draftLinkStore } from "@/lib/requests/draft-link-client";
 import { draftPublicationStore, publishDraftAttempt } from "@/lib/requests/draft-lifecycle";
@@ -7,7 +8,7 @@ import { useAuthPanel } from "@/components/auth/use-auth-panel";
 import { ApiError, authFlowStore, sessionStore } from "@/lib/auth/client";
 import type * as AuthClient from "@/lib/auth/client";
 import { draftAttemptStore } from "@/lib/requests/draft-lifecycle";
-import { loadDraft, saveDraft } from "@/lib/requests/draft";
+import { loadDraft, readDraftStorage, saveDraft } from "@/lib/requests/draft";
 
 const mocks = vi.hoisted(() => ({ publish: vi.fn(), phone: vi.fn() }));
 vi.mock("@/lib/auth/client", async (original) => ({ ...(await original<typeof AuthClient>()), publishRequest: mocks.publish }));
@@ -101,6 +102,67 @@ describe("завершення публікації чернетки", () => {
     expect(field.value).toBe(draft.text);
     expect(loadDraft()).toMatchObject({ draft: { text: draft.text }, pending: true });
     expect(mocks.publish).not.toHaveBeenCalled();
+  });
+
+  it("після повернення з Google надсилає джерело тільки вибраної відредагованої копії", async () => {
+    window.localStorage.clear();
+    window.history.replaceState(null, "", "/draft-request");
+    authFlowStore.set(null);
+    sessionStore.set({ status: "guest" });
+    saveDraft({ ...draft, text: "Власний запит" }, false);
+    const first = "rdl_0000000000000001";
+    const second = "rdl_0000000000000002";
+    const sourceProof = `${first}.v2.${"a".repeat(64)}`;
+    const otherProof = `${second}..${"b".repeat(64)}`;
+    const edited = "Мій відредагований запит";
+    const view = render(<RequestComposer />);
+    await act(async () => { draftLinkStore.set({ kind: "incoming", draft, sourceId: first, sourceProof }); });
+    const field = screen.getByLabelText<HTMLTextAreaElement>("Що потрібно створити?");
+    expect(field.value).toBe(draft.text);
+    fireEvent.change(field, { target: { value: edited } });
+    fireEvent.blur(field);
+    await act(async () => { draftLinkStore.set({ kind: "incoming", draft: { ...draft, text: "Інша копія" }, sourceId: second, sourceProof: otherProof }); });
+    expect(loadDraft()?.sourceProof).toBe(otherProof);
+    await act(async () => { draftLinkStore.set({ kind: "incoming", draft, sourceId: first, sourceProof }); });
+    expect(field.value).toBe(edited);
+    fireEvent.submit(field.closest("form")!);
+    expect(loadDraft()).toMatchObject({ pending: true, sourceProof });
+    expect(readDraftStorage().drafts).toHaveLength(3);
+    view.unmount();
+
+    const post = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ request: { ...draft, id: "req-source", text: edited } }));
+    const actual = await vi.importActual<typeof AuthClient>("@/lib/auth/client");
+    mocks.publish.mockImplementation(actual.publishRequest);
+    vi.stubGlobal("fetch", post);
+    try {
+      authFlowStore.set(null);
+      sessionStore.set({ status: "user", user });
+      window.history.replaceState(null, "", "/?auth=google");
+      render(<RequestComposer />);
+      await waitFor(() => expect(authFlowStore.get()).toEqual({ mode: "publish" }));
+      renderHook(() => useAuthPanel(vi.fn()));
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      const [url, options] = post.mock.calls[0];
+      expect(url).toBe("/api/requests");
+      expect(JSON.parse(String(options.body))).toMatchObject({ text: edited, sourceProof });
+      await waitFor(() => expect(loadDraft()).toBeNull());
+      expect(readDraftStorage().drafts.map(({ sourceProof }) => sourceProof)).toEqual([otherProof, undefined]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("надсилає запит без джерела після відмови від статистики", async () => {
+    const sourceProof = `rdl_0000000000000001.v2.${"a".repeat(64)}`;
+    const post = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ request: { ...draft, id: "req-denied" } }));
+    const actual = await vi.importActual<typeof AuthClient>("@/lib/auth/client");
+    writeConsent("denied");
+    vi.stubGlobal("fetch", post);
+    try {
+      await actual.publishRequest(draft, sourceProof);
+      expect(post).toHaveBeenCalledOnce();
+      const [url, options] = post.mock.calls[0];
+      expect(url).toBe("/api/requests");
+      expect(JSON.parse(String(options.body))).toEqual(draft);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("після завантаження форми не публікує підмінену чернетку", async () => {

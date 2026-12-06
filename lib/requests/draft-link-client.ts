@@ -6,7 +6,7 @@ import type { RequestDraft } from "@/lib/requests/types";
 export type DraftLinkState =
   | { kind: "idle" | "loading" | "applied" }
   | { kind: "error"; retryable: boolean }
-  | { kind: "incoming"; draft: RequestDraft; sourceId: string };
+  | { kind: "incoming"; draft: RequestDraft; sourceId: string; sourceProof?: string };
 export const draftLinkStore = createStore<DraftLinkState>({ kind: "idle" });
 
 let run = 0;

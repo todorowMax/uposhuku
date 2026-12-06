@@ -3,6 +3,7 @@ import { requestDraftLinks } from "@/db/schema";
 import { createDraftLinkSchema, DRAFT_LINK_TTL_MS } from "@/lib/requests/draft-link";
 import { getDb } from "@/lib/server/db";
 import { createRequestDraftLink, pruneRequestDraftLinks, resolveRequestDraftLink, revokeRequestDraftLink } from "@/lib/server/request-draft-link-repo";
+import { verifyDraftSource } from "@/lib/server/request-draft-source";
 import { TAGS } from "@/lib/tags/dictionary";
 import { makeUser, useTestD1 } from "../helpers/d1";
 
@@ -16,11 +17,13 @@ it("strict input rejects unknown identity, labels, invalid amounts, dates and ta
   const schema = createDraftLinkSchema(new Date(now));
   expect(schema.parse(input)).toEqual(input);
   for (const patch of [
+    { replyRef: "https://example.com" }, { replyRef: "second-version\n" }, { replyRef: "x".repeat(65) },
     { sourceUrl: "https://example.com" }, { userId: "author" }, { pending: true }, { files: [] }, { channelOptIn: true },
     { tagIds: ["unknown-tag"] }, { tagIds: [TAGS[0].id, TAGS[0].id] }, { budget: 99 }, { budget: 1.5 },
     { budget: 10_000_001 }, { deadlineDate: "2026-02-31" }, { deadlineDate: "2026-12-04" },
     { deadlineDate: "2026-12-07", deadline: "week" }, { text: "x".repeat(4001) },
   ]) expect(schema.safeParse({ ...input, ...patch }).success, JSON.stringify(patch)).toBe(false);
+  expect(schema.safeParse({ ...input, replyRef: "primeglass-v2" }).success).toBe(true);
   expect(schema.safeParse({ ...input, budget: 100 }).success).toBe(true);
   expect(schema.safeParse({ ...input, budget: 10_000_000 }).success).toBe(true);
   expect(schema.safeParse({ ...input, deadlineDate: "2026-12-07" }).success).toBe(true);
@@ -38,10 +41,12 @@ it("D1 stores only hash; repeat reads are stable and cannot create requests or o
   expect(JSON.stringify(rows)).not.toContain(link!.token);
   expect(link!.expiresAt).toBe(now + DRAFT_LINK_TTL_MS);
   const result = await resolveRequestDraftLink(link!.token, now);
-  expect(result).toEqual({ expiresAt: link!.expiresAt, sourceId: link!.id, draft: {
+  expect(result).toEqual({ expiresAt: link!.expiresAt, sourceId: link!.id, sourceProof: expect.any(String), draft: {
     text: input.text, tags: [{ id: TAGS[0].id, label: TAGS[0].label }], budget: null,
     deadline: null, deadlineDate: null, cityId: null, files: [], channelOptIn: false,
   } });
+  expect(await verifyDraftSource(result?.sourceProof)).toEqual({ id: link!.id, replyRef: null });
+  expect(result?.sourceProof).not.toContain(link!.token);
   expect(await resolveRequestDraftLink(link!.token, now + 1)).toEqual(result);
   expect(await getDb().select().from(requestDraftLinks)).toEqual(rows);
   expect(await ctx.db.prepare("select count(*) as n from requests").first()).toEqual(before);

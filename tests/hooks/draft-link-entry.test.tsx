@@ -48,7 +48,7 @@ describe("підготовлена чернетка", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
-    const newest = { draft: { ...draft, text: "Новіший запит" }, sourceId: "rdl_1234567890abcdef" };
+    const newest = { draft: { ...draft, text: "Новіший запит" }, sourceId, sourceProof: `${sourceId}.v2.${"a".repeat(64)}` };
     await act(async () => complete[1](Response.json({ ...newest, expiresAt: Date.now() + 1000 })));
     await act(async () => complete[0](Response.json({ draft, sourceId: "rdl_1234567890abcded", expiresAt: Date.now() + 1000 })));
     expect(draftLinkStore.get()).toEqual({ kind: "incoming", ...newest });

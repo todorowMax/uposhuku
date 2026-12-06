@@ -122,7 +122,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   const resolveIncoming = (incoming: Incoming) => {
     const source = { draft: incoming.draft, fromLink: true };
     const { draft: normalized, expired } = draftWithCurrentDeadline(incoming.draft, new Date());
-    if (!switchDraft({ sourceId: incoming.sourceId, source, normalized: { ...source, draft: normalized } })) return;
+    if (!switchDraft({ sourceId: incoming.sourceId, sourceProof: incoming.sourceProof, source, normalized: { ...source, draft: normalized } })) return;
     if (expired && !basis.current?.draft.deadlineDate) setExpiredDate(expired);
     discardDraftLink();
     draftLinkStore.set({ kind: "applied" });
@@ -214,6 +214,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     if (!restored.current || basis.current?.pending || authFlowStore.get()) return null;
     const result = writeDraft({ ...draft, text: text.trim() }, basis.current, {
       pending: true, meta: { attemptId: crypto.randomUUID(), fromLink, remote: params.remote },
+      fork: Boolean(basis.current && !editorApplied.current),
     });
     if ("error" in result) { showError(result.error); return null; }
     editorApplied.current = true;
