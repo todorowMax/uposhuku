@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "findlyfy-recovery",
+  "main": "worker/recovery.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "env": {
+    "development": {
+      "name": "findlyfy-recovery-development",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        { "pattern": "https://dev.findlyfy.com/", "zone_name": "findlyfy.com" },
+        { "pattern": "https://dev.findlyfy.com/draft-request*", "zone_name": "findlyfy.com" },
+        { "pattern": "https://dev.findlyfy.com/api/auth/google/callback*", "zone_name": "findlyfy.com" },
+        { "pattern": "https://dev.findlyfy.com/vidnovlennia*", "zone_name": "findlyfy.com" }
+      ]
+    },
+    "production": {
+      "name": "findlyfy-recovery",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        { "pattern": "https://findlyfy.com/", "zone_name": "findlyfy.com" },
+        { "pattern": "https://findlyfy.com/draft-request*", "zone_name": "findlyfy.com" },
+        { "pattern": "https://findlyfy.com/api/auth/google/callback*", "zone_name": "findlyfy.com" },
+        { "pattern": "https://findlyfy.com/vidnovlennia*", "zone_name": "findlyfy.com" }
+      ]
+    }
+  }
+}
