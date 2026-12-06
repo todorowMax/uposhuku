@@ -9,6 +9,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-06 | [Экран восстановления Findlyfy при сбое Worker](2026-12-06-worker-1102-recovery.md) | in progress |
 | 2026-12-05 | [Тень карточки группы на карте](2026-12-05-group-carousel-shadow.md) | partly done |
 | 2026-12-05 | [Черновики внизу карты](2026-12-05-draft-library-ux.md) | partly done |
 | 2026-12-05 | [Форма при первом переходе по ссылке](2026-12-05-draft-link-first-navigation.md) | partly done |

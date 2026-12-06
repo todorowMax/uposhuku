@@ -1,0 +1,65 @@
+name: Findlyfy recovery
+
+on:
+  push:
+    branches: [codex/release-findlyfy-recovery]
+    paths:
+      - '.github/workflows/recovery.yml'
+      - 'worker/recovery.ts'
+      - 'wrangler.recovery.jsonc'
+      - 'tests/unit/recovery-worker.test.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: findlyfy-recovery-production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npx --no-install eslint worker/recovery.ts tests/unit/recovery-worker.test.ts --max-warnings 0
+      - run: npm run typecheck
+      - run: npm run test:unit -- tests/unit/recovery-worker.test.ts
+      - run: npx --no-install wrangler deploy --dry-run --config wrangler.recovery.jsonc --env production
+
+  deploy:
+    needs: check
+    if: github.ref_name == 'codex/release-findlyfy-recovery' || github.ref_name == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Deploy recovery Worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          branch_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
+          if [[ "$branch_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping deployment because the branch has moved."
+            exit 0
+          fi
+          npx --no-install wrangler deploy --config wrangler.recovery.jsonc --env production
