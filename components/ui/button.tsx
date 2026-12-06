@@ -12,6 +12,7 @@ const VARIANTS = {
   quiet: "offer-secondary",
   link: "auth-link",
   icon: "auth-icon-button",
+  choice: "ui-choice-button",
   /** Без своїх стилів: вигляд дає контейнер (перемикач режимів карти). */
   bare: "",
 } as const;

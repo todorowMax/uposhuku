@@ -15,6 +15,7 @@ import { ArrowRight, ArrowUp } from "@/components/icons";
 import { applyGlassPreference } from "@/lib/ui/glass";
 import { setRequestTags } from "@/lib/map/request-tags";
 import { setMapMode } from "@/lib/feed/map-requests";
+import { DraftLibraryControl } from "@/components/composer/draft-library-control";
 import { Attachments } from "@/components/composer/attachments";
 import { FilePickerButton } from "@/components/composer/file-picker-button";
 import { RequestTagRow } from "@/components/composer/request-tag-row";
@@ -30,23 +31,24 @@ import { RestoreNotice } from "@/components/requests/restore-notice";
 import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/lib/auth/client";
 import { offersCollapsedStore, useActiveRequest } from "@/lib/requests/offers";
 import { useSidePanelOpen, useSidePanelWide } from "@/lib/requests/side-panel";
-import { loadDraft, saveDraft } from "@/lib/requests/draft";
-import { noteDraftLinkInteraction, retryDraftLink } from "@/lib/requests/draft-link-client";
-import { draftAttemptStore, draftPublicationStore } from "@/lib/requests/draft-lifecycle";
+import { loadDraft } from "@/lib/requests/draft";
+import { draftPublicationStore } from "@/lib/requests/draft-lifecycle";
 import { useDraftLinkImport } from "@/components/composer/use-draft-link-import";
-import type { PublishedRequest, RequestDraft } from "@/lib/requests/types";
+import { REQUEST_TEXT_MAX } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
-import * as tagEngine from "@/lib/tags/engine";
 import { EVENTS, track } from "@/lib/telemetry/track";
 import { useProposeTarget } from "./use-propose-target";
 
 const DraftLinkNotice = dynamic(() => import("./draft-link-notice").then((module) => module.DraftLinkNotice), {
   ssr: false,
-  loading: () => <p role="status" className="text-sm text-ink-muted">Відкриваємо запит…</p>,
 });
 
 /** Скільки рядків поле показує, перш ніж почати прокручуватися всередині. */
 const MAX_ROWS = 5;
+
+export namespace RequestComposerTypes {
+  export type Props = { children?: ReactNode };
+}
 
 /**
  * Поле запиту над картою. Спершу компактне, як у асистента в ukoshiku:
@@ -60,7 +62,7 @@ const MAX_ROWS = 5;
  * (components/auth/auth-panel), хто увійшов — публікує одразу. Поки вхід
  * і збереження — заглушки (lib/auth/config.ts).
  */
-export function RequestComposer() {
+export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
   const [text, setText] = useState("");
   const [inputPhase, setInputPhase] = useState<"closed" | "wide" | "opening" | "open" | "closing">("closed");
   const [narrowing, setNarrowing] = useState(false);
@@ -71,6 +73,7 @@ export function RequestComposer() {
   const authFlow = useStore(authFlowStore);
   const publishingId = useStore(draftPublicationStore);
   const publishing = Boolean(publishingId && loadDraft()?.attemptId === publishingId);
+  const composerLocked = publishing || authFlow?.mode === "publish";
   const session = useStore(sessionStore);
   const requests = useStore(requestsStore);
   /**
@@ -159,12 +162,6 @@ export function RequestComposer() {
     return () => document.removeEventListener("click", onOutsideClick);
   }, [inputPhase, text, files.items.length]);
 
-  // Порожнє поле — чистий аркуш: прибрані й додані теги забуваємо.
-  const resetTags = tags.reset;
-  useEffect(() => {
-    if (text.trim() === "") resetTags();
-  }, [text, resetTags]);
-
   // Перший раз, коли з тексту з'явився тег: чи розуміє словник, що пишуть люди.
   useEffect(() => {
     if (tagsTracked.current || mentions.length === 0) return;
@@ -182,9 +179,9 @@ export function RequestComposer() {
     // activeTags — рядок, щоб новий масив того самого запиту не перезапускав ефект.
   }, [selected, activeTags, Boolean(activeRequest)]);
 
-  const { link, conflict, imported, setImported, fromLink, storageFailed, setStorageFailed, expiredDate,
-    storedWithFiles, attempt, paramsVersion, acceptIncoming, restorePrevious, dismiss, hasPrevious, restoreBlock, restoreFailure, swapFailed } = useDraftLinkImport({ text, setText, params, setParams,
-      tags, files, selected, inputRef, setInputPhase, setNarrowing, clearPhaseTimer });
+  const library = useDraftLinkImport({ text, setText, params, setParams, tags, files, selected, inputRef,
+    setInputPhase, setNarrowing, clearPhaseTimer });
+  const { link, issue, fromLink, storedWithFiles, attempt, expiredDate, paramsVersion } = library;
 
   // Повернулися з Google з чернеткою: публікуємо її, як після коду з листа.
   useEffect(() => {
@@ -192,7 +189,7 @@ export function RequestComposer() {
     if (url.pathname === "/draft-request" || url.searchParams.get("auth") !== "google") return;
     url.searchParams.delete("auth");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    if (loadDraft()?.pending) authFlowStore.set({ mode: "publish" });
+    queueMicrotask(() => { if (loadDraft()?.pending) authFlowStore.set({ mode: "publish" }); });
   }, []);
 
   /*
@@ -230,45 +227,32 @@ export function RequestComposer() {
    * Чернетку кладемо в браузер до входу: після Google сторінка
    * перезавантажується, і без неї запит загубився б.
    */
-  const isPublishingCurrent = () => Boolean(draftPublicationStore.get() && draftPublicationStore.get() === loadDraft()?.attemptId);
+  const isComposerLocked = () => authFlowStore.get()?.mode === "publish" ||
+    Boolean(draftPublicationStore.get() && draftPublicationStore.get() === loadDraft()?.attemptId);
   const guardedTags = {
     ...tags,
-    removeTag: (id: string) => { if (!isPublishingCurrent()) tags.removeTag(id); },
-    addTag: (id: string, source?: Parameters<typeof tags.addTag>[1]) => { if (!isPublishingCurrent()) tags.addTag(id, source); },
-    toggleTag: (id: string) => !isPublishingCurrent() && tags.toggleTag(id),
+    removeTag: (id: string) => { if (!isComposerLocked()) tags.removeTag(id); },
+    addTag: (id: string, source?: Parameters<typeof tags.addTag>[1]) => { if (!isComposerLocked()) tags.addTag(id, source); },
+    toggleTag: (id: string) => !isComposerLocked() && tags.toggleTag(id),
   };
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (isPublishingCurrent()) return;
+    if (isComposerLocked()) return;
     if (text.trim().length < 3) {
       inputRef.current?.focus();
       return;
     }
     // Запит з файлами, що ще вантажаться, пішов би без них.
     if (files.busy) return;
-    const draft: RequestDraft = {
-      text: text.trim(),
-      tags: selected.map((id) => ({ id, label: tagEngine.tagLabel(id) })),
-      files: files.files.map(({ id }) => ({ id })),
-      budget: params.budget,
-      deadline: params.deadline,
-      deadlineDate: params.deadlineDate,
-      cityId: params.cityId,
-      channelOptIn: params.channel,
-    };
-    draftAttemptStore.set(null);
-    const attempt = imported ? { imported: true, attemptId: crypto.randomUUID(), fromLink, remote: params.remote } : undefined;
-    if (!saveDraft(draft, true, attempt) && imported) {
-      setStorageFailed(true);
-      return;
-    }
+    const draft = library.preparePublish();
+    if (!draft) return;
     track(EVENTS.requestSubmitClicked, { tags: draft.tags.length, has_budget: Boolean(draft.budget), has_city: Boolean(draft.cityId), files: draft.files.length });
     authFlowStore.set({ mode: "publish" });
   };
 
-  const onPublished = (_request: PublishedRequest) => {
-    setImported(false);
+  const onPublished = () => {
+    library.afterPublish();
     setMapMode("performers");
     offersCollapsedStore.set(true);
     setText("");
@@ -276,6 +260,7 @@ export function RequestComposer() {
     setInputPhase("closed");
     setNarrowing(false);
     setParams(EMPTY_PARAMS);
+    tags.reset();
     files.reset();
   };
 
@@ -288,34 +273,30 @@ export function RequestComposer() {
   };
 
   // Навіть коли тегів ще нема, під текстом стоїть «+ Додати тег».
-  const cannotSwitch = Boolean(authFlow || publishing || files.items.length || files.busy || ((conflict || hasPrevious) && loadDraft()?.pending));
-  const shownConflict = conflict === "replace" && cannotSwitch ? (files.items.length || files.busy ? "files" : "busy") : conflict;
-  const showNotice = publishing || link.kind === "loading" || link.kind === "error" || shownConflict || fromLink || hasPrevious ||
-    storageFailed || swapFailed || Boolean(storedWithFiles) || (imported && (Boolean(expiredDate) || attempt?.result === "failed"));
-  const notice = showNotice ? <DraftLinkNotice link={link} conflict={shownConflict} fromLink={fromLink} storageFailed={storageFailed}
-    failed={imported && attempt?.result === "failed"} expiredDate={imported ? expiredDate : null} storedWithFiles={storedWithFiles} swapFailed={swapFailed}
-    hasPrevious={hasPrevious} restoreBlock={restoreBlock} restoreFailure={restoreFailure} onRetry={retryDraftLink} onDismiss={dismiss}
-    onApply={acceptIncoming} onRestorePrevious={restorePrevious} /> : null;
+  const showError = Boolean(link.kind === "error" || link.kind === "incoming" || issue || storedWithFiles || expiredDate || attempt?.result === "failed");
+  const showNotice = Boolean(showError || link.kind === "loading" || fromLink);
+  const notice = showError ? <DraftLinkNotice status={library} /> : showNotice ? (
+    <p role="status" className="text-sm text-ink-muted">
+      {link.kind === "loading" ? "Відкриваємо запит…" : "Перевірте опис і опублікуйте запит."}
+    </p>
+  ) : null;
   const submitLabel = fromLink ? "Опублікувати запит" : "Знайти виконавців";
   const hasTray = showNotice || selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
 
-  const previousNotice = useRef({ link: null as typeof link | null, flags: [] as boolean[], activeRequest: false });
+  const previousNotice = useRef({ link: null as typeof link | null, showError: false });
   useEffect(() => {
     const previous = previousNotice.current;
-    const flags = [Boolean(conflict), imported, storageFailed, Boolean(storedWithFiles), hasPrevious, publishing, attempt?.result === "failed"];
-    previousNotice.current = { link, flags, activeRequest: Boolean(activeRequest) };
-    // React to a new notice, not to the existing notice surviving an explicit close.
-    const newLinkNotice = link !== previous.link && ["loading", "error", "incoming"].includes(link.kind);
-    const newNotice = newLinkNotice || flags.some((active, index) => active && !previous.flags[index]) ||
-      (previous.activeRequest && !activeRequest && showNotice);
-    if (newNotice && showNotice && !activeRequest && (inputPhase === "closed" || inputPhase === "closing")) {
-      clearPhaseTimer();
-      queueMicrotask(() => {
-        setNarrowing(false);
-        setInputPhase("open");
-      });
-    }
-  }, [link, conflict, imported, storageFailed, storedWithFiles, hasPrevious, publishing, attempt?.result, activeRequest, showNotice, inputPhase, clearPhaseTimer]);
+    previousNotice.current = { link, showError };
+    // A notice already shown must not reopen an explicitly closed editor.
+    const newLinkNotice = link !== previous.link && (link.kind === "loading" || link.kind === "error" || link.kind === "incoming");
+    if ((!newLinkNotice && (!showError || previous.showError)) || !showNotice || activeRequest ||
+      (inputPhase !== "closed" && inputPhase !== "closing")) return;
+    clearPhaseTimer();
+    queueMicrotask(() => {
+      setNarrowing(false);
+      setInputPhase("open");
+    });
+  }, [link, showError, activeRequest, showNotice, inputPhase, clearPhaseTimer]);
 
   useLayoutEffect(() => {
     const form = formRef.current;
@@ -342,9 +323,10 @@ export function RequestComposer() {
       if (element) observer.observe(element);
     }
     return () => observer.disconnect();
-  }, [inputPhase, expanded, text, selected, suggestions, files.items, files.notice, showNotice, conflict, link, storedWithFiles]);
+  }, [inputPhase, expanded, text, selected, suggestions, files.items, files.notice, showNotice, issue, link, storedWithFiles]);
 
   return (
+    <>
     <div
       data-top-stack
       className={`pointer-events-none absolute inset-x-0 top-0 z-[var(--z-controls)] flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] transition-[padding] duration-300 sm:pt-14 ${
@@ -359,8 +341,6 @@ export function RequestComposer() {
         hidden={Boolean(activeRequest)}
         ref={formRef}
         onSubmit={submit}
-        onChangeCapture={noteDraftLinkInteraction}
-        onInputCapture={noteDraftLinkInteraction}
         data-expanded={expanded}
         data-wide={wide}
         data-actions-visible={actionsVisible}
@@ -372,15 +352,15 @@ export function RequestComposer() {
           <div className="composer-tray">
             {notice}
             {publishing && <p className="text-sm text-ink-muted">Публікуємо запит. Зачекайте завершення.</p>}
-            <fieldset disabled={publishing} className="contents">
+            <fieldset disabled={composerLocked} className="contents">
               <legend className="sr-only">Теги й файли запиту</legend>
-              <Attachments items={files.items} notice={files.notice} onRemove={(id) => { if (!isPublishingCurrent()) files.remove(id); }} />
+              <Attachments items={files.items} notice={files.notice} onRemove={(id) => { if (!isComposerLocked()) files.remove(id); }} />
               <RequestTagRow tags={guardedTags} canPropose={session.status === "user"} />
             </fieldset>
           </div>
         )}
 
-        <fieldset disabled={publishing} className="contents">
+        <fieldset disabled={composerLocked} className="contents">
         <legend className="sr-only">Редагування запиту</legend>
         <label htmlFor="request" className="sr-only">
           {proposeLabel ?? "Що потрібно створити?"}
@@ -394,13 +374,19 @@ export function RequestComposer() {
             id="request"
             ref={inputRef}
             value={text}
-            onChange={(event) => { if (!isPublishingCurrent()) setText(event.target.value); }}
+            onChange={(event) => {
+              if (isComposerLocked()) return;
+              const value = event.target.value;
+              setText(value);
+              if (!value.trim()) tags.reset();
+            }}
             onFocus={openInput}
             onKeyDown={onKeyDown}
             onScroll={(event) => {
               if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop;
             }}
             rows={1}
+            maxLength={REQUEST_TEXT_MAX}
             placeholder={proposeLabel ?? "Що потрібно створити?"}
             className="composer-input relative resize-none bg-transparent text-base leading-6 text-ink outline-none placeholder:text-ink-muted/80"
           />
@@ -408,8 +394,8 @@ export function RequestComposer() {
 
         {expanded && (
           <div className="composer-actions">
-            {session.status === "user" && <FilePickerButton onPick={files.pick} tabIndex={actionsVisible ? 0 : -1} />}
-            <RequestParams key={paramsVersion} value={params} onChange={(value) => { if (!isPublishingCurrent()) setParams(value); }} />
+            {session.status === "user" && <FilePickerButton onPick={(event) => { if (!isComposerLocked()) files.pick(event); }} tabIndex={actionsVisible ? 0 : -1} />}
+            <RequestParams key={paramsVersion} value={params} onChange={(value) => { if (!isComposerLocked()) setParams(value); }} />
             <button
               type="submit"
               tabIndex={actionsVisible ? 0 : -1}
@@ -441,7 +427,7 @@ export function RequestComposer() {
       </form>
 
       {authFlow ? (
-        <AuthPanel key={authFlow.mode} onPublished={onPublished} />
+        <AuthPanel key={authFlow.mode} flow={authFlow} onPublished={onPublished} />
       ) : !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
@@ -449,8 +435,16 @@ export function RequestComposer() {
         />
       ) : null}
     </div>
+    <div className="bottom-controls">
+      {children}
+      <DraftLibraryControl drafts={library.drafts} currentId={library.stale ? null : library.editorId} inputRef={inputRef}
+        blocked={Boolean(authFlow || publishing || files.busy || files.items.length || link.kind === "loading" ||
+          link.kind === "incoming" || library.drafts.some(({ pending }) => pending))}
+        onSelect={library.selectDraft} />
+    </div>
+    </>
   );
-}
+};
 
 /** Текст із підкресленими згадками тегів; кінцевий перенос рядка, як у textarea. */
 function highlight(text: string, mentions: { start: number; end: number }[]): ReactNode[] {

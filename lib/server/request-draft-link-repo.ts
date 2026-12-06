@@ -27,14 +27,14 @@ export const createRequestDraftLink = async (input: { draft: unknown; adminId: s
 
 export const resolveRequestDraftLink = async (token: string, now = Date.now()) => {
   if (!draftLinkTokenSchema.safeParse(token).success) return null;
-  const [row] = await getDb().select({ draftJson: requestDraftLinks.draftJson, expiresAt: requestDraftLinks.expiresAt })
+  const [row] = await getDb().select({ id: requestDraftLinks.id, draftJson: requestDraftLinks.draftJson, expiresAt: requestDraftLinks.expiresAt })
     .from(requestDraftLinks).where(and(eq(requestDraftLinks.tokenHash, await sha256Hex(token)),
       isNull(requestDraftLinks.revokedAt), gt(requestDraftLinks.expiresAt, now))).limit(1).catch(draftLinkStorageFailure);
   if (!row) return null;
   let envelope: unknown;
   try { envelope = JSON.parse(row.draftJson); } catch { return null; }
   const checked = storedDraftLinkSchema.safeParse(envelope);
-  return checked.success ? { draft: draftLinkDraft(checked.data.input), expiresAt: row.expiresAt } : null;
+  return checked.success ? { draft: draftLinkDraft(checked.data.input), expiresAt: row.expiresAt, sourceId: row.id } : null;
 };
 
 export const revokeRequestDraftLink = async (id: string, now = Date.now()) => {

@@ -1,26 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { EMPTY_PARAMS, type RequestParamsValue } from "@/components/composer/request-params";
 import type { useRequestTags } from "@/components/composer/use-request-tags";
 import type { useRequestFiles } from "@/components/composer/use-request-files";
 import { authFlowStore, composingStore, showRequestsListStore } from "@/lib/auth/client";
-import { loadDraft, readDraftStorage, saveDraft, swapDrafts, type DraftSnapshot } from "@/lib/requests/draft";
-import { draftLinkStore, discardDraftLink, type DraftLinkState } from "@/lib/requests/draft-link-client";
+import {
+  DRAFT_STORAGE_KEY, migrateDraftStorage, openStoredDraft, readDraftStorage, sameDraftRevision, writeDraft,
+  type DraftSnapshot, type StoredDraft,
+} from "@/lib/requests/draft";
+import { discardDraftLink, draftLinkStore, type DraftLinkState } from "@/lib/requests/draft-link-client";
 import { draftAttemptStore, draftPublicationStore } from "@/lib/requests/draft-lifecycle";
-import { draftWithCurrentDeadline, planDraftLinkMerge, sameDraftSnapshot } from "@/lib/requests/draft-link-merge";
+import { draftWithCurrentDeadline } from "@/lib/requests/draft-link-merge";
 import { initialTagState } from "@/lib/requests/edit-draft";
 import type { RequestDraft } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import * as tagEngine from "@/lib/tags/engine";
 
 type Phase = "closed" | "wide" | "opening" | "open" | "closing";
-export type DraftLinkConflict = "replace" | "busy" | "files" | "storage" | "copies";
+export type DraftIssue = "busy" | "files" | "storage" | "limit" | "stale";
 type Incoming = Extract<DraftLinkState, { kind: "incoming" }>;
+type Storage = ReturnType<typeof readDraftStorage>;
 
-const openOverlay = () => document.querySelector('[data-slot="popover-content"], [data-slot="sheet-content"], [role="dialog"]');
-const wasFromLink = (saved: NonNullable<ReturnType<typeof loadDraft>>) => saved.fromLink ?? saved.imported ?? false;
-const finishIncoming = () => { discardDraftLink(); draftLinkStore.set({ kind: "applied" }); };
+export const otherComposerLayer = () => document.querySelector(
+  ':is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [role="dialog"]):not([data-state="closed"]):not([data-draft-library])',
+);
 
 export const useDraftLinkImport = ({ text, setText, params, setParams, tags, files, selected, inputRef, setInputPhase, setNarrowing, clearPhaseTimer }: {
   text: string; setText: Dispatch<SetStateAction<string>>; params: RequestParamsValue; setParams: Dispatch<SetStateAction<RequestParamsValue>>;
@@ -28,200 +32,244 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   clearPhaseTimer: () => void; inputRef: RefObject<HTMLTextAreaElement | null>; setInputPhase: Dispatch<SetStateAction<Phase>>; setNarrowing: Dispatch<SetStateAction<boolean>>;
 }) => {
   const [paramsVersion, setParamsVersion] = useState(0);
-  const [imported, setImported] = useState(false);
+  const [drafts, setDrafts] = useState<StoredDraft[]>([]);
+  const [editorId, setEditorId] = useState<string | null>(null);
   const [fromLink, setFromLink] = useState(false);
-  const [storageFailed, setStorageFailed] = useState(false);
-  const [swapFailed, setSwapFailed] = useState(false);
-  const [restoreFailure, setRestoreFailure] = useState<DraftLinkConflict | null>(null);
-  const [storedWithFiles, setStoredWithFiles] = useState<RequestDraft | null>(null);
-  const [hasPrevious, setHasPrevious] = useState(false);
-  const attempt = useStore(draftAttemptStore);
+  const [issue, setIssue] = useState<DraftIssue | null>(null);
+  const [stale, setStale] = useState(false);
   const [expiredDate, setExpiredDate] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<DraftLinkConflict | null>(null);
+  const [storedWithFiles, setStoredWithFiles] = useState<RequestDraft | null>(null);
+  const attempt = useStore(draftAttemptStore);
   const link = useStore(draftLinkStore);
+  const basis = useRef<StoredDraft | null>(null);
   const restored = useRef(false);
-  const focusAfterAction = useRef(false);
-  const restoreTags = tags.restore;
+  const editorApplied = useRef(false);
+  const skipSave = useRef(false);
+  const lastSnapshot = useRef<string | null>(null);
+  const savedSnapshot = useRef<string | null>(null);
 
-  const hasContent = useCallback(() => Boolean(text) || tags.dirty || selected.length > 0 ||
+  const draft: RequestDraft = {
+    text, tags: selected.map((id) => ({ id, label: tagEngine.tagLabel(id) })), files: files.files.map(({ id }) => ({ id })),
+    budget: params.budget, deadline: params.deadline, deadlineDate: params.deadlineDate, cityId: params.cityId, channelOptIn: params.channel,
+  };
+  const editorOccupied = Boolean(text || tags.dirty || selected.length || files.items.length ||
     params.budget !== null || params.deadline !== null || params.deadlineDate !== null || params.cityId !== null ||
-    params.remote || params.channel !== EMPTY_PARAMS.channel, [text, tags.dirty, selected.length, params]);
-  const liveDraft = useCallback((): DraftSnapshot => ({
-    draft: { text, tags: selected.map((id) => ({ id, label: tagEngine.tagLabel(id) })), files: files.files.map(({ id }) => ({ id })),
-      budget: params.budget, deadline: params.deadline, deadlineDate: params.deadlineDate, cityId: params.cityId, channelOptIn: params.channel },
-    fromLink, remote: params.remote,
-  }), [text, selected, files.files, params, fromLink]);
+    params.remote || params.channel !== EMPTY_PARAMS.channel);
+  const live: DraftSnapshot | null = editorOccupied || fromLink ? { draft, fromLink, remote: params.remote } : null;
+  const snapshot = JSON.stringify(live);
 
-  const blockForState = useCallback((saved: ReturnType<typeof loadDraft>): DraftLinkConflict | null => {
-    if (files.items.length > 0 || files.busy || saved?.draft.files.length) return "files";
-    if (saved?.pending || authFlowStore.get() || draftPublicationStore.get()) return "busy";
-    return null;
-  }, [files.items.length, files.busy]);
-  const blockForEditor = useCallback((): DraftLinkConflict | null => {
-    if (openOverlay() || (inputRef.current && inputRef.current.value !== text)) return "busy";
-    return null;
-  }, [inputRef, text]);
-  const blocked = useCallback((saved: ReturnType<typeof loadDraft>) => blockForState(saved) ?? blockForEditor(), [blockForState, blockForEditor]);
-
-  const openForm = useCallback(() => {
+  const openForm = () => {
     clearPhaseTimer();
     setInputPhase("open");
     setNarrowing(false);
     composingStore.set(true);
     showRequestsListStore.set(false);
-  }, [clearPhaseTimer, setInputPhase, setNarrowing]);
+  };
 
-  const applyDraft = useCallback((value: DraftSnapshot) => {
-    const { draft, expired } = draftWithCurrentDeadline(value.draft, new Date());
+  const adopt = (state: Storage, showEditor: boolean) => {
+    basis.current = state.current;
+    setDrafts(state.drafts);
+    if (!showEditor) return;
+    setEditorId(state.current?.id ?? null);
+    setFromLink(Boolean(state.current?.fromLink));
+  };
+
+  const apply = (entry: StoredDraft) => {
+    const { draft, expired } = draftWithCurrentDeadline(entry.draft, new Date());
+    editorApplied.current = true;
+    skipSave.current = !expired;
     setExpiredDate(expired);
     setText(draft.text);
-    restoreTags(initialTagState(tagEngine.detectTagMentions(draft.text).map((tag) => tag.tagId), draft.tags));
+    tags.restore(initialTagState(tagEngine.detectTagMentions(draft.text).map((tag) => tag.tagId), draft.tags));
     setParams({ budget: draft.budget ?? null, deadline: draft.deadline ?? null, deadlineDate: draft.deadlineDate ?? null,
-      cityId: draft.cityId ?? null, remote: value.remote === true, channel: draft.channelOptIn ?? true });
+      cityId: draft.cityId ?? null, remote: entry.remote === true, channel: draft.channelOptIn ?? true });
     setParamsVersion((version) => version + 1);
     openForm();
-    setImported(true);
-    setFromLink(value.fromLink === true);
-  }, [openForm, restoreTags, setParams, setText]);
-
-  // A separately occupied editor and a different stored copy must not be collapsed into one backup.
-  const getCurrent = useCallback((saved: ReturnType<typeof loadDraft>) => {
-    if (hasContent()) return liveDraft();
-    return saved ? { draft: saved.draft, remote: saved.remote, fromLink: wasFromLink(saved) } : null;
-  }, [hasContent, liveDraft]);
-  const hasSeparateSaved = useCallback((saved: ReturnType<typeof loadDraft>) =>
-    !imported && Boolean(saved && hasContent() && !sameDraftSnapshot(saved, liveDraft())), [imported, hasContent, liveDraft]);
-
-  const resolveIncoming = useCallback((incoming: Incoming, replace: boolean) => {
-    const state = readDraftStorage();
-    const current = getCurrent(state.current);
-    const reason = blocked(state.current);
-    if (reason) { setConflict(reason); return; }
-    if (state.kind === "invalid" || (state.kind === "unavailable" && (current || replace || incoming.touched))) {
-      setConflict("storage"); return;
-    }
-    if (hasSeparateSaved(state.current)) { setConflict("copies"); return; }
-    const next = { draft: incoming.draft, fromLink: true };
-    const { draft, expired } = draftWithCurrentDeadline(next.draft, new Date());
-    const normalized = { ...next, draft };
-    const previous = state.kind === "ready" ? state.previous : null;
-    const plan = planDraftLinkMerge({ current, previous, incoming: next, normalized, editorOccupied: hasContent(), touched: incoming.touched, replace });
-    if (plan === "copies" || plan === "replace") { setConflict(plan); return; }
-    if (plan === "swap") {
-      if (!swapDrafts(normalized, current)) { setSwapFailed(true); return; }
-      setHasPrevious(Boolean(current));
-    }
-    if (plan === "acknowledge") {
-      // Do not reinitialise tags, inputs or their focus on an identical repeat.
-      openForm();
-      setImported(true);
-      setFromLink(true);
-      if (expired) setExpiredDate(expired);
-    } else applyDraft(next);
-    if (replace) focusAfterAction.current = true;
-    setSwapFailed(false);
-    setRestoreFailure(null);
-    setConflict(null);
-    finishIncoming();
-  }, [applyDraft, blocked, getCurrent, hasContent, hasSeparateSaved, openForm]);
-
-  const getRestoreBlock = (state: ReturnType<typeof readDraftStorage>): DraftLinkConflict | null => {
-    if (state.kind !== "ready" || !state.previous) return "storage";
-    return blockForState(state.current) ?? (hasSeparateSaved(state.current) ? "copies" : null);
   };
-  // During render the textarea can still hold the previous commit. Check the DOM only when acting.
-  const restoreBlock = hasPrevious ? getRestoreBlock(readDraftStorage()) : null;
-  const restorePrevious = () => {
-    const state = readDraftStorage();
-    const reason = getRestoreBlock(state) ?? blockForEditor();
-    if (state.kind !== "ready" || !state.previous || reason) { setRestoreFailure(reason ?? "storage"); return; }
-    const current = getCurrent(state.current);
-    if (!swapDrafts(state.previous, current)) { setSwapFailed(true); return; }
-    focusAfterAction.current = true;
-    setHasPrevious(Boolean(current));
-    setSwapFailed(false);
-    setRestoreFailure(null);
-    setConflict(null);
+
+  const showError = (reason: DraftIssue) => {
+    if (reason === "stale") {
+      setDrafts(readDraftStorage().drafts);
+      setStale(true);
+    }
+    setIssue(reason);
+  };
+
+  const switchBlock = (): DraftIssue | null => {
+    if (files.items.length || files.busy || basis.current?.draft.files.length) return "files";
+    if (basis.current?.pending || authFlowStore.get() || draftPublicationStore.get() || otherComposerLayer() ||
+      (inputRef.current && inputRef.current.value !== text)) return "busy";
+    return null;
+  };
+
+  const switchDraft = (choice: Parameters<typeof openStoredDraft>[2]) => {
+    const blocked = switchBlock();
+    if (blocked) { showError(blocked); return false; }
+    const before = basis.current;
+    const result = openStoredDraft(before, live, choice);
+    if ("error" in result) { showError(result.error); return false; }
+    const next = result.state.current;
+    adopt(result.state, true);
+    setIssue(null);
+    if (next && (!editorApplied.current || before?.id !== next.id)) {
+      draftAttemptStore.set(null);
+      apply(next);
+    }
+    else openForm();
+    return true;
+  };
+
+  const resolveIncoming = (incoming: Incoming) => {
+    const source = { draft: incoming.draft, fromLink: true };
+    const { draft: normalized, expired } = draftWithCurrentDeadline(incoming.draft, new Date());
+    if (!switchDraft({ sourceId: incoming.sourceId, source, normalized: { ...source, draft: normalized } })) return;
+    if (expired && !basis.current?.draft.deadlineDate) setExpiredDate(expired);
     discardDraftLink();
-    applyDraft(state.previous);
+    draftLinkStore.set({ kind: "applied" });
   };
-  const acceptIncoming = () => {
-    const incoming = draftLinkStore.get();
-    if (incoming.kind === "incoming") resolveIncoming(incoming, true);
-  };
-  useLayoutEffect(() => {
-    if (!focusAfterAction.current || !inputRef.current || inputRef.current.closest("form")?.hidden) return;
-    focusAfterAction.current = false;
-    inputRef.current.focus({ preventScroll: true });
+
+  const restore = useEffectEvent(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const state = migrateDraftStorage();
+    const saved = state.current;
+    adopt(state, false);
+    if (saved?.pending) return;
+    if (saved?.draft.files.length) { setStoredWithFiles(saved.draft); return; }
+    if (saved && !editorOccupied) {
+      adopt(state, true);
+      apply(saved);
+    }
+    if (state.kind !== "ready") setIssue("storage");
   });
-  const dismiss = () => {
-    discardDraftLink();
-    setConflict(null);
-    setSwapFailed(false);
-    setRestoreFailure(null);
-    if (!authFlowStore.get()) inputRef.current?.focus();
-  };
 
-  const importHandlers = useRef({ blocked, hasContent, applyDraft, resolveIncoming });
-  useLayoutEffect(() => { importHandlers.current = { blocked, hasContent, applyDraft, resolveIncoming }; }, [blocked, hasContent, applyDraft, resolveIncoming]);
-
-  // Let Strict Mode cancel the first scheduled restore before it mutates the form.
   useEffect(() => {
     let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled || restored.current) return;
-      restored.current = true;
+    queueMicrotask(() => { if (!cancelled) restore(); });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== DRAFT_STORAGE_KEY && event.key !== null) return;
       const state = readDraftStorage();
-      const saved = state.current;
-      if (state.kind === "ready" && state.previous) setHasPrevious(true);
-      if (saved && !saved.pending && saved.draft.files.length > 0) setStoredWithFiles(saved.draft);
-      else if (saved && !importHandlers.current.blocked(saved) && !importHandlers.current.hasContent()) {
-        importHandlers.current.applyDraft({ ...saved, fromLink: wasFromLink(saved) });
+      setDrafts(state.drafts);
+      if (state.kind !== "ready") setIssue("storage");
+      else if (!sameDraftRevision(basis.current, state.current)) {
+        setStale(true);
+        setIssue("stale");
       }
-    });
-    return () => { cancelled = true; };
+    };
+    window.addEventListener("storage", onStorage);
+    return () => { cancelled = true; window.removeEventListener("storage", onStorage); };
   }, []);
 
+  const onIncoming = useEffectEvent(resolveIncoming);
   useEffect(() => {
     if (link.kind !== "incoming") return;
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled && draftLinkStore.get() === link) importHandlers.current.resolveIncoming(link, false);
+      if (!cancelled && draftLinkStore.get() === link) onIncoming(link);
     });
     return () => { cancelled = true; };
   }, [link]);
 
-  // Keep the explicit publication intent until its owner signals cancellation or failure.
-  useEffect(() => {
-    const saved = loadDraft();
-    const finished = attempt && saved?.attemptId === attempt.attemptId && (attempt.result === "cancelled" || attempt.result === "failed");
-    if (!imported || (saved?.pending && !finished)) return;
-    const { draft, ...meta } = liveDraft();
-    const failed = !saveDraft(draft, false, { ...meta, imported: true });
-    queueMicrotask(() => setStorageFailed(failed));
-  }, [imported, liveDraft, attempt]);
+  const settleAttempt = useEffectEvent(() => {
+    const saved = basis.current;
+    if (!saved?.pending || !attempt || attempt.attemptId !== saved.attemptId || attempt.result === "published") return;
+    const draft = editorApplied.current && live ? live.draft : saved.draft;
+    const result = writeDraft(draft, saved);
+    if ("error" in result) { showError(result.error); return; }
+    const entry = result.state.current;
+    adopt(result.state, editorApplied.current);
+    if (!entry || editorApplied.current) return;
+    if (entry.draft.files.length) setStoredWithFiles(entry.draft);
+    else { adopt(result.state, true); apply(entry); }
+  });
 
-  // OAuth reload loses React state. Restore this draft only after its own attempt ends.
   useEffect(() => {
-    if (!attempt || attempt.result === "published") return;
-    const saved = loadDraft();
-    if (!saved?.pending || !saved.imported || saved.attemptId !== attempt.attemptId || imported) return;
-    queueMicrotask(() => {
-      const current = loadDraft();
-      if (!current?.pending || current.attemptId !== attempt.attemptId) return;
-      const { draft, remote } = current;
-      const meta = { imported: true, remote, fromLink: wasFromLink(current) };
-      if (draft.files.length) {
-        saveDraft(draft, false, meta);
-        setStoredWithFiles(draft);
-        return;
-      }
-      if (importHandlers.current.hasContent() || files.items.length) return;
-      saveDraft(draft, false, meta);
-      importHandlers.current.applyDraft({ draft, ...meta });
+    if (!attempt) return;
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) settleAttempt(); });
+    return () => { cancelled = true; };
+  }, [attempt]);
+
+  useLayoutEffect(() => {
+    if (!restored.current) return;
+    if (skipSave.current) { skipSave.current = false; lastSnapshot.current = snapshot; savedSnapshot.current = snapshot; return; }
+    if (lastSnapshot.current === snapshot) return;
+    lastSnapshot.current = snapshot;
+    if (basis.current?.pending || authFlowStore.get() || (!live && !editorApplied.current)) return;
+    const result = writeDraft(live?.draft ?? null, basis.current, { meta: live ?? undefined, fork: Boolean(basis.current && !editorApplied.current) });
+    if ("state" in result) {
+      basis.current = result.state.current;
+      editorApplied.current = true;
+      savedSnapshot.current = snapshot;
+      queueMicrotask(() => {
+        if (!sameDraftRevision(basis.current, result.state.current)) return;
+        adopt(result.state, true);
+        setStale(false);
+        if (draftLinkStore.get().kind !== "incoming") setIssue(null);
+      });
+    } else queueMicrotask(() => { if (lastSnapshot.current === snapshot) showError(result.error); });
+  });
+
+  const preparePublish = () => {
+    if (!restored.current || basis.current?.pending || authFlowStore.get()) return null;
+    const result = writeDraft({ ...draft, text: text.trim() }, basis.current, {
+      pending: true, meta: { attemptId: crypto.randomUUID(), fromLink, remote: params.remote },
     });
-  }, [attempt, imported, files.items.length]);
+    if ("error" in result) { showError(result.error); return null; }
+    editorApplied.current = true;
+    adopt(result.state, true);
+    setIssue(null);
+    setStale(false);
+    draftAttemptStore.set(null);
+    return result.state.current?.draft ?? null;
+  };
 
-  return { link, conflict, imported, setImported, fromLink: imported && fromLink, storageFailed, setStorageFailed,
-    expiredDate, storedWithFiles, attempt, paramsVersion, acceptIncoming, restorePrevious, dismiss, hasPrevious, restoreBlock, restoreFailure, swapFailed };
+  const afterPublish = () => {
+    editorApplied.current = false;
+    skipSave.current = true;
+    const state = readDraftStorage();
+    adopt(state, true);
+    setStale(false);
+    setIssue(state.current?.pending || state.kind !== "ready" ? "storage" : null);
+    setExpiredDate(null);
+    setStoredWithFiles(null);
+  };
+
+  const retry = () => {
+    const current = draftLinkStore.get();
+    if (current.kind === "incoming") resolveIncoming(current);
+  };
+
+  const recover = () => {
+    const state = readDraftStorage();
+    if (state.kind !== "ready") { showError("storage"); return; }
+    const blocked = switchBlock();
+    if (blocked || state.current?.pending) { showError(blocked ?? "busy"); return; }
+    if (live && (!state.current || state.current.draft.files.length || snapshot !== savedSnapshot.current)) {
+      const result = writeDraft(live.draft, state.current, { meta: live, fork: true });
+      if ("error" in result) { showError(result.error); return; }
+      editorApplied.current = true;
+      adopt(result.state, true);
+      savedSnapshot.current = snapshot;
+    } else {
+      adopt(state, true);
+      if (state.current?.draft.files.length) setStoredWithFiles(state.current.draft);
+      else if (state.current) apply(state.current);
+    }
+    setIssue(null);
+    setStale(false);
+  };
+
+  return {
+    link, fromLink, issue, stale, expiredDate, storedWithFiles, attempt, paramsVersion, drafts, editorId,
+    selectDraft: (id: string) => {
+      const selected = switchDraft({ id });
+      if (selected) discardDraftLink();
+      return selected;
+    },
+    preparePublish, afterPublish, retry, recover, dismiss: () => {
+      discardDraftLink();
+      if (issue === "busy" || issue === "files") setIssue(null);
+    },
+  };
 };

@@ -43,7 +43,7 @@ beforeEach(() => {
   draftLinkStore.set({ kind: "idle" });
   mocks.publish.mockReset();
   mocks.phone.mockReset();
-  window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+  window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
 afterEach(() => cleanup());
 
@@ -70,7 +70,7 @@ describe("завершення публікації чернетки", () => {
     mocks.publish.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectPost = reject; }));
     mocks.phone.mockResolvedValue(true);
     render(<RequestComposer />);
-    act(() => draftLinkStore.set({ kind: "incoming", draft, touched: false }));
+    act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: "rdl_0000000000000001" }));
     const field = screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe(draft.text));
     fireEvent.submit(field.closest("form")!);
@@ -85,6 +85,31 @@ describe("завершення публікації чернетки", () => {
     await waitFor(() => expect(field.matches(":disabled")).toBe(false));
     expect(field.value).toBe(draft.text);
     expect(loadDraft()?.pending).toBe(false);
+  });
+
+  it("захищає чернетку від правок під час завантаження форми входу", async () => {
+    window.localStorage.clear();
+    authFlowStore.set(null);
+    sessionStore.set({ status: "guest" });
+    render(<RequestComposer />);
+    await act(async () => { draftLinkStore.set({ kind: "incoming", draft, sourceId: "rdl_0000000000000001" }); });
+    const field = screen.getByLabelText<HTMLTextAreaElement>("Що потрібно створити?");
+    expect(field.value).toBe(draft.text);
+    fireEvent.submit(field.closest("form")!);
+    expect(field.matches(":disabled")).toBe(true);
+    fireEvent.change(field, { target: { value: "Пізня правка" } });
+    expect(field.value).toBe(draft.text);
+    expect(loadDraft()).toMatchObject({ draft: { text: draft.text }, pending: true });
+    expect(mocks.publish).not.toHaveBeenCalled();
+  });
+
+  it("після завантаження форми не публікує підмінену чернетку", async () => {
+    const intent = { flow: authFlowStore.get(), savedDraft: loadDraft() };
+    saveDraft({ ...draft, text: "Інша спроба" }, true, { attemptId: "attempt-b" });
+    const { result } = renderHook(() => useAuthPanel(vi.fn(), intent));
+    await waitFor(() => expect(result.current.step).toBe("failed"));
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(loadDraft()).toMatchObject({ attemptId: "attempt-b", pending: true });
   });
 
   it("завершення старого POST не знімає блокування нового", async () => {

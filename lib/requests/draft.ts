@@ -1,95 +1,190 @@
-// A local draft survives sign-in and navigation. Never store a draft-link token here.
-import { isDeadline, type RequestDraft } from "./types";
+// One write keeps the active draft and its alternatives together.
+import { sameDraftSnapshot } from "./draft-link-merge";
+import { isDraftRecord, isDraftSourceId, parseDraftValue } from "./draft-value";
+import type { RequestDraft } from "./types";
 
-const KEY = "vm:request-draft";
-const MAX_STORED = 32_000;
+export const DRAFT_STORAGE_KEY = "vm:request-draft";
+const MAX_DRAFTS = 20;
+const MAX_BYTES = 256 * 1024;
+const MAX_LEGACY_LENGTH = 32_000;
+
 export interface DraftSnapshot { draft: RequestDraft; remote?: boolean; fromLink?: boolean }
 interface DraftMeta { imported?: boolean; attemptId?: string; remote?: boolean; fromLink?: boolean }
-interface Stored extends DraftSnapshot, DraftMeta { pending: boolean }
-type DraftStorage =
-  | { kind: "ready"; current: Stored | null; previous: DraftSnapshot | null }
-  | { kind: "invalid" | "unavailable"; current: Stored | null };
-const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const nullableString = (value: unknown, max: number) => value === undefined || value === null || (typeof value === "string" && value.length <= max);
+interface WriteOptions { pending?: boolean; meta?: DraftMeta; fork?: boolean }
+export interface StoredDraft extends DraftSnapshot, DraftMeta {
+  id: string;
+  revision: string | null;
+  updatedAt: number | null;
+  sourceId?: string;
+  pending: boolean;
+}
 
-/** Validate even browser storage: it can contain old, corrupted or externally changed data. */
-export const parseDraftValue = (value: unknown): RequestDraft | null => {
-  if (!record(value) || typeof value.text !== "string" || value.text.length > 4000) return null;
-  if (!Array.isArray(value.tags) || value.tags.length > 30 || !value.tags.every((tag: unknown) => record(tag) && typeof tag.id === "string" && tag.id.length <= 100 && typeof tag.label === "string" && tag.label.length <= 200)) return null;
-  if (!Array.isArray(value.files) || value.files.length > 10 || !value.files.every((file: unknown) => record(file) && Number.isSafeInteger(file.id) && Number(file.id) > 0)) return null;
-  if (value.budget !== undefined && value.budget !== null && (typeof value.budget !== "number" || !Number.isFinite(value.budget) || value.budget < 0 || value.budget > 10_000_000)) return null;
-  if (value.deadline !== undefined && value.deadline !== null && !isDeadline(value.deadline)) return null;
-  if (!nullableString(value.deadlineDate, 10) || !nullableString(value.cityId, 100)) return null;
-  if (value.channelOptIn !== undefined && typeof value.channelOptIn !== "boolean") return null;
-  return value as unknown as RequestDraft;
-};
+interface DraftLibrary {
+  version: 1;
+  activeId: string | null;
+  drafts: StoredDraft[];
+}
+type Ready = DraftLibrary & { kind: "ready"; current: StoredDraft | null };
+type Unreadable = { kind: "invalid" | "unavailable"; current: StoredDraft | null; drafts: [] };
+type DraftStorage = Ready | Unreadable;
+type DraftWrite = { state: Ready } | { error: "storage" | "limit" | "stale" };
 
-const parseSnapshot = (value: unknown): DraftSnapshot | null => {
-  if (!record(value)) return null;
+const empty = (): DraftLibrary => ({ version: 1, activeId: null, drafts: [] });
+const ready = (library: DraftLibrary): Ready => ({
+  ...library, kind: "ready", current: library.drafts.find(({ id }) => id === library.activeId) ?? null,
+});
+const unreadable = (kind: Unreadable["kind"], current: StoredDraft | null = null): Unreadable => ({ kind, current, drafts: [] });
+const shortString = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 100;
+
+const parseStored = (value: unknown) => {
+  if (!isDraftRecord(value)) return null;
+  const { remote, fromLink, imported, attemptId, pending } = value;
   const draft = parseDraftValue(value.draft);
-  if (!draft || (value.remote !== undefined && typeof value.remote !== "boolean") ||
-    (value.fromLink !== undefined && typeof value.fromLink !== "boolean")) return null;
-  return { draft, ...(value.remote === true ? { remote: true } : {}),
-    ...(typeof value.fromLink === "boolean" ? { fromLink: value.fromLink } : {}) };
+  if (!draft || [remote, fromLink, imported].some((flag) => flag !== undefined && typeof flag !== "boolean")) return null;
+  if (attemptId !== undefined && (typeof attemptId !== "string" || attemptId.length > 100)) return null;
+  if (pending !== undefined && typeof pending !== "boolean") return null;
+  return { draft, remote, fromLink, imported, attemptId, pending: pending === true } as Omit<StoredDraft, "id" | "revision" | "updatedAt" | "sourceId">;
 };
 
-const parseStored = (value: Record<string, unknown>): Stored | null => {
-  const snapshot = parseSnapshot(value);
-  if (!snapshot || typeof value.pending !== "boolean") return null;
-  if (value.imported !== undefined && typeof value.imported !== "boolean") return null;
-  if (value.attemptId !== undefined && (typeof value.attemptId !== "string" || value.attemptId.length > 100)) return null;
-  return { ...snapshot, pending: value.pending, ...(value.imported !== undefined ? { imported: value.imported } : {}),
-    ...(value.attemptId !== undefined ? { attemptId: value.attemptId } : {}) };
+const parseEntry = (value: unknown): StoredDraft | null => {
+  if (!isDraftRecord(value) || typeof value.pending !== "boolean") return null;
+  const { id, revision, updatedAt, sourceId } = value;
+  if (!shortString(id) || !shortString(revision)) return null;
+  if (updatedAt !== null && (typeof updatedAt !== "number" || !Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > 8.64e15)) return null;
+  if (sourceId !== undefined && !isDraftSourceId(sourceId)) return null;
+  const entry = parseStored(value);
+  return entry ? { ...entry, id, revision, updatedAt, sourceId } : null;
 };
 
-/** A malformed saved value is still occupied: never overwrite it on import. */
-export const readDraftStorage = (): DraftStorage => {
+const legacyEntry = (value: unknown, id: string): StoredDraft | null => {
+  const entry = parseStored(value);
+  return entry ? { ...entry, id, revision: null, updatedAt: null, fromLink: entry.fromLink ?? entry.imported } : null;
+};
+
+const parseLegacy = (value: Record<string, unknown>, raw: string): DraftStorage => {
+  if (raw.length > MAX_LEGACY_LENGTH) return unreadable("invalid");
+  const current = typeof value.pending === "boolean" ? legacyEntry(value, "legacy-current") : null;
+  const previous = legacyEntry(value.previous, "legacy-previous");
+  const validCurrent = current || (value.draft === null && value.pending === false && previous);
+  const validPrevious = value.previous === undefined || (previous && !previous.draft.files.length);
+  if (!validCurrent || !validPrevious) return unreadable("invalid", current);
+  return ready({ version: 1, activeId: current?.id ?? null, drafts: [current, previous].filter((entry) => entry !== null) });
+};
+
+const byteSize = (raw: string) => new TextEncoder().encode(raw).length;
+const parseLibrary = (value: Record<string, unknown>, raw: string): DraftStorage => {
+  if (value.version !== 1 || !Array.isArray(value.drafts) || value.drafts.length > MAX_DRAFTS || byteSize(raw) > MAX_BYTES) return unreadable("invalid");
+  const drafts = value.drafts.map(parseEntry).filter((entry) => entry !== null);
+  const ids = new Set(drafts.map(({ id }) => id));
+  const sources = drafts.flatMap(({ sourceId }) => sourceId ? [sourceId] : []);
+  const { activeId } = value;
+  if (value.drafts.length !== ids.size || sources.length !== new Set(sources).size) return unreadable("invalid");
+  if (activeId !== null && (typeof activeId !== "string" || !ids.has(activeId))) return unreadable("invalid");
+  return ready({ version: 1, activeId, drafts });
+};
+
+const read = (): { state: DraftStorage; raw: string | null } => {
   let raw: string | null;
-  try { raw = window.localStorage.getItem(KEY); } catch { return { kind: "unavailable", current: null }; }
-  if (raw === null) return { kind: "ready", current: null, previous: null };
-  if (raw.length > MAX_STORED) return { kind: "invalid", current: null };
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!record(value)) return { kind: "invalid", current: null };
-    const current = parseStored(value);
-    const previous = parseSnapshot(value.previous);
-    const validCurrent = current !== null || (value.draft === null && value.pending === false && previous !== null);
-    const validPrevious = value.previous === undefined || (previous !== null && previous.draft.files.length === 0);
-    if (!validCurrent || !validPrevious) return { kind: "invalid", current };
-    return { kind: "ready", current, previous };
-  } catch { return { kind: "invalid", current: null }; }
-};
-
-const writeDraftStorage = (current: Stored | null, previous: DraftSnapshot | null): boolean => {
-  try {
-    const raw = JSON.stringify({ ...(current ?? { draft: null, pending: false }), ...(previous ? { previous } : {}) });
-    if (raw.length > MAX_STORED) return false;
-    window.localStorage.setItem(KEY, raw);
-    return true;
-  } catch { return false; }
-};
-
-export const saveDraft = (draft: RequestDraft, pending: boolean, meta?: DraftMeta): boolean => {
-  const state = readDraftStorage();
-  if (state.kind === "unavailable" || (state.kind === "invalid" && (meta?.imported || state.current))) return false;
-  const carried = pending ? { remote: state.current?.remote, fromLink: state.current?.fromLink } : {};
-  return writeDraftStorage({ draft, pending, ...carried, ...meta }, state.kind === "ready" ? state.previous : null);
-};
-
-/** Commit the two file-free copies together. A failed write leaves both copies untouched. */
-export const swapDrafts = (current: DraftSnapshot, previous: DraftSnapshot | null): boolean => {
-  if (!parseSnapshot(current) || current.draft.files.length || (previous && (!parseSnapshot(previous) || previous.draft.files.length))) return false;
-  return writeDraftStorage({ ...current, pending: false, imported: true }, previous);
-};
-
-export const loadDraft = (): Stored | null => readDraftStorage().current;
-
-export const clearDraft = () => {
-  const state = readDraftStorage();
-  if (state.kind !== "ready") return;
-  if (state.previous) {
-    writeDraftStorage(null, state.previous);
-    return;
+  try { raw = window.localStorage.getItem(DRAFT_STORAGE_KEY); } catch { return { state: unreadable("unavailable"), raw: null }; }
+  if (raw === null) return { state: ready(empty()), raw };
+  if (raw.length <= MAX_BYTES) {
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (isDraftRecord(value)) return { state: "version" in value ? parseLibrary(value, raw) : parseLegacy(value, raw), raw };
+    } catch { /* Leave the malformed value intact. */ }
   }
-  try { window.localStorage.removeItem(KEY); } catch { /* Storage is unavailable. */ }
+  return { state: unreadable("invalid"), raw };
+};
+
+export const readDraftStorage = (): DraftStorage => read().state;
+export const loadDraft = (): StoredDraft | null => {
+  const state = readDraftStorage();
+  return state.kind === "ready" ? state.current : null;
+};
+
+export const sameDraftRevision = (left: StoredDraft | null, right: StoredDraft | null): boolean =>
+  left?.id === right?.id && left?.revision === right?.revision &&
+  (left?.revision !== null || JSON.stringify(left) === JSON.stringify(right));
+
+const commit = (library: DraftLibrary, expectedRaw: string | null): DraftWrite => {
+  if (library.drafts.length > MAX_DRAFTS) return { error: "limit" };
+  try {
+    const drafts = library.drafts.map((entry) => entry.revision ? entry : {
+      ...entry, revision: crypto.randomUUID(), attemptId: entry.pending ? entry.attemptId ?? crypto.randomUUID() : undefined,
+    });
+    const envelope = { version: 1 as const, activeId: library.activeId, drafts };
+    const raw = JSON.stringify(envelope);
+    if (byteSize(raw) > MAX_BYTES) return { error: "limit" };
+    // A second read narrows the race window between tabs. localStorage offers no compare-and-swap.
+    if (window.localStorage.getItem(DRAFT_STORAGE_KEY) !== expectedRaw) return { error: "stale" };
+    if (raw !== expectedRaw) window.localStorage.setItem(DRAFT_STORAGE_KEY, raw);
+    return { state: ready(envelope) };
+  } catch { return { error: "storage" }; }
+};
+
+export const migrateDraftStorage = (): DraftStorage => {
+  const { state, raw } = read();
+  if (state.kind !== "ready" || !state.drafts.some(({ revision }) => revision === null)) return state;
+  const result = commit(state, raw);
+  return "state" in result ? result.state : readDraftStorage();
+};
+
+const revisedDraft = (entry: StoredDraft | null, draft: RequestDraft, { pending = false, meta }: WriteOptions = {}): StoredDraft => {
+  const next = { id: entry?.id ?? crypto.randomUUID(), revision: entry?.revision ?? null, updatedAt: entry?.updatedAt ?? null,
+    sourceId: entry?.sourceId, remote: entry?.remote, fromLink: entry?.fromLink, imported: entry?.imported, ...meta,
+    attemptId: pending ? meta?.attemptId ?? entry?.attemptId : undefined, draft, pending };
+  return entry && JSON.stringify({ ...entry, ...next }) === JSON.stringify(entry) ? entry :
+    { ...next, revision: crypto.randomUUID(), updatedAt: Date.now() };
+};
+
+const withActive = (state: Ready, entry: StoredDraft | null): DraftLibrary => ({
+  version: 1,
+  activeId: entry?.id ?? null,
+  drafts: [...(entry ? [entry] : []), ...state.drafts.filter(({ id }) => id !== state.activeId)],
+});
+
+export const writeDraft = (draft: RequestDraft | null, expected: StoredDraft | null | undefined, options?: WriteOptions): DraftWrite => {
+  const { state, raw } = read();
+  if (state.kind !== "ready" || (draft && !parseDraftValue(draft))) return { error: "storage" };
+  if (expected !== undefined && !sameDraftRevision(expected, state.current)) return { error: "stale" };
+  const entry = draft && revisedDraft(options?.fork ? null : state.current, draft, options);
+  const library = options?.fork && entry ? { ...state, activeId: entry.id, drafts: [entry, ...state.drafts] } : withActive(state, entry);
+  return commit(library, raw);
+};
+
+export const saveDraft = (draft: RequestDraft, pending: boolean, meta?: DraftMeta): boolean =>
+  "state" in writeDraft(draft, undefined, { pending, meta });
+
+type DraftChoice = { id: string } | { sourceId: string; source: DraftSnapshot; normalized: DraftSnapshot };
+const matchingEntry = (drafts: StoredDraft[], choice: DraftChoice) => {
+  if ("id" in choice) return drafts.find(({ id }) => id === choice.id);
+  return drafts.find(({ sourceId }) => sourceId === choice.sourceId) ?? drafts.find((entry) =>
+    !entry.sourceId && (sameDraftSnapshot(entry, choice.source) || sameDraftSnapshot(entry, choice.normalized)));
+};
+
+export const openStoredDraft = (expected: StoredDraft | null, live: DraftSnapshot | null, choice: DraftChoice): DraftWrite => {
+  const { state, raw } = read();
+  if (state.kind !== "ready") return { error: "storage" };
+  if (!sameDraftRevision(expected, state.current)) return { error: "stale" };
+  if (state.current?.pending || state.current?.draft.files.length) return { error: "stale" };
+  if (live && (!parseDraftValue(live.draft) || live.draft.files.length)) return { error: "storage" };
+  const saved = live ? revisedDraft(state.current, live.draft, { meta: live }) : state.current;
+  const library = withActive(state, saved);
+  const match = matchingEntry(library.drafts, choice);
+  if ("id" in choice) return match && !match.pending && !match.draft.files.length ?
+    commit({ ...library, activeId: match.id }, raw) : { error: "stale" };
+  const selected = match?.sourceId ? match : {
+    ...(match ?? revisedDraft(null, choice.normalized.draft)), sourceId: choice.sourceId, fromLink: true, imported: true, revision: crypto.randomUUID(),
+  };
+  return commit({ ...library, activeId: selected.id, drafts: [selected, ...library.drafts.filter(({ id }) => id !== selected.id)] }, raw);
+};
+
+/** Publication owns one revision. Removing it never promotes or overwrites an alternative. */
+export const clearDraft = (expected?: StoredDraft): boolean => {
+  const { state, raw } = read();
+  if (state.kind !== "ready") return false;
+  const current = expected ? state.drafts.find(({ id }) => id === expected.id) ?? null : state.current;
+  if (!current || (expected && !sameDraftRevision(expected, current))) return false;
+  const activeId = state.activeId === current.id ? null : state.activeId;
+  return "state" in commit({ ...state, activeId, drafts: state.drafts.filter(({ id }) => id !== current.id) }, raw);
 };

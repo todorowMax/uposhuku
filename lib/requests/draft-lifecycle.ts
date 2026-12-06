@@ -9,7 +9,7 @@ export const finishDraftAttempt = (result: "cancelled" | "failed" | "published",
   if (attemptId && loadDraft()?.attemptId === attemptId) draftAttemptStore.set({ attemptId, result });
 };
 
-/** Only the in-flight request for the current imported attempt locks its editor. */
+/** The in-flight request locks only the editor for its own attempt. */
 export const draftPublicationStore = createStore<string | null>(null);
 export const publishDraftAttempt = async (
   draft: RequestDraft,
@@ -17,7 +17,7 @@ export const publishDraftAttempt = async (
   publish: (draft: RequestDraft) => Promise<PublishedRequest>,
 ): Promise<PublishedRequest> => {
   const saved = loadDraft();
-  const tracked = Boolean(attemptId && saved?.imported && saved.attemptId === attemptId);
+  const tracked = Boolean(attemptId && saved?.pending && saved.attemptId === attemptId);
   if (tracked) draftPublicationStore.set(attemptId);
   try {
     return await publish(draft);
