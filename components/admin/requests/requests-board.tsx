@@ -8,16 +8,16 @@ import { RequestRow } from "./request-row";
 import { useAdminRequests } from "./use-admin-requests";
 
 export namespace RequestsBoardTypes {
-  export type Props = { initialPage: AdminRequestsTypes.Page };
+  export type Props = { initialPage: AdminRequestsTypes.Page; initialQuery: string };
 }
 
-export const RequestsBoard = ({ initialPage }: RequestsBoardTypes.Props) => {
-  const { items, next, state, filter, setFilter, query, setQuery, sentinel, loadMore, moderate, moderating, actionError } = useAdminRequests(initialPage);
+export const RequestsBoard = ({ initialPage, initialQuery }: RequestsBoardTypes.Props) => {
+  const { items, next, state, filter, setFilter, query, setQuery, sentinel, loadMore, moderate, moderating, actionError } = useAdminRequests(initialPage, initialQuery);
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="search" aria-label="Пошук за текстом запиту, іменем чи поштою автора" placeholder="Пошук: текст, ім'я, пошта" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-56 flex-1" />
+        <Input type="search" aria-label="Пошук за ID, текстом запиту, іменем чи поштою автора" placeholder="Пошук: ID, текст, ім'я, пошта" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-56 flex-1" />
       </div>
       <div role="group" aria-label="Фільтр за станом" className="mt-3 flex flex-wrap gap-2">
         {REQUEST_FILTERS.map((item) => (

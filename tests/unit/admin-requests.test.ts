@@ -27,6 +27,8 @@ it("фільтрує за станом і шукає за текстом, не �
   expect((await listAdminRequests({ before: null, filter: "all", q: "" })).items.map((item) => item.id)).toEqual(["r_open", "r_closed", "r_expired"]);
   expect((await listAdminRequests({ before: null, filter: "expired", q: "" })).items.map((item) => item.state)).toEqual(["expired"]);
   expect((await listAdminRequests({ before: null, filter: "closed", q: "" })).items.map((item) => item.id)).toEqual(["r_closed"]);
+  expect((await listAdminRequests({ before: null, filter: "all", q: "r_open" })).items.map((item) => item.id)).toEqual(["r_open"]);
+  expect((await listAdminRequests({ before: null, filter: "all", q: "r_ope" })).items).toEqual([]);
   expect((await listAdminRequests({ before: null, filter: "all", q: "smm" })).items.map((item) => item.id)).toEqual(["r_open"]);
   expect((await listAdminRequests({ before: null, filter: "all", q: "100%" })).items.map((item) => item.id)).toEqual(["r_expired"]);
   expect((await listAdminRequests({ before: null, filter: "all", q: "%" })).items.map((item) => item.id)).toEqual(["r_expired"]);

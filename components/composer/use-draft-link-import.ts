@@ -16,6 +16,8 @@ import { initialTagState } from "@/lib/requests/edit-draft";
 import type { RequestDraft } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import * as tagEngine from "@/lib/tags/engine";
+import { trackDraftStage } from "@/lib/telemetry/track-draft-stage";
+import { EVENTS } from "@/lib/telemetry/events";
 
 type Phase = "closed" | "wide" | "opening" | "open" | "closing";
 export type DraftIssue = "busy" | "files" | "storage" | "limit" | "stale";
@@ -126,6 +128,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     if (expired && !basis.current?.draft.deadlineDate) setExpiredDate(expired);
     discardDraftLink();
     draftLinkStore.set({ kind: "applied" });
+    trackDraftStage(EVENTS.draftLinkApplied, incoming.sourceId);
   };
 
   const restore = useEffectEvent(() => {
@@ -222,6 +225,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setIssue(null);
     setStale(false);
     draftAttemptStore.set(null);
+    trackDraftStage(EVENTS.draftLinkSubmitStarted, result.state.current?.sourceId);
     return result.state.current?.draft ?? null;
   };
 

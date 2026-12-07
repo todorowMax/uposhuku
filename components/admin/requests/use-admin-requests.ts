@@ -5,11 +5,11 @@ import { fetchAdminRequests, moderateAdminRequest } from "@/lib/admin/requests-c
 const SEARCH_DELAY_MS = 300;
 
 /** Список запитів: фільтр і пошук скидають список, далі підгрузка курсором (сторожок у кінці й кнопка). */
-export const useAdminRequests = (initialPage: AdminRequestsTypes.Page) => {
+export const useAdminRequests = (initialPage: AdminRequestsTypes.Page, initialQuery: string) => {
   const [items, setItems] = useState(initialPage.items);
   const [next, setNext] = useState(initialPage.next);
   const [filter, setFilter] = useState<AdminRequestsTypes.Filter>("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [moderating, setModerating] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);

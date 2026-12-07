@@ -40,6 +40,11 @@
 `?utm_source=threads` або `?utm_source=reddit` (можна ще `utm_campaign=<назва допису>`). Відвідувач = користувач, інакше `anon_id`
 (лише зі згодою), інакше сесія. Без згоди відвідувачі збігаються із сесіями.
 
+**Контроль запитів** у тій самій аналітиці показує, скільки сесій пройшли кожний етап
+підготовленого посилання. Для цих браузерних подій потрібна явна згода. Серверний
+лічильник публікацій за перевіреним ID джерела має окреме охоплення. Черга за 48 годин
+показує відкриті запити без відгуків, з пізнім першим відгуком і з відгуками без
+виділеного чи обраного виконавця. Останній випадок потребує ручної перевірки.
 
 На хості адмінки відкрийте **Помилки** (`/admin/errors`). Журнал показує кількість
 випадків у вибраному періоді. Є фільтри за джерелом, рівнем і станом. У групі
@@ -96,6 +101,11 @@ npx wrangler d1 execute TELEMETRY_DB --env production --remote --command "SELECT
 | Виконавець | `performer_cta_clicked {from}`, `profile_editor_opened`, `profile_saved` **С**, `profile_published` **С**, `placement_opened`, `placement_tier_selected`, `placement_paid` **С**, `feed_opened {count, matched}`, `response_sent` **С** |
 | Теги | `tag_picker_opened`, `tag_search_empty {query}`, `tag_picked {tag, rank, via}`, `tag_added {tag, source}`, `tag_removed {tag, source, phrase}`, `tag_proposed` **С** |
 | Сповіщення | `push_enabled`, `consent_chosen`, далі `telegram_link_started`, `telegram_linked` **С**, `telegram_unlinked` **С** |
+
+Підготовлені посилання: `draft_link_loaded`, `draft_link_applied`,
+`draft_link_submit_started`, `draft_link_auth_required`, `draft_link_auth_failed`,
+`draft_link_publish_reached`, `draft_link_publish_failed`. Властивості:
+`draft_source_id` та, за потреби, код `reason` із фіксованого списку.
 
 Додати подію: рядок у `EVENTS`, виклик `track(EVENTS.x, {…})` (клієнт) або
 `serverEvent(EVENTS.x, {…}, userId)` (сервер), рядок у цій таблиці. Властивості:

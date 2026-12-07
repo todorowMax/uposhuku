@@ -2,7 +2,7 @@
 // Прихований запит закритий (`status = closed`) і має `hidden_at`, тож усі вибірки «відкритих» його не бачать,
 // а автор його не відновлює (`restoreDeadline` у request-repo); публічна сторінка дає 404.
 
-import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { managedPerformers, requests, responses, users } from "@/db/schema";
 import { encodeAdminRequestsCursor, type AdminRequestsTypes } from "@/lib/admin/requests";
 import { getDb } from "./db";
@@ -25,7 +25,7 @@ const stateWhere = (filter: AdminRequestsTypes.Filter) => {
 
 export const listAdminRequests = async (input: { before: AdminRequestsTypes.Cursor | null; filter: AdminRequestsTypes.Filter; q: string }): Promise<AdminRequestsTypes.Page> => {
   const term = input.q.trim().slice(0, 80);
-  const search = term ? containsAny([sql`${requests.text}`, sql`${users.displayName}`, sql`${users.email}`], term) : undefined;
+  const search = term ? or(eq(requests.id, term), containsAny([sql`${requests.text}`, sql`${users.displayName}`, sql`${users.email}`], term)) : undefined;
   const rows = await getDb()
     .select({
       id: requests.id, text: sql<string>`substr(${requests.text}, 1, 240)`, authorId: users.id, authorName: users.displayName,
