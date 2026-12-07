@@ -4,7 +4,10 @@
 // (lib/map/types), тож карта, фільтри й підбір працюють без змін.
 
 import { CITIES } from "@/lib/map/cities";
-import type { Performer, PlacementTier, PortfolioWork, WorkKind } from "@/lib/map/types";
+import { inUkraine } from "@/lib/map/geo";
+import { placeNear } from "@/lib/map/scatter";
+import type { City, Performer, PlacementTier, PortfolioWork, WorkKind } from "@/lib/map/types";
+import { unitHash } from "@/lib/map/unit-hash";
 import { profileTags, type Profile, type ProfileWork } from "./types";
 
 /** Який умовний екран малювати на мініатюрі, поки немає скриншота. */
@@ -37,19 +40,24 @@ const toWork = (work: ProfileWork): PortfolioWork => ({
   tags: work.tags,
 });
 
-/**
- * Власний профіль на карті. Точка — та, що людина поставила сама, а якщо
- * ні, то поряд зі своїм містом з невеликим зсувом, щоб не стояти точно на
- * підписі міста. Рівень — за оплатою розміщення.
- */
+const cityProfilePoint = (city: City, userId: string) => {
+  const seed = `${city.id}:${userId}`;
+  // Запас біля меж 2 і 5 км враховує наближення у placeNear.
+  const radiusKm = 2.05 + unitHash(`${seed}:radius`) * 2.9;
+  const angleDeg = unitHash(`${seed}:direction`) * 360;
+  return placeNear(city, radiusKm, angleDeg, inUkraine);
+};
+
+/** Ручна точка має пріоритет, інакше використовуємо сталу точку біля міста. */
 export const profileToPerformer = (profile: Profile, userId: string, avatarIndex: number, tier: PlacementTier = 1): Performer | null => {
   const city = CITIES.find((item) => item.id === profile.cityId);
   if (!city) return null;
+  const { lat, lng } = profile.location ?? cityProfilePoint(city, userId);
   return {
     id: `me-${userId}`,
     cityId: city.id,
-    lat: profile.location?.lat ?? city.lat + 0.045,
-    lng: profile.location?.lng ?? city.lng - 0.07,
+    lat,
+    lng,
     online: true,
     tier,
     avatarIndex,

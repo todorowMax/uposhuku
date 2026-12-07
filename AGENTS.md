@@ -79,6 +79,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 - Languages: rules and `AGENTS.md` are in English; task documents (`docs/tasks`) in Russian with the statuses
   from the template (todo, in progress, done, blocked, dropped); UI text in Ukrainian. Feature docs in
   `docs/features` stay in Ukrainian, as they were written.
+- Project documentation: do not use the `humanizer` skill for repository documentation, including task documents. This is the project exception to CORE-8.
 - First-load JS budget (uncompressed, bytes): the budgets live in `scripts/bundle-budget.json` and CI checks them after
   `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-12-04: `/` 1 650 434
   (budget 1 670 000); `/draft-request` measured 1 668 856 on 2026-12-05 (budget 1 670 000). The intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
