@@ -4,8 +4,7 @@
 // (lib/map/types), тож карта, фільтри й підбір працюють без змін.
 
 import { CITIES } from "@/lib/map/cities";
-import { inUkraine } from "@/lib/map/geo";
-import { placeNear } from "@/lib/map/scatter";
+import { offsetKm } from "@/lib/map/scatter";
 import type { City, Performer, PlacementTier, PortfolioWork, WorkKind } from "@/lib/map/types";
 import { unitHash } from "@/lib/map/unit-hash";
 import { profileTags, type Profile, type ProfileWork } from "./types";
@@ -40,12 +39,23 @@ const toWork = (work: ProfileWork): PortfolioWork => ({
   tags: work.tags,
 });
 
+// Напрямки на суходіл за контуром карти для міст біля моря чи кордону.
+// Кути в градусах від сходу проти годинникової стрілки, 360° = 0°.
+const CITY_LAND_ARCS: Partial<Record<string, readonly [number, number]>> = {
+  odesa: [65, 320],
+  uzhhorod: [189, 440],
+  mykolaiv: [282, 460],
+  kherson: [360, 582],
+};
+
 const cityProfilePoint = (city: City, userId: string) => {
   const seed = `${city.id}:${userId}`;
-  // Запас біля меж 2 і 5 км враховує наближення у placeNear.
+  // Запас біля меж 2 і 5 км враховує наближення у offsetKm.
   const radiusKm = 2.05 + unitHash(`${seed}:radius`) * 2.9;
-  const angleDeg = unitHash(`${seed}:direction`) * 360;
-  return placeNear(city, radiusKm, angleDeg, inUkraine);
+  const [startDeg, endDeg] = CITY_LAND_ARCS[city.id] ?? [0, 360];
+  const angleDeg = startDeg + unitHash(`${seed}:direction`) * (endDeg - startDeg);
+  const angleRad = (angleDeg * Math.PI) / 180;
+  return offsetKm(city, radiusKm * Math.cos(angleRad), radiusKm * Math.sin(angleRad));
 };
 
 /** Ручна точка має пріоритет, інакше використовуємо сталу точку біля міста. */

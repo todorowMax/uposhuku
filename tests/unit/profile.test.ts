@@ -122,7 +122,7 @@ describe("профіль виконавця", () => {
     expect(filterPerformers([me], { matches: null, groups: ["design"], cities: [], online: false })).toHaveLength(0);
   });
 
-  it.each(["kyiv", "odesa"])("профілі без ручної точки мають різні сталі точки біля міста %s", (cityId) => {
+  it.each(["kyiv", "odesa", "uzhhorod", "mykolaiv", "kherson"])("профілі без ручної точки мають різні сталі точки біля міста %s", (cityId) => {
     const city = cityById(cityId);
     const profile = { ...complete(), cityId: city.id };
     const points = ["u1", "u2", "u3"].map((id) => {
