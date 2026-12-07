@@ -3,6 +3,9 @@ import { parseProfile } from "@/lib/profile/validate";
 import { profileToPerformer } from "@/lib/profile/to-performer";
 import { emptyProfile, missingForPublish, profileTags, provenTags, type Profile } from "@/lib/profile/types";
 import { filterPerformers, primaryGroup } from "@/lib/map/groups";
+import { cityById } from "@/lib/map/cities";
+import { inUkraine } from "@/lib/map/geo";
+import { distanceKm } from "@/lib/map/scatter";
 import { matchProfiles } from "@/lib/tags/match";
 import { TAGS_BY_ID } from "@/lib/tags/dictionary";
 import { combineTags } from "@/lib/tags/combine";
@@ -117,6 +120,30 @@ describe("профіль виконавця", () => {
     expect(matchProfiles(["telegram-bot"], [me])).toEqual(new Set([me.id]));
     expect(filterPerformers([me], { matches: null, groups: ["automation"], cities: ["lviv"], online: true })).toHaveLength(1);
     expect(filterPerformers([me], { matches: null, groups: ["design"], cities: [], online: false })).toHaveLength(0);
+  });
+
+  it.each(["kyiv", "odesa", "uzhhorod", "mykolaiv", "kherson"])("профілі без ручної точки мають різні сталі точки біля міста %s", (cityId) => {
+    const city = cityById(cityId);
+    const profile = { ...complete(), cityId: city.id };
+    const points = ["u1", "u2", "u3"].map((id) => {
+      const { lat, lng } = profileToPerformer(profile, id, 0)!;
+      return { lat, lng };
+    });
+
+    expect(new Set(points.map(({ lat, lng }) => `${lat},${lng}`)).size).toBe(3);
+    for (const point of points) {
+      expect(inUkraine(point)).toBe(true);
+      expect(distanceKm(city, point)).toBeGreaterThanOrEqual(2);
+      expect(distanceKm(city, point)).toBeLessThanOrEqual(5);
+    }
+
+    const edited = { ...profile, name: "Оновлене ім’я", bio: "Новий опис", updatedAt: "2026-12-07" };
+    expect(profileToPerformer(edited, "u1", 1, 2)).toMatchObject(points[0]);
+
+    const location = { lat: 46.467123, lng: 30.710456 };
+    const moved = { ...edited, location };
+    expect(profileToPerformer(moved, "u1", 1, 2)).toMatchObject(location);
+    expect(profileToPerformer({ ...moved, location: null }, "u1", 1, 2)).toMatchObject(points[0]);
   });
 
   it("точка на карті: округлюється, лише в межах України, потрапляє на карту", () => {
