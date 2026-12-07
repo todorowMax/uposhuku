@@ -12,6 +12,7 @@ import { newId } from "@/lib/ids";
 import { stripContacts } from "@/lib/chat/contacts";
 import type { PublicRequest } from "@/lib/requests/public";
 import { getDb, inChunks } from "./db";
+import type { RequestDraftSource } from "./request-draft-source";
 import { deleteRequestFileKeys, toRequestFile } from "./request-files";
 
 type Row = typeof requests.$inferSelect;
@@ -63,12 +64,17 @@ const claimFiles = (userId: string, requestId: string, refs: { id: number }[]) =
     .set({ requestId })
     .where(and(inArray(requestFiles.id, refs.map((ref) => ref.id)), eq(requestFiles.uploaderUserId, userId), isNull(requestFiles.requestId)));
 
-export const createRequest = async (userId: string, draft: RequestDraft): Promise<PublishedRequest> => {
+export const createRequest = async (userId: string, draft: RequestDraft, source?: RequestDraftSource | null): Promise<PublishedRequest> => {
   const db = getDb();
   const id = newId("req");
   const now = Date.now();
   const statements = [
-    db.insert(requests).values({ id, userId, text: draft.text, budget: draft.budget ?? null, deadline: draft.deadline ?? null, deadlineDate: draft.deadlineDate ?? null, cityId: draft.cityId ?? null, status: "open", channelOptIn: draft.channelOptIn !== false, createdAt: now, renewedAt: now }),
+    db.insert(requests).values({
+      id, userId, text: draft.text, budget: draft.budget ?? null, deadline: draft.deadline ?? null,
+      deadlineDate: draft.deadlineDate ?? null, cityId: draft.cityId ?? null, status: "open",
+      channelOptIn: draft.channelOptIn !== false, createdAt: now, renewedAt: now,
+      draftSourceId: source?.id, draftReplyRef: source?.replyRef,
+    }),
     ...(draft.tags.length ? [db.insert(requestTags).values(draft.tags.map((tag) => ({ requestId: id, tagId: tag.id, label: tag.label })).filter((tag, index, all) => all.findIndex((other) => other.tagId === tag.tagId) === index))] : []),
     ...(draft.files.length ? [claimFiles(userId, id, draft.files)] : []),
   ];

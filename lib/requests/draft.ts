@@ -1,6 +1,6 @@
 // One write keeps the active draft and its alternatives together.
 import { sameDraftSnapshot } from "./draft-link-merge";
-import { isDraftRecord, isDraftSourceId, parseDraftValue } from "./draft-value";
+import { isDraftRecord, isDraftSourceId, isDraftSourceProof, parseDraftValue } from "./draft-value";
 import type { RequestDraft } from "./types";
 
 export const DRAFT_STORAGE_KEY = "vm:request-draft";
@@ -16,6 +16,7 @@ export interface StoredDraft extends DraftSnapshot, DraftMeta {
   revision: string | null;
   updatedAt: number | null;
   sourceId?: string;
+  sourceProof?: string;
   pending: boolean;
 }
 
@@ -43,17 +44,18 @@ const parseStored = (value: unknown) => {
   if (!draft || [remote, fromLink, imported].some((flag) => flag !== undefined && typeof flag !== "boolean")) return null;
   if (attemptId !== undefined && (typeof attemptId !== "string" || attemptId.length > 100)) return null;
   if (pending !== undefined && typeof pending !== "boolean") return null;
-  return { draft, remote, fromLink, imported, attemptId, pending: pending === true } as Omit<StoredDraft, "id" | "revision" | "updatedAt" | "sourceId">;
+  return { draft, remote, fromLink, imported, attemptId, pending: pending === true } as Omit<StoredDraft, "id" | "revision" | "updatedAt" | "sourceId" | "sourceProof">;
 };
 
 const parseEntry = (value: unknown): StoredDraft | null => {
   if (!isDraftRecord(value) || typeof value.pending !== "boolean") return null;
-  const { id, revision, updatedAt, sourceId } = value;
+  const { id, revision, updatedAt, sourceId, sourceProof } = value;
   if (!shortString(id) || !shortString(revision)) return null;
   if (updatedAt !== null && (typeof updatedAt !== "number" || !Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > 8.64e15)) return null;
   if (sourceId !== undefined && !isDraftSourceId(sourceId)) return null;
   const entry = parseStored(value);
-  return entry ? { ...entry, id, revision, updatedAt, sourceId } : null;
+  const proof = sourceId && isDraftSourceProof(sourceProof) && sourceProof.startsWith(`${sourceId}.`) ? sourceProof : undefined;
+  return entry ? { ...entry, id, revision, updatedAt, sourceId, sourceProof: proof } : null;
 };
 
 const legacyEntry = (value: unknown, id: string): StoredDraft | null => {
@@ -131,7 +133,8 @@ export const migrateDraftStorage = (): DraftStorage => {
 
 const revisedDraft = (entry: StoredDraft | null, draft: RequestDraft, { pending = false, meta }: WriteOptions = {}): StoredDraft => {
   const next = { id: entry?.id ?? crypto.randomUUID(), revision: entry?.revision ?? null, updatedAt: entry?.updatedAt ?? null,
-    sourceId: entry?.sourceId, remote: entry?.remote, fromLink: entry?.fromLink, imported: entry?.imported, ...meta,
+    sourceId: entry?.sourceId, sourceProof: entry?.sourceProof,
+    remote: entry?.remote, fromLink: entry?.fromLink, imported: entry?.imported, ...meta,
     attemptId: pending ? meta?.attemptId ?? entry?.attemptId : undefined, draft, pending };
   return entry && JSON.stringify({ ...entry, ...next }) === JSON.stringify(entry) ? entry :
     { ...next, revision: crypto.randomUUID(), updatedAt: Date.now() };
@@ -155,7 +158,7 @@ export const writeDraft = (draft: RequestDraft | null, expected: StoredDraft | n
 export const saveDraft = (draft: RequestDraft, pending: boolean, meta?: DraftMeta): boolean =>
   "state" in writeDraft(draft, undefined, { pending, meta });
 
-type DraftChoice = { id: string } | { sourceId: string; source: DraftSnapshot; normalized: DraftSnapshot };
+type DraftChoice = { id: string } | { sourceId: string; sourceProof?: string; source: DraftSnapshot; normalized: DraftSnapshot };
 const matchingEntry = (drafts: StoredDraft[], choice: DraftChoice) => {
   if ("id" in choice) return drafts.find(({ id }) => id === choice.id);
   return drafts.find(({ sourceId }) => sourceId === choice.sourceId) ?? drafts.find((entry) =>
@@ -173,8 +176,10 @@ export const openStoredDraft = (expected: StoredDraft | null, live: DraftSnapsho
   const match = matchingEntry(library.drafts, choice);
   if ("id" in choice) return match && !match.pending && !match.draft.files.length ?
     commit({ ...library, activeId: match.id }, raw) : { error: "stale" };
-  const selected = match?.sourceId ? match : {
-    ...(match ?? revisedDraft(null, choice.normalized.draft)), sourceId: choice.sourceId, fromLink: true, imported: true, revision: crypto.randomUUID(),
+  const sourceProof = choice.sourceProof ?? match?.sourceProof;
+  const selected = match?.sourceId && match.sourceProof === sourceProof ? match : {
+    ...(match ?? revisedDraft(null, choice.normalized.draft)), sourceId: choice.sourceId, sourceProof,
+    fromLink: true, imported: true, revision: crypto.randomUUID(),
   };
   return commit({ ...library, activeId: selected.id, drafts: [selected, ...library.drafts.filter(({ id }) => id !== selected.id)] }, raw);
 };

@@ -10,11 +10,14 @@ vi.mock("@/lib/telemetry/log", () => ({ logServer: vi.fn(), logServerError: vi.f
 import { eq } from "drizzle-orm";
 import { GET as LIST_RESPONSES } from "@/app/api/requests/[id]/responses/route";
 import { PATCH } from "@/app/api/requests/[id]/route";
+import { POST as RESOLVE_DRAFT } from "@/app/api/request-draft-links/resolve/route";
 import { GET, POST } from "@/app/api/requests/route";
 import { DELETE as WITHDRAW, PUT as RESPOND } from "@/app/api/feed/[id]/response/route";
 import { requests, responses } from "@/db/schema";
 import { getDb } from "@/lib/server/db";
-import { findRequest, responsesTo } from "@/lib/server/request-repo";
+import { createRequestDraftLink, pruneRequestDraftLinks } from "@/lib/server/request-draft-link-repo";
+import { getDraftPublications } from "@/lib/server/request-draft-publications";
+import { findRequest, getPublicRequest, responsesTo } from "@/lib/server/request-repo";
 import { ctxOf, exhaust, jsonRequest, openRequest, publishProfile } from "../helpers/route-fixtures";
 import { makeUser, useTestD1 } from "../helpers/d1";
 
@@ -60,6 +63,63 @@ describe("POST/GET /api/requests", () => {
     expect(created.budget).toBeNull();
     const [row] = await getDb().select().from(requests).where(eq(requests.id, created.id));
     expect(row.userId).toBe("ar-cust");
+  });
+
+  it("зберігає походження лише після публікації й читає його після очищення посилань", async () => {
+    const input = { text: "Потрібен цифровий макет", tagIds: [], budget: null, deadline: null, deadlineDate: null, cityId: null };
+    await makeUser(ctx.db, "ar-source");
+    as("ar-source");
+    const now = Date.now();
+    const first = (await createRequestDraftLink({ draft: { ...input, replyRef: "reply-v2" }, adminId: "ar-cust" }, now))!;
+    const second = (await createRequestDraftLink({ draft: input, adminId: "ar-cust" }, now))!;
+    const resolve = async (token: string) => {
+      const response = await RESOLVE_DRAFT(new Request("https://findlyfy.test/api/request-draft-links/resolve", {
+        method: "POST", headers: { origin: "https://findlyfy.test", "content-type": "application/json" }, body: JSON.stringify({ token }),
+      }));
+      expect(response.status).toBe(200);
+      const body = await text(response);
+      expect(JSON.stringify(body)).not.toContain(token);
+      return body.sourceProof as string;
+    };
+    const firstProof = await resolve(first.token);
+    const secondProof = await resolve(second.token);
+    expect(await getDraftPublications(7)).toEqual([]);
+    expect(await pruneRequestDraftLinks(first.expiresAt)).toBe(2);
+
+    const publish = async (sourceProof?: string, sourceId?: string) => {
+      const response = await POST(jsonRequest("POST", { text: "Мій відредагований запит", sourceProof, sourceId }));
+      expect(response.status).toBe(201);
+      const published = (await text(response)).request as { id: string };
+      expect(published).not.toHaveProperty("draftSourceId");
+      expect(published).not.toHaveProperty("draftReplyRef");
+      expect(published).not.toHaveProperty("sourceProof");
+      return published.id;
+    };
+    const firstId = await publish(firstProof);
+    const secondId = await publish(secondProof);
+    const forgedId = await publish(firstProof.replace(first.id, second.id), second.id);
+    const legacyId = await publish(undefined, first.id);
+    for (const id of [forgedId, legacyId]) {
+      const [row] = await getDb().select().from(requests).where(eq(requests.id, id));
+      expect(row).toMatchObject({ draftSourceId: null, draftReplyRef: null });
+    }
+    const before = await getDraftPublications(7);
+    expect(before).toHaveLength(2);
+    expect(before).toEqual(expect.arrayContaining([
+      { sourceId: first.id, replyRef: "reply-v2", count: 1, requestIds: [firstId] },
+      { sourceId: second.id, replyRef: null, count: 1, requestIds: [secondId] },
+    ]));
+    expect(await getPublicRequest(firstId, null)).not.toHaveProperty("draftSourceId");
+
+    await ctx.db.prepare("create trigger reject_attributed_request before insert on requests begin select raise(abort, 'test rejection'); end").run();
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect((await POST(jsonRequest("POST", { text: input.text, sourceProof: firstProof }))).status).toBe(500);
+      expect(await getDraftPublications(7)).toEqual(before);
+    } finally {
+      errorLog.mockRestore();
+      await ctx.db.prepare("drop trigger reject_attributed_request").run();
+    }
   });
 
   it("список лише власних запитів", async () => {

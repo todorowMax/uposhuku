@@ -27,6 +27,13 @@ export const EVENTS = {
   composerFocused: "composer_focused",
   composerTagsDetected: "composer_tags_detected",
   requestSubmitClicked: "request_submit_clicked",
+  draftLinkLoaded: "draft_link_loaded",
+  draftLinkApplied: "draft_link_applied",
+  draftLinkSubmitStarted: "draft_link_submit_started",
+  draftLinkAuthRequired: "draft_link_auth_required",
+  draftLinkAuthFailed: "draft_link_auth_failed",
+  draftLinkPublishReached: "draft_link_publish_reached",
+  draftLinkPublishFailed: "draft_link_publish_failed",
   authStarted: "auth_started",
   authCodeSent: "auth_code_sent",
   authCompleted: "auth_completed", // С

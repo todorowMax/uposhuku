@@ -20,6 +20,7 @@ import { finishDraftAttempt, publishDraftAttempt } from "@/lib/requests/draft-li
 import type { PublishedRequest } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
+import { trackDraftStage } from "@/lib/telemetry/track-draft-stage";
 
 export namespace AuthPanelTypes {
   export type Step = "email" | "code" | "publishing" | "failed";
@@ -71,6 +72,12 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
   useEffect(() => {
     track(EVENTS.authStarted, { from: mode === "publish" ? "request" : mode === "performer" ? "performer" : "account" });
   }, [mode]);
+
+  useEffect(() => {
+    if (mode === "publish" && session.status === "guest") {
+      trackDraftStage(EVENTS.draftLinkAuthRequired, savedDraft?.sourceId);
+    }
+  }, [mode, session.status, savedDraft?.sourceId]);
 
 
   const finishPublish = (request: PublishedRequest) => {
@@ -165,6 +172,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
       window.setTimeout(() => codeRef.current?.focus(), 60);
     } catch (reason) {
       track(EVENTS.authFailed, { method: "email", reason: "send" });
+      trackDraftStage(EVENTS.draftLinkAuthFailed, savedDraft?.sourceId, "email_send");
       setError(reason instanceof ApiError ? reason.message : "Не вдалося надіслати код.");
     } finally {
       // Токен одноразовий: і після успіху, і після відмови потрібен новий (повторний лист, інша пошта).
@@ -185,6 +193,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
       }
     } catch (reason) {
       track(EVENTS.authFailed, { method: "email", reason: "code" });
+      trackDraftStage(EVENTS.draftLinkAuthFailed, savedDraft?.sourceId, "email_code");
       setError(reason instanceof ApiError ? reason.message : "Не вдалося перевірити код.");
       setDigits(emptyCode(digits.length));
       // Поки йшла перевірка, комірки були вимкнені: фокус у першу комірку ставимо, коли вони знову живі.

@@ -2,11 +2,13 @@
 
 import { createStore } from "@/lib/store";
 import type { RequestDraft } from "@/lib/requests/types";
+import { trackDraftStage } from "@/lib/telemetry/track-draft-stage";
+import { EVENTS } from "@/lib/telemetry/events";
 
 export type DraftLinkState =
   | { kind: "idle" | "loading" | "applied" }
   | { kind: "error"; retryable: boolean }
-  | { kind: "incoming"; draft: RequestDraft; sourceId: string };
+  | { kind: "incoming"; draft: RequestDraft; sourceId: string; sourceProof?: string };
 export const draftLinkStore = createStore<DraftLinkState>({ kind: "idle" });
 
 let run = 0;
@@ -35,7 +37,9 @@ export const startDraftLink = (retryToken?: string) => {
   void import("./draft-link-resolve").then(async ({ resolveDraftLink }) => {
     if (!isCurrent()) return;
     const resolved = await resolveDraftLink(token, abort.signal);
-    if (isCurrent()) draftLinkStore.set({ kind: "incoming", ...resolved });
+    if (!isCurrent()) return;
+    trackDraftStage(EVENTS.draftLinkLoaded, resolved.sourceId);
+    draftLinkStore.set({ kind: "incoming", ...resolved });
   }).catch(() => {
     if (isCurrent()) draftLinkStore.set({ kind: "error", retryable: true });
   });

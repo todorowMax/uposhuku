@@ -4,6 +4,7 @@ import { sha256Hex } from "@/kit/telemetry/core";
 import { newId } from "@/lib/ids";
 import { createDraftLinkSchema, DRAFT_LINK_TTL_MS, draftLinkDraft, draftLinkTokenSchema, storedDraftLinkSchema } from "@/lib/requests/draft-link";
 import { getDb } from "./db";
+import { signDraftSource } from "./request-draft-source";
 
 export const draftLinkStorageFailure = (): never => { throw new Error("Request draft link storage failed"); };
 
@@ -34,7 +35,9 @@ export const resolveRequestDraftLink = async (token: string, now = Date.now()) =
   let envelope: unknown;
   try { envelope = JSON.parse(row.draftJson); } catch { return null; }
   const checked = storedDraftLinkSchema.safeParse(envelope);
-  return checked.success ? { draft: draftLinkDraft(checked.data.input), expiresAt: row.expiresAt, sourceId: row.id } : null;
+  if (!checked.success) return null;
+  const sourceProof = await signDraftSource(row.id, checked.data.input.replyRef);
+  return { draft: draftLinkDraft(checked.data.input), expiresAt: row.expiresAt, sourceId: row.id, ...(sourceProof ? { sourceProof } : {}) };
 };
 
 export const revokeRequestDraftLink = async (id: string, now = Date.now()) => {

@@ -5,12 +5,16 @@ import { DraftLinkEntry } from "@/components/composer/draft-link-entry";
 import { draftLinkStore, retryDraftLink } from "@/lib/requests/draft-link-client";
 import { authFlowStore } from "@/lib/auth/client";
 import { loadDraft, saveDraft } from "@/lib/requests/draft";
+import { trackDraftStage } from "@/lib/telemetry/track-draft-stage";
+
+vi.mock("@/lib/telemetry/track-draft-stage", () => ({ trackDraftStage: vi.fn() }));
 
 const draft = { text: "Манікюр у Києві", tags: [{ id: "beauty", label: "Краса" }], files: [], budget: null, deadline: null, deadlineDate: null, cityId: "kyiv", channelOptIn: false };
 const token = "A".repeat(32);
 const sourceId = "rdl_1234567890abcdef";
 
 beforeEach(() => {
+  vi.mocked(trackDraftStage).mockClear();
   window.localStorage.clear();
   authFlowStore.set(null);
   draftLinkStore.set({ kind: "idle" });
@@ -33,6 +37,7 @@ describe("підготовлена чернетка", () => {
     await waitFor(() => expect(draftLinkStore.get().kind).toBe("incoming"));
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0][0]).toBe("/api/request-draft-links/resolve");
+    expect(vi.mocked(trackDraftStage).mock.calls).toEqual([["draft_link_loaded", sourceId]]);
     expect(authFlowStore.get()).toBeNull();
     expect(window.localStorage.length).toBe(0);
   });
@@ -48,10 +53,11 @@ describe("підготовлена чернетка", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
-    const newest = { draft: { ...draft, text: "Новіший запит" }, sourceId: "rdl_1234567890abcdef" };
+    const newest = { draft: { ...draft, text: "Новіший запит" }, sourceId, sourceProof: `${sourceId}.v2.${"a".repeat(64)}` };
     await act(async () => complete[1](Response.json({ ...newest, expiresAt: Date.now() + 1000 })));
     await act(async () => complete[0](Response.json({ draft, sourceId: "rdl_1234567890abcded", expiresAt: Date.now() + 1000 })));
     expect(draftLinkStore.get()).toEqual({ kind: "incoming", ...newest });
+    expect(vi.mocked(trackDraftStage).mock.calls).toEqual([["draft_link_loaded", sourceId]]);
   });
 
   it("не віддає прострочену копію у форму й дозволяє повторити завантаження", async () => {
@@ -62,6 +68,7 @@ describe("підготовлена чернетка", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<DraftLinkEntry />);
     await waitFor(() => expect(draftLinkStore.get()).toEqual({ kind: "error", retryable: true }));
+    expect(trackDraftStage).not.toHaveBeenCalled();
     expect(window.location.hash).toBe("");
     act(() => retryDraftLink());
     await waitFor(() => expect(draftLinkStore.get().kind).toBe("incoming"));
