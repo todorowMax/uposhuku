@@ -15,7 +15,9 @@
   --hover-blue: #d2e7ec;
   --accent-soft: #fde5d9;
   --accent-ink: #a53e1b;
-  --first-steps-marker: #ffcd38;
+  --first-steps-marker: oklch(0.7 0.155 62);
+  --first-steps-marker-ink: oklch(0.22 0.05 62);
+  --first-steps-dim: oklch(0.18 0.02 140 / 0.72);
   --bg: var(--deep);
   --surface: var(--foam);
   --ink: #102d37;

@@ -24,6 +24,7 @@ import { FirstSteps } from "@/components/first-steps/lazy-first-steps";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { RequestDock } from "@/components/requests/request-dock";
+import { SpecialistCoverage } from "@/components/composer/parts/specialist-coverage";
 import { RestoreNotice } from "@/components/requests/restore-notice";
 import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/lib/auth/client";
 import { offersCollapsedStore, useActiveRequest } from "@/lib/requests/offers";
@@ -294,6 +295,7 @@ export function RequestComposer() {
       }`}
     >
       <RestoreNotice />
+      {!activeRequest && !authFlow && <SpecialistCoverage />}
       {activeRequest && requests && <RequestDock key={activeRequest.id} requests={requests} active={activeRequest} />}
       <form
         hidden={Boolean(activeRequest)}

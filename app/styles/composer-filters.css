@@ -3,6 +3,60 @@
   як саме поле: 560px, розкрите — 720px, з тим самим переходом. Чипи
   гортаються вбік, кнопка «Фільтри» праворуч стоїть на місці.
 */
+/* Підпис «На карті 6 із 25»: дрібний, під чипами, смужка показує частку тих, хто на карті. */
+.filter-coverage-row {
+  width: 100%;
+  max-width: 560px;
+  margin-bottom: 8px;
+  pointer-events: none;
+}
+
+.filter-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  width: fit-content;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 86%);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+/* Одна смуга, розрізана надвоє: синя частина — на карті, сіра — є на сервісі, але без розміщення на карті. */
+.filter-coverage-bar {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  width: 88px;
+  height: 6px;
+}
+
+.filter-coverage-bar > span {
+  min-width: 0;
+  flex-basis: 0;
+  border-radius: 999px;
+  background: rgb(54 65 73 / 24%);
+}
+
+.filter-coverage-bar > span[data-on-map] {
+  background: var(--ocean);
+}
+
+.filter-coverage-note {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .filter-coverage-note {
+    display: inline;
+  }
+}
+
 .filter-bar {
   position: relative;
   display: flex;

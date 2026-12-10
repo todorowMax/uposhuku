@@ -1,6 +1,6 @@
 // GET /api/map/performers — виконавці з акаунтів, які зараз на карті: профіль
 // опубліковано й розміщення оплачено (рівень 2 і вище). Відкрито всім, навіть
-// гостю. Віддаємо лише те, що видно на карті: ні пошти, ні id користувача
+// гостю. Поруч `total`: скільки спеціалістів опубліковано всього. Віддаємо лише те, що видно на карті: ні пошти, ні id користувача
 // (id виконавця — me-<userId>, як у профілях).
 
 import { profileToPerformer } from "@/lib/profile/to-performer";
@@ -26,7 +26,9 @@ const compute = async () => {
       return performer ? [{ ...performer, mine: false, online: online.has(userId), stats: stats.get(performer.id), ...(managedTier && { managed: true as const }) }] : [];
     })
     .slice(0, 500);
-  return { performers };
+  // Усього спеціалістів з опублікованим профілем: більше, ніж на карті, бо без платного розміщення (рівень 1) на карті не видно.
+  const total = Math.max(performers.length, [...profiles.keys()].filter((userId) => !userId.startsWith("demo-")).length);
+  return { performers, total };
 };
 
 export const GET = async (request: Request) => {

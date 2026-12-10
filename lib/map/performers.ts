@@ -22,6 +22,9 @@ const merged = () => {
 
 export const performersStore = createStore<Performer[]>([]);
 
+/** Скільки спеціалістів опубліковано всього (0 — ще не знаємо): карта показує лише з розміщенням. */
+export const specialistsTotalStore = createStore(0);
+
 export const getPerformers = () => performersStore.get();
 export const usePerformers = () => useStore(performersStore);
 
@@ -49,7 +52,8 @@ export const loadRealPerformers = async () => {
   try {
     const response = await fetch("/api/map/performers", { cache: "no-store" });
     if (!response.ok) return;
-    const { performers } = (await response.json()) as { performers: Performer[] };
+    const { performers, total } = (await response.json()) as { performers: Performer[]; total?: number };
+    specialistsTotalStore.set(total ?? 0);
     setRealPerformers(await Promise.all(performers.map(withPortrait)));
   } catch {
     // Без мережі лишаються демо.

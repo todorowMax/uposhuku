@@ -2,6 +2,9 @@ export namespace FirstStepsTypes {
   export type Role = "customer" | "performer";
 }
 
+/** Кнопка в підказці: закрити й більше не показувати (як «Зрозуміло» в Ukoshiku). */
+export const firstStepsAck = "Зрозуміло";
+
 export const firstStepsRoles = ["customer", "performer"] as const;
 
 export const firstStepsCopy = {

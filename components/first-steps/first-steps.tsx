@@ -4,7 +4,8 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { firstStepsCopy, type FirstStepsTypes } from "./first-steps-copy";
+import { firstStepsAck, firstStepsCopy, type FirstStepsTypes } from "./first-steps-copy";
+import { FirstStepsSpotlight } from "./first-steps-spotlight";
 import { useFirstSteps } from "./use-first-steps";
 import { useFirstStepsNoticeTop } from "./use-first-steps-dock";
 import { useFirstStepsMotion } from "./use-first-steps-motion";
@@ -23,6 +24,9 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
   const noticeTop = useFirstStepsNoticeTop();
   const { title, body, help, close: closeLabel } = firstStepsCopy[audience];
 
+  /** Поле, яке лишається світлим під затемненням: форма запиту або блок кнопки профілю. */
+  const [spotlightTarget, setSpotlightTarget] = useState<HTMLElement | null>(null);
+
   const dismiss = (focusList: boolean) => {
     returnToList.current = focusList;
     motion.close(() => close(true));
@@ -30,6 +34,7 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
 
   useLayoutEffect(() => {
     const trigger = triggerRef.current;
+    setSpotlightTarget(open && trigger ? (trigger.closest<HTMLElement>("form") ?? trigger.parentElement) : null);
     if (!trigger || !open) return;
     if (audience === "performer") {
       const { top } = trigger.getBoundingClientRect();
@@ -51,6 +56,8 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
   }, [audience, noticeTop, open, triggerRef]);
 
   return (
+    <>
+      <FirstStepsSpotlight target={spotlightTarget} />
     <Popover open={open} onOpenChange={(next) => next ? show() : dismiss(true)}>
       <PopoverTrigger asChild>
         <Button
@@ -61,7 +68,9 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
           className="first-steps-trigger first-steps-point"
           data-audience={audience}
         >
-          <span aria-hidden className="first-steps-dot" />
+          <span aria-hidden className="first-steps-dot">
+            <span className="first-steps-dot-core">!</span>
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -99,6 +108,9 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
           <div className="min-w-0">
             <p id={titleId} className="font-semibold">{title}</p>
             <p id={bodyId} className="mt-1 text-sm text-ink-muted">{body}</p>
+            <Button variant="bare" className="first-steps-ack" onClick={() => dismiss(true)}>
+              {firstStepsAck}
+            </Button>
           </div>
           <Button variant="icon" aria-label={closeLabel} className="shrink-0" onClick={() => dismiss(true)}>
             <X className="size-4" aria-hidden />
@@ -106,5 +118,6 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
         </div>
       </PopoverContent>
     </Popover>
+    </>
   );
 };
