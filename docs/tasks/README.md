@@ -23,6 +23,8 @@
 | 2026-12-05 | [Favicon с белой подложкой: production](2026-12-05-favicon-white-production.md) | in progress |
 | 2026-12-10 | [Счётчик «на карте / всего спеціалістів»](2026-12-10-specialists-coverage.md) | partly done |
 | 2026-12-10 | [Строка «На карті N із M» раскрывается в окно](2026-12-10-coverage-morph.md) | partly done |
+| 2026-12-11 | [Проверка потоков «номер телефона» на dev](2026-12-11-phone-flows-dev-check.md) | done |
+| 2026-12-10 | [Номер заказчика при откликах, права с сервера](2026-12-10-phone-at-responses-permissions.md) | partly done |
 | 2026-12-10 | [Свободная сумма размещения: плитки и ползунок](2026-12-10-placement-price-slider.md) | done |
 | 2026-12-06 | [Анализ переходов и публикаций Threads](2026-12-06-threads-attribution-analysis.md) | done |
 | 2026-12-06 | [Черновики и кнопка «Запити для вас»](2026-12-06-draft-list-feed-button.md) | in progress |
