@@ -1,0 +1,9 @@
+# Crawl4AI: извлечение из HTML
+
+Исходник: [unclecode/crawl4ai, SHA 4e4bab5d44a7557eb403f137ec589833368a3e38](https://github.com/unclecode/crawl4ai/tree/4e4bab5d44a7557eb403f137ec589833368a3e38). [Apache-2.0](https://github.com/unclecode/crawl4ai/blob/4e4bab5d44a7557eb403f137ec589833368a3e38/LICENSE); зависимости лицензируются отдельно.
+
+- [Extraction strategies](https://github.com/unclecode/crawl4ai/blob/4e4bab5d44a7557eb403f137ec589833368a3e38/crawl4ai/extraction_strategy.py): JsonCssExtractionStrategy и JsonXPathExtractionStrategy применяют явно заданную схему селекторов к странице и возвращают структурированные данные без LLM. Генерация схемы через generate_schema и LLMExtractionStrategy используют модель; сгенерированную схему стоит проверить на примерах, затем применять детерминированно.
+- [Конфигурация](https://github.com/unclecode/crawl4ai/blob/4e4bab5d44a7557eb403f137ec589833368a3e38/crawl4ai/async_configs.py) задаёт persistent context, user_data_dir и режимы кэша, включая BYPASS; persistent профиль может содержать авторизацию. [Dispatcher](https://github.com/unclecode/crawl4ai/blob/4e4bab5d44a7557eb403f137ec589833368a3e38/crawl4ai/async_dispatcher.py) содержит rate limiter и обработку повторов. Кэш страницы не является журналом изменений постов.
+- Python-библиотека и браузер могут работать локально. [README](https://github.com/unclecode/crawl4ai/blob/4e4bab5d44a7557eb403f137ec589833368a3e38/README.md) отдельно рекламирует hosted Cloud API; для облака нужен ключ/условия сервиса, для LLM-режимов — доступ к выбранной модели. При локальной модели облачный ключ модели может не понадобиться. MCP/серверный режим нужно оценивать отдельно и не считать каждый канал готовым коннектором.
+
+Применение: страница → Markdown или проверенная схема → JSON, с кэшированием и источником. На реальных сайтах, сессиях и LLM-стоимости не тестировалось.

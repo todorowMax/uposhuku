@@ -1,5 +1,7 @@
 # Документи задач
 
+- [Findlyfy. Проверка MVP и органического запуска](2026-12-07-findlyfy-growth-review.md) — done. Текущий статус, конкуренты и двухнедельный пилот с бюджетом 0 ₴.
+
 Єдиний індекс задач проєкту; `docs/README.md` лише посилається сюди. Шаблон документа: `~/Files/GitHub/agent-rules/templates/task-doc.md` (мета, критерії, пункти зі статусом і доказом, рішення, «Not verified», «Final status»).
 
 - Статус у таблиці дослівно береться з рядка «Final status» у шапці самого документа. Змінили його там, змініть тут у тій самій правці.
@@ -10,6 +12,21 @@
 | Дата | Задача | Статус |
 | --- | --- | --- |
 | 2026-12-05 | [Favicon с белой подложкой: production](2026-12-05-favicon-white-production.md) | in progress |
+| 2026-12-10 | [Счётчик «на карте / всего спеціалістів»](2026-12-10-specialists-coverage.md) | partly done |
+| 2026-12-10 | [Свободная сумма размещения: плитки и ползунок](2026-12-10-placement-price-slider.md) | done |
+| 2026-12-06 | [Анализ переходов и публикаций Threads](2026-12-06-threads-attribution-analysis.md) | done |
+| 2026-12-06 | [Черновики и кнопка «Запити для вас»](2026-12-06-draft-list-feed-button.md) | in progress |
+| 2026-12-05 | [Тень карточки группы на карте](2026-12-05-group-carousel-shadow.md) | partly done |
+| 2026-12-05 | [Форма при первом переходе по ссылке](2026-12-05-draft-link-first-navigation.md) | done |
+| 2026-12-05 | [Черновики внизу карты](2026-12-05-draft-library-ux.md) | done |
+| 2026-12-05 | [Выпуск понятного открытия заявки](2026-12-05-draft-link-ux-release.md) | done |
+| 2026-12-05 | [Понятное открытие заявки по подготовленной ссылке](2026-12-05-draft-link-ux.md) | done |
+| 2026-12-05 | [Ответ на комментарий и измерение подготовленных заявок](2026-12-05-comment-draft-attribution.md) | partly done |
+| 2026-12-05 | [Favicon и Google Search Console: проверка](2026-12-05-favicon-search-console.md) | done |
+| 2026-12-05 | [Marketing Studio: готовность решений для Mac](2026-12-05-marketing-studio-desktop-readiness.md) | partly done |
+| 2026-12-05 | [Marketing Studio: первая рабочая версия](2026-12-05-marketing-studio-first-build.md) | in progress |
+| 2026-12-05 | [Универсальный Marketing Studio: функции и MVP](2026-12-05-marketing-studio-inventory.md) | partly done |
+| 2026-12-05 | [Threads и маркетинговое приложение Findlyfy](2026-12-05-threads-marketing-research.md) | partly done |
 | 2026-12-04 | [Картинка к ссылке на проект](2026-12-04-project-image-upload.md) | partly done |
 | 2026-12-04 | [Глобальная аналитика сайта](2026-12-04-site-analytics.md) | in progress |
 | 2026-12-03 | [Иконки и превью ссылок Findlyfy](2026-12-03-brand-icons-social.md) | in progress |
@@ -74,3 +91,5 @@
 - [Доступ команды к админке и личный authenticator](2026-12-03-admin-access-2fa.md)
 - [Заглушка карты без WebGL2](2026-12-04-map-webgl-fallback.md)
 - [Разбор незакоммиченного в рабочей папке](2026-12-04-uncommitted-audit.md)
+
+- [Выпуск исправлений закрытия](2026-12-05-release-close-fix.md) — done: production6686b71, workflow success; форма desktop/375 проверена.
