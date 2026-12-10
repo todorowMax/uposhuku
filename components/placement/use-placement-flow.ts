@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/auth/client";
 import { usePerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
 import { loadPlacementOverview, placementStore, startPlacementPayment } from "@/lib/placement/client";
-import { effectivePlacementTier, placementTopUp, TIER_FLOOR, tierFor } from "@/lib/placement/pricing";
+import { effectivePlacementTier, MAX_PAYMENT, MIN_PAYMENT, placementTopUp, TIER_FLOOR, tierFor, type PaidTier } from "@/lib/placement/pricing";
 import type { PlacementOverview } from "@/lib/placement/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
@@ -22,8 +22,13 @@ export namespace PlacementFlowTypes {
 const validOfferVersion = (value: string | undefined) =>
   value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined;
 
-const changedQuote = (tier: PlacementTier, amount: number, fresh: PlacementOverview["placement"]) =>
-  tier <= fresh.tier || amount !== placementTopUp(tier, fresh.total, fresh.prices);
+/** Плитки-діапазони: «Старт» тримає ціни 2–3, «Професійний» 4–5, «Топ» 6. */
+const BANDS = [2, 4, 6] as const;
+const NEXT_BAND: Record<number, PaidTier | undefined> = { 2: 4, 4: 6 };
+
+/** Рівень, якого сума досягає: доплата вище за ціну рівня дозволена, нижче за актуальну ціну ні. */
+const changedQuote = (tier: PaidTier | undefined, amount: number, fresh: PlacementOverview["placement"]) =>
+  tier !== undefined && (tier <= fresh.tier || amount < placementTopUp(tier, fresh.total, fresh.prices));
 
 export const usePlacementFlow = () => {
   const placement = useStore(placementStore);
@@ -32,6 +37,8 @@ export const usePlacementFlow = () => {
   const prices = placement?.prices ?? TIER_FLOOR;
   const current = placement?.tier ?? tierFor(total, prices);
   const [selected, setSelected] = useState<PlacementTier>(6);
+  // null: сума дорівнює початку діапазону вибраної плитки; інакше людина задала її повзунком чи вводом.
+  const [customAmount, setCustomAmount] = useState<number | null>(null);
   const [step, setStep] = useState<PlacementFlowTypes.Step>("choose");
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
@@ -50,10 +57,15 @@ export const usePlacementFlow = () => {
 
   const others = useMemo(() => performers.filter((person) => !person.mine), [performers]);
   const needed = (tier: PlacementTier) => placementTopUp(tier, total, prices);
-  const amount = needed(selected);
+  const next = NEXT_BAND[selected];
+  const range = { min: needed(selected), max: next ? needed(next) : MAX_PAYMENT };
+  const amount = customAmount ?? range.min;
   const grantedTier = placement?.grantedTier ?? null;
-  const tierAfter = effectivePlacementTier(tierFor(total + amount, prices), grantedTier);
-  const canPay = selected > current;
+  const paidAfter = tierFor(total + amount, prices);
+  const tierAfter = effectivePlacementTier(paidAfter, grantedTier);
+  // Рівень для перевірки ціни на сервері: лише коли сума піднімає видимий рівень.
+  const target = paidAfter > current ? (paidAfter as PaidTier) : undefined;
+  const canPay = amount >= MIN_PAYMENT && amount <= MAX_PAYMENT;
 
   // Після повернення зі сторінки банку спершу перевіряємо, чи рахунок уже в обробці.
   useEffect(() => {
@@ -113,7 +125,7 @@ export const usePlacementFlow = () => {
   };
 
   const pay = async () => {
-    if (selected === 1 || !canPay || !acceptedOfferVersion || !agreed || overview?.pendingInvoice || paymentAttempt.current) return;
+    if (!canPay || !acceptedOfferVersion || !agreed || overview?.pendingInvoice || paymentAttempt.current) return;
     const attempt = Symbol();
     paymentAttempt.current = attempt;
     setStep("processing");
@@ -132,11 +144,11 @@ export const usePlacementFlow = () => {
         setStep("checkout");
         return;
       }
-      if (changedQuote(selected, amount, latest.placement)) {
+      if (changedQuote(target, amount, latest.placement)) {
         resetChangedQuote();
         return;
       }
-      const { pageUrl } = await startPlacementPayment(amount, acceptedOfferVersion, selected);
+      const { pageUrl } = await startPlacementPayment(amount, acceptedOfferVersion, target);
       if (paymentAttempt.current === attempt) window.location.assign(pageUrl);
     } catch (reason) {
       await handlePaymentError(reason, attempt);
@@ -153,11 +165,26 @@ export const usePlacementFlow = () => {
   const select = (tier: PlacementTier) => {
     track(EVENTS.placementTierSelected, { tier, price: needed(tier) });
     setSelected(tier);
+    setCustomAmount(null);
+  };
+
+  const clampAmount = (value: number) => Math.min(MAX_PAYMENT, Math.max(MIN_PAYMENT, Math.round(value)));
+  const setAmount = (value: number) => setCustomAmount(clampAmount(value));
+
+  // Після відпускання повзунка чи введення сума сама переходить у діапазон свого рівня: дотягнули до краю, і вибір на наступній плитці.
+  // Значення передаємо явно: стан після `setAmount` ще не оновився.
+  const commitAmount = (value?: number) => {
+    const raw = value ?? customAmount;
+    if (raw === null) return;
+    const chosen = clampAmount(raw);
+    const band = [...BANDS].reverse().find((tier) => needed(tier) <= chosen) ?? 2;
+    setSelected(band);
+    setCustomAmount(chosen === needed(band) ? null : chosen);
   };
 
   return {
     placement, overview, retryOverview, others, current, selected, select, step, setStep, error,
-    history, setHistory, canPay, agreed, setAgreed, offerVersion, offerChanged, needed, amount, tierAfter, pay,
+    history, setHistory, canPay, range, setAmount, commitAmount, agreed, setAgreed, offerVersion, offerChanged, needed, amount, tierAfter, pay,
   };
 };
 

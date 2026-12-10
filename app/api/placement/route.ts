@@ -70,7 +70,7 @@ const openPlacementInvoice = async (input: { amount: number; offerVersion: strin
   if (previous === "paid") return changed();
   if (previous === "pending") return pending();
   const quote = target === undefined ? null : await getPlacementQuote(userId, target);
-  if (target !== undefined && quote && (target <= quote.tier || amount !== quote.amount)) return changed();
+  if (target !== undefined && quote && (target <= quote.tier || amount < quote.amount)) return changed();
 
   const id = newPlacementInvoiceId();
   const offerAcceptedAt = Date.now();

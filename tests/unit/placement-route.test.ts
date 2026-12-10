@@ -229,7 +229,7 @@ it("API рахує доплату до вибраного рівня за акт
   await applyInvoiceStatus(bankStatus("pin_old", "bank-test-old"));
   const fetchBank = vi.fn();
   vi.stubGlobal("fetch", fetchBank);
-  const response = await POST(request(LEGAL_VERSIONS.offer, 300, 3));
+  const response = await POST(request(LEGAL_VERSIONS.offer, 150, 3));
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({ code: "placement_quote_changed" });
   expect(fetchBank).not.toHaveBeenCalled();
@@ -289,4 +289,13 @@ it("якщо старий рахунок встигли оплатити під 
   expect(await (await start()).json()).toMatchObject({ code: "placement_quote_changed" });
   expect(fetchBank.mock.calls.map(([url]) => url.split("?")[0].split("/").at(-1))).toEqual(["status", "remove", "status"]);
   expect((await getPlacement(userId)).total).toBe(100);
+});
+
+it("приймає суму вище за ціну рівня й відхиляє нижчу", async () => {
+  vi.stubEnv("MONOBANK_TOKEN", "test-token");
+  const fetchBank = vi.fn().mockImplementation(created);
+  vi.stubGlobal("fetch", fetchBank);
+  const response = await POST(request(LEGAL_VERSIONS.offer, 101, 2));
+  expect(response.status).toBe(201);
+  expect(JSON.parse(String(fetchBank.mock.calls[0][1].body)).amount).toBe(10_100);
 });

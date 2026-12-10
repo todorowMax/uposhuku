@@ -143,6 +143,11 @@ const CheckoutStep = ({ flow, toTiers }: { flow: ReturnType<typeof usePlacementF
   );
 };
 
+const payLabel = (current: PlacementTier, after: PlacementTier) => {
+  if (current < 2) return "Опублікуватися на карті";
+  return after > current ? "Підвищити рівень" : "Доплатити";
+};
+
 const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
   const flow = usePlacementFlow();
   const { placement, overview, step, current } = flow;
@@ -205,18 +210,19 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
     <PlacementShell
       title={current >= 2 ? "Ваше розміщення" : "Зʼявитися на карті"}
       footer={
-        current < 6 ? (
-          <Button className="w-full place-publish" disabled={!flow.canPay} onClick={() => flow.setStep("checkout")}>
-            {current > 1 ? "Підвищити рівень" : "Опублікуватися на карті"}
-          </Button>
-        ) : undefined
+        <Button className="w-full place-publish" disabled={!flow.canPay} onClick={() => flow.setStep("checkout")}>
+          {payLabel(current, flow.tierAfter)}
+        </Button>
       }
     >
       {current >= 2 ? <CurrentPlacement tier={current} total={placement?.total} /> : <header className="place-hero">
         <PlacementFaces people={flow.others} photo={photo} name={name} />
         <p className="place-hero-lead">Хочете, щоб вас бачили на карті й помічали серед перших? Опублікуйте свій профіль прямо тут.</p>
       </header>}
-      <PlacementTiers current={current} selected={flow.selected} needed={flow.needed} photo={photo} name={name} onSelect={flow.select} />
+      <PlacementTiers
+        current={current} selected={flow.selected} needed={flow.needed} range={flow.range} amount={flow.amount} tierAfter={flow.tierAfter}
+        photo={photo} name={name} onSelect={flow.select} onAmount={flow.setAmount} onCommit={flow.commitAmount}
+      />
       {flow.error && <p role="alert" className="auth-error">{flow.error}</p>}
       <GrantedPlacementNote placement={placement} current={current} selected={flow.selected} tierAfter={flow.tierAfter} />
       {current >= 6 && <p className="auth-lead text-center">Ви на найвищому рівні. Більшого маркера немає.</p>}
