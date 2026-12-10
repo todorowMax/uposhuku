@@ -19,16 +19,17 @@ export namespace PaymentScreenTypes {
     deal: Deal;
     stage: DealStage;
     busy: boolean;
+    open: boolean;
     onOpenChange: (open: boolean) => void;
     onClaim: (via?: PaymentMethod) => Promise<boolean>;
   };
 }
 
-export const PaymentScreen = ({ deal, stage, busy, onOpenChange, onClaim }: PaymentScreenTypes.Props) => {
+export const PaymentScreen = ({ deal, stage, busy, open, onOpenChange, onClaim }: PaymentScreenTypes.Props) => {
   const card = useTransferCard(deal.id, deal.number, stage.amount);
   return (
     <Screen
-      open
+      open={open}
       onOpenChange={onOpenChange}
       title="Оплата переказом"
       desktop="panel"

@@ -13,6 +13,7 @@ import {
 import dynamic from "next/dynamic";
 import { ArrowRight, ArrowUp } from "@/components/icons";
 import { applyGlassPreference } from "@/lib/ui/glass";
+import { useExitMount } from "@/lib/ui/use-exit-mount";
 import { setRequestTags } from "@/lib/map/request-tags";
 import { setMapMode } from "@/lib/feed/map-requests";
 import { DraftLibraryControl } from "@/components/composer/draft-library-control";
@@ -72,6 +73,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
   const files = useRequestFiles();
   const { mentions, selected, suggestions } = tags;
   const authFlow = useStore(authFlowStore);
+  const authSheet = useExitMount(authFlow);
   const publishingId = useStore(draftPublicationStore);
   const publishing = Boolean(publishingId && loadDraft()?.attemptId === publishingId);
   const composerLocked = publishing || authFlow?.mode === "publish";
@@ -428,9 +430,8 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
         </fieldset>
       </form>
 
-      {authFlow ? (
-        <AuthPanel key={authFlow.mode} flow={authFlow} onPublished={onPublished} />
-      ) : !activeRequest ? (
+      {authSheet.shown && <AuthPanel key={authSheet.shown.mode} flow={authSheet.shown} open={authSheet.open} onPublished={onPublished} />}
+      {!authFlow && !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
           myRequests={requestCount > 0 ? { count: requestCount, onOpen: showMyRequests } : null}

@@ -11,6 +11,14 @@
   backdrop-filter: blur(3px);
 }
 
+.ui-dialog-layer[data-state="open"] {
+  animation: ui-sheet-fade var(--dur-base) var(--ease-enter);
+}
+
+.ui-dialog-layer[data-state="closed"] {
+  animation: ui-sheet-fade-out var(--dur-exit) var(--ease-exit) forwards;
+}
+
 .ui-dialog-layer[data-variant="bottom"] {
   align-items: end;
   padding: 0;

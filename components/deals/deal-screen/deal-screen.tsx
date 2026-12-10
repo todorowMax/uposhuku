@@ -24,6 +24,7 @@ import { PerformerStageActions } from "./parts/performer-stage-actions";
 import { DeliveryScreen } from "./parts/delivery-screen";
 import { EscrowScreen } from "./parts/escrow-screen";
 import { FeeMarkControls } from "./parts/fee-mark-controls";
+import { useExitMount } from "@/lib/ui/use-exit-mount";
 import { PaymentScreen } from "./parts/payment-screen";
 import { ProposalNotice } from "./parts/proposal-notice";
 import { ReceivedSheet } from "./parts/received-sheet";
@@ -51,6 +52,10 @@ export const DealScreen = ({ deal, role, open, onOpenChange, onChanged, onClosed
   const screen = useDealScreen({ deal, role, onChanged });
   const paymentReturn = useStore(paymentReturnStore);
   const { stage, footerStep, busy } = screen;
+  // Допоміжні екрани лишаються в розмітці, поки виходять.
+  const delivery = useExitMount(screen.delivering && stage ? stage : null);
+  const escrow = useExitMount(screen.escrowOpen && stage && deal.method === "escrow" ? stage : null);
+  const payment = useExitMount(screen.paying && stage?.status === "pending" ? stage : null);
   // Сума до оплати на кнопці: людина бачить, скільки заморозить.
   const payLabel = footerStep?.action === "pay" && stage ? `${footerStep.label} ${formatKop(quoteStage(stage.amount).total)}` : footerStep?.label;
 
@@ -98,8 +103,9 @@ export const DealScreen = ({ deal, role, open, onOpenChange, onChanged, onClosed
       </div>
       {stage && <ReleaseSheet deal={deal} stage={stage} screen={screen} />}
       {role === "performer" && <ReceivedSheet screen={screen} />}
-      {screen.delivering && stage && (
+      {delivery.shown && (
         <DeliveryScreen
+          open={delivery.open}
           dealId={deal.id}
           busy={screen.busy === "deliver"}
           onOpenChange={screen.setDelivering}
@@ -108,13 +114,14 @@ export const DealScreen = ({ deal, role, open, onOpenChange, onChanged, onClosed
           }}
         />
       )}
-      {screen.escrowOpen && stage && deal.method === "escrow" && (
-        <EscrowScreen deal={deal} stage={stage} side={role} onOpenChange={screen.setEscrowOpen} onChanged={() => void loadDeals(deal.requestId)} />
+      {escrow.shown && (
+        <EscrowScreen deal={deal} stage={escrow.shown} side={role} open={escrow.open} onOpenChange={screen.setEscrowOpen} onChanged={() => void loadDeals(deal.requestId)} />
       )}
-      {screen.paying && stage?.status === "pending" && (
+      {payment.shown && (
         <PaymentScreen
           deal={deal}
-          stage={stage}
+          stage={payment.shown}
+          open={payment.open}
           busy={screen.busy === "claim_paid"}
           onOpenChange={screen.setPaying}
           onClaim={async (via) => {

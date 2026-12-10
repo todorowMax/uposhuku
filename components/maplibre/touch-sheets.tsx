@@ -5,6 +5,7 @@
 // Шторки карти на дотик: карусель коротких карток групи й коротка картка одиночного маркера. Стан і жести
 // дає use-touch-sheets.ts; тут лише розмітка. Шторка — спільний примітив (фокус, Escape, свайп вниз).
 
+import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { PerformerShortCard } from "@/components/maplibre/performer-short-card";
 import { useProposeWork } from "@/components/maplibre/use-propose-work";
@@ -58,12 +59,14 @@ type Slide = { kind: "person"; performer: Performer } | { kind: "request"; reque
  */
 const GroupSheet = ({
   group,
+  open,
   onClose,
   onZoom,
   onOpenPerson,
   onOpenRequest,
 }: {
   group: TouchSheetsTypes.Group;
+  open: boolean;
   onClose: () => void;
   onZoom: () => void;
   onOpenPerson: (performer: Performer) => void;
@@ -73,7 +76,7 @@ const GroupSheet = ({
   const { listRef, index, onScroll, goTo } = useCarouselIndex(slides.length);
   const active = slides[index];
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={open} onOpenChange={(open) => !open && onClose()}>
       <SheetContent aria-describedby={undefined}>
         <div className="group-sheet-head">
           <SheetTitle className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{groupTitle(group.members.length, group.requests.length)}</SheetTitle>
@@ -124,8 +127,8 @@ const GroupSheet = ({
   );
 };
 
-const PinSheet = ({ performer, onClose, onOpenCard }: { performer: Performer; onClose: () => void; onOpenCard: (id: string) => void }) => (
-  <Sheet open onOpenChange={(open) => !open && onClose()}>
+const PinSheet = ({ performer, open, onClose, onOpenCard }: { performer: Performer; open: boolean; onClose: () => void; onOpenCard: (id: string) => void }) => (
+  <Sheet open={open} onOpenChange={(open) => !open && onClose()}>
     <SheetContent aria-describedby={undefined}>
       <SheetTitle className="sr-only">{`Коротко про ${performer.name}`}</SheetTitle>
       <SheetBody>
@@ -158,12 +161,18 @@ export const TouchSheets = ({
   onClose: () => void;
   onZoomGroup: (feature: TouchSheetsTypes.Group["feature"]) => void;
 }) => {
-  if (!state) return null;
-  if (state.kind === "pin") return <PinSheet performer={state.performer} onClose={onClose} onOpenCard={onOpenCard} />;
-  const { group } = state;
+  // Після закриття стан порожній, а шторка ще виїжджає: показуємо останній непорожній стан, поки Radix не зніме її.
+  const [last, setLast] = useState(state);
+  if (state && state !== last) setLast(state);
+  const view = state ?? last;
+  if (!view) return null;
+  const open = state !== null;
+  if (view.kind === "pin") return <PinSheet performer={view.performer} open={open} onClose={onClose} onOpenCard={onOpenCard} />;
+  const { group } = view;
   return (
     <GroupSheet
       group={group}
+      open={open}
       onClose={onClose}
       onZoom={() => onZoomGroup(group.feature)}
       onOpenPerson={(performer) => {

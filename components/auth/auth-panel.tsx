@@ -11,7 +11,7 @@ import type { PublishedRequest } from "@/lib/requests/types";
 const AuthPanelForm = lazy(() => import("./auth-panel-form").then((module) => ({ default: module.AuthPanelForm })));
 
 export namespace AuthPanelScreenTypes {
-  export type Props = { flow: NonNullable<AuthFlow>; onPublished: (request: PublishedRequest) => void };
+  export type Props = { flow: NonNullable<AuthFlow>; open: boolean; onPublished: (request: PublishedRequest) => void };
   export type Intent = { flow: AuthFlow; savedDraft: StoredDraft | null };
   export type LoadingProps = { close: () => void };
 }
@@ -25,7 +25,7 @@ const AuthPanelLoading = ({ close }: AuthPanelScreenTypes.LoadingProps) => (
 );
 
 // Sheet owns focus and history during loading and after its form replaces the fallback.
-export const AuthPanel = ({ flow, onPublished }: AuthPanelScreenTypes.Props) => {
+export const AuthPanel = ({ flow, open, onPublished }: AuthPanelScreenTypes.Props) => {
   const intent = useMemo(() => ({ flow, savedDraft: flow.mode === "publish" ? loadDraft() : null }), [flow]);
   const locked = useRef(false);
   const setLocked = useCallback((value: boolean) => { locked.current = value; }, []);
@@ -37,7 +37,7 @@ export const AuthPanel = ({ flow, onPublished }: AuthPanelScreenTypes.Props) => 
   const hold = (event: Event) => { if (locked.current) event.preventDefault(); };
 
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) close(); }}>
+    <Sheet open={open} onOpenChange={(open) => { if (!open) close(); }}>
       <SheetContent onEscapeKeyDown={hold} onPointerDownOutside={hold} onInteractOutside={hold} onOpenAutoFocus={(event) => {
         const field = document.getElementById("auth-email");
         if (!field) return;

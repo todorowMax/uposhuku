@@ -704,7 +704,7 @@
 }
 
 .ui-sheet-overlay[data-state="closed"] {
-  animation: ui-sheet-fade 140ms ease-in reverse;
+  animation: ui-sheet-fade-out var(--dur-exit) var(--ease-exit) forwards;
 }
 
 .ui-sheet {
@@ -732,7 +732,7 @@
 }
 
 .ui-sheet[data-state="closed"] {
-  animation: ui-sheet-in 160ms ease-in reverse;
+  animation: ui-sheet-out var(--dur-exit) var(--ease-exit) forwards;
 }
 
 .ui-sheet[data-size="tall"] {
@@ -810,7 +810,7 @@
   }
 
   .ui-sheet[data-state="closed"] {
-    animation: ui-sheet-pop 120ms ease-in reverse;
+    animation: ui-sheet-pop-out var(--dur-exit) var(--ease-exit) forwards;
   }
 }
 
@@ -826,6 +826,22 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
+/*
+  Вихід шторки. Ім'я анімації виходу мусить відрізнятися від входу: з тим самим ім'ям (і `reverse`) Radix вважає,
+  що руху немає, і знімає шторку одразу. `forwards` тримає кінцевий стан, щоб вона не блимнула перед зняттям.
+*/
+@keyframes ui-sheet-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes ui-sheet-out {
+  to { transform: translateY(100%); }
+}
+
+@keyframes ui-sheet-pop-out {
+  to { opacity: 0; transform: translateY(8px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-popover[data-state] {
     animation: none;
@@ -837,7 +853,7 @@
   }
 
   .ui-sheet[data-state="closed"] {
-    animation: ui-sheet-fade 100ms ease-in reverse;
+    animation: ui-sheet-fade-out var(--dur-instant) var(--ease-exit) forwards;
   }
 
   .ui-sheet:not([data-dragging]) {

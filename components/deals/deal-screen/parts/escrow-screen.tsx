@@ -10,8 +10,8 @@ import { EscrowSection } from "@/components/wallet/escrow-section";
 import type { EscrowRole } from "@/lib/crypto/escrow-ui";
 import type { Deal, DealStage } from "@/lib/deals/types";
 
-export const EscrowScreen = ({ deal, stage, side, onOpenChange, onChanged }: { deal: Deal; stage: DealStage; side: EscrowRole; onOpenChange: (open: boolean) => void; onChanged: () => void }) => (
-  <Screen open onOpenChange={onOpenChange} title="Ескроу USDT" desktop="panel">
+export const EscrowScreen = ({ deal, stage, side, open, onOpenChange, onChanged }: { deal: Deal; stage: DealStage; side: EscrowRole; open: boolean; onOpenChange: (open: boolean) => void; onChanged: () => void }) => (
+  <Screen open={open} onOpenChange={onOpenChange} title="Ескроу USDT" desktop="panel">
     <div className="deal">
       <EscrowSection deal={deal} stage={stage} side={side} onChanged={onChanged} />
     </div>
