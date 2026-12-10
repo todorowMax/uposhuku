@@ -41,6 +41,13 @@ export const GET = async (request: Request, { params }: Ctx) => {
   }
 };
 
+type Access = NonNullable<Awaited<ReturnType<typeof accessibleConversation>>>;
+
+/** Чому писати не можна: замовник без номера або друга сторона видалила акаунт. */
+const sendRefusal = async (user: { id: string; email: string }, access: Access): Promise<Response | null> =>
+  (await permissionGate(user, "conversation.messages.send", access.role))
+  ?? ((await otherSideGone(access.conversation, access.role)) ? problem(409, "Акаунт видалено", OTHER_SIDE_GONE) : null);
+
 export const POST = async (request: Request, { params }: Ctx) => {
   const user = await getSessionUser();
   if (!user) return problem(401, "Потрібен вхід");
@@ -55,9 +62,8 @@ export const POST = async (request: Request, { params }: Ctx) => {
   try {
     const access = await accessibleConversation((await params).id, user.id);
     if (!access) return problem(404, "Розмову не знайдено");
-    const refused = await permissionGate(user, "conversation.messages.send", access.role);
+    const refused = await sendRefusal(user, access);
     if (refused) return refused;
-    if (await otherSideGone(access.conversation, access.role)) return problem(409, "Акаунт видалено", OTHER_SIDE_GONE);
     const attachmentIds = await claimableAttachments(access.conversation.id, user.id, requested);
     if (!text && attachmentIds.length === 0) return problem(400, "Порожнє повідомлення");
     const message = await addMessage(access.conversation.id, access.role, text, { attachmentIds });
