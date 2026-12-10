@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { MapRequest } from "@/lib/feed/types";
 import { CITIES } from "@/lib/map/cities";
+import { requestRowMeta, requestRowTitle } from "@/lib/map/request-group";
 import { groupTitle } from "@/lib/map/short-card";
 import type { Performer } from "@/lib/map/types";
 
@@ -90,8 +91,8 @@ const GroupSheet = ({
                 <PerformerShortCard performer={slide.performer} cityName={cityName(slide.performer)} />
               ) : (
                 <div className="grid gap-1">
-                  <p className="text-sm font-semibold text-ink">Ваш запит</p>
-                  <p className="line-clamp-3 text-sm text-ink-muted">{slide.request.text}</p>
+                  <p className="text-sm font-semibold text-ink">{requestRowTitle(slide.request)}</p>
+                  <p className="line-clamp-3 text-sm text-ink-muted">{requestRowMeta(slide.request, 240)}</p>
                 </div>
               )}
             </li>

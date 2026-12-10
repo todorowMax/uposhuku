@@ -15,6 +15,7 @@ import { ChevronRight, MessageSquareText, UserRound, X } from "@/components/icon
 import { Button } from "@/components/ui/button";
 import { CITIES } from "@/lib/map/cities";
 import { avatarBackground } from "@/lib/map/avatar-style";
+import { requestRowMeta, requestRowTitle } from "@/lib/map/request-group";
 import { groupTitle } from "@/lib/map/short-card";
 import type { Performer } from "@/lib/map/types";
 import type { MapRequest } from "@/lib/feed/types";
@@ -84,8 +85,8 @@ export const GroupPreviewPanel = ({ members, requests, listRef, onScroll, onOpen
             <Button variant="bare" className="group-preview-row" onClick={() => onOpenRequest(request)}>
               <span aria-hidden className="group-preview-request-avatar">$</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold leading-tight text-ink">Ваш запит</span>
-                <span className="block truncate text-xs leading-snug text-ink-muted">{request.text}</span>
+                <span className="block truncate text-sm font-semibold leading-tight text-ink">{requestRowTitle(request)}</span>
+                <span className="block truncate text-xs leading-snug text-ink-muted">{requestRowMeta(request)}</span>
               </span>
               <ChevronRight aria-hidden className="group-preview-chevron size-4 shrink-0" />
             </Button>

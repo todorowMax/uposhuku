@@ -9,6 +9,7 @@ import type { GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from "mapli
 import { gsap } from "gsap";
 import type { FeatureCollection, Point } from "geojson";
 import type { ExpressionSpecification } from "@maplibre/maplibre-gl-style-spec";
+import { pickRequestsByRid } from "@/lib/map/request-group";
 import { GroupPreviewPanel } from "@/components/maplibre/group-preview-panel";
 import { writeToPerformer } from "@/components/maplibre/write-to-performer";
 import { PinHoverCard } from "@/components/maplibre/pin-hover-card";
@@ -257,6 +258,10 @@ const createClusterImage = (faces: string, resolution = 1, requestCount = 0) => 
   }
   return canvas;
 };
+
+/** Ключ списку кластера запитів (відкривається кліком, а не наведенням, як група людей). */
+const REQUEST_GROUP_KEY = "req-";
+const REQUEST_GROUP_BOX = 56;
 
 interface GroupPreview {
   key: string;
@@ -545,6 +550,8 @@ export default function MapLibreScene() {
   );
   const ownMapRequestsRef = useRef(ownMapRequests);
   ownMapRequestsRef.current = ownMapRequests;
+  /** Запити, що зараз стоять на карті (джерело `requests-map` після фільтрів): з них складається список кластера. */
+  const mapRequestItemsRef = useRef<MapRequest[]>([]);
   const hoveredFeedRequest = useStore(hoveredFeedRequestStore);
   const selectedRequestId = useStore(mapSelectedRequest);
   const selectedRequest = (mode === "requests" ? requestState.items : allPerformers ? [] : ownMapRequests)
@@ -1007,14 +1014,6 @@ export default function MapLibreScene() {
       };
       map.on("click", "req-pins", selectRequestPin);
       map.on("click", "own-req-pins", selectRequestPin);
-      map.on("click", "req-clusters", async (event) => {
-        const feature = event.features?.[0];
-        if (!feature) return;
-        setSelectedId(null);
-        mapSelectedRequest.set(null);
-        const zoom = await (map.getSource("requests-map") as GeoJSONSource).getClusterExpansionZoom(feature.properties?.cluster_id as number);
-        flyTo(map, (feature.geometry as Point).coordinates as [number, number], zoom + 0.3, 620);
-      });
       // Клік повз запити знімає вибір.
       map.on("click", (event) => {
         if (hoveredRequest && requestLensContains(event.point)) {
@@ -1283,10 +1282,33 @@ export default function MapLibreScene() {
           });
       };
 
+      // Кластер запитів: клік (тап) відкриває список його запитів замість зуму; «Наблизити» лишається окремою дією шторки.
+      const closeRequestGroup = () => setGroupPreview((current) => (current?.key.startsWith(REQUEST_GROUP_KEY) ? null : current));
+      map.on("movestart", closeRequestGroup);
+      map.on("click", "req-clusters", async (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        setSelectedId(null);
+        mapSelectedRequest.set(null);
+        hideLens(true);
+        if (!canHover) {
+          touchTapRef.current(feature);
+          return;
+        }
+        const clusterId = feature.properties?.cluster_id as number;
+        const leaves = await (map.getSource("requests-map") as GeoJSONSource).getClusterLeaves(clusterId, Infinity, 0).catch(() => []);
+        const requests = pickRequestsByRid(mapRequestItemsRef.current, leaves.map((leaf) => leaf.properties?.rid as string | undefined));
+        if (!requests.length) return;
+        const point = map.project((feature.geometry as Point).coordinates as [number, number]);
+        const half = REQUEST_GROUP_BOX / 2;
+        setGroupPreview({ key: `${REQUEST_GROUP_KEY}${clusterId}`, members: [], requests, box: { left: point.x - half, top: point.y - half, width: REQUEST_GROUP_BOX, height: REQUEST_GROUP_BOX } });
+      });
+
       // Клік — по тому ж маркеру, що й підсвічений наведенням: найближчому.
       map.on("click", (event) => {
         const { x, y } = event.point;
         if (map.queryRenderedFeatures([[x - 3, y - 3], [x + 3, y + 3]], { layers: ["req-pins", "own-req-pins", "req-clusters"] }).length) return;
+        closeRequestGroup();
         const feature = nearestMarker(
           map.queryRenderedFeatures([[x - 3, y - 3], [x + 3, y + 3]], {
             layers: ["people", "people-clusters"],
@@ -1452,7 +1474,10 @@ export default function MapLibreScene() {
     const focused = hoveredFeedRequest && filtered.some((item) => item.id === hoveredFeedRequest && item.point)
       ? filtered.filter((item) => item.id === hoveredFeedRequest)
       : filtered;
+    mapRequestItemsRef.current = focused;
     (map.getSource("requests-map") as GeoJSONSource | undefined)?.setData(requestFeatures(focused));
+    // Список відкритого кластера запитів уже не збігається з картою.
+    setGroupPreview((current) => (current?.key.startsWith(REQUEST_GROUP_KEY) ? null : current));
   }, [ready, mode, requestState.items, requestFilter, pickedTags, hoveredFeedRequest]);
 
   useEffect(() => {
@@ -1758,6 +1783,16 @@ export default function MapLibreScene() {
     };
   }, [groupPreview]);
 
+  // Escape закриває відкритий список групи.
+  useEffect(() => {
+    if (!groupPreview) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") lensControlRef.current.hide(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [groupPreview]);
+
   /** Верхній рядок виростає, наступні відступають у глибину; при прокрутці «верхнім» стає наступний. */
   const updateGroupStack = () => {
     const list = groupListRef.current;
@@ -1853,7 +1888,7 @@ export default function MapLibreScene() {
     setCardNotice(null);
   };
   const touchHandlers = useRef<TouchSheetsTypes.Handlers>({ clearSelection: () => {} });
-  const touchSheets = useTouchSheets({ mapRef, mapReady: ready, people: mapPeopleRef, requests: ownMapRequestsRef, handlers: touchHandlers, flyToRef });
+  const touchSheets = useTouchSheets({ mapRef, mapReady: ready, people: mapPeopleRef, requests: ownMapRequestsRef, mapRequests: mapRequestItemsRef, handlers: touchHandlers, flyToRef });
   const pinHover = usePinHover();
   useEffect(() => {
     touchHandlers.current = {
