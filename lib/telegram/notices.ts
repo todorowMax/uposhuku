@@ -46,10 +46,13 @@ export const requestLink = (requestId: string, medium: "bot" | "channel" = "bot"
 
 const money = (value: number) => new Intl.NumberFormat("uk-UA").format(value).replace(/ /g, " ");
 
-export const offerNotice = (input: { requestId: string; requestText: string; price: number | null; days: number; now?: number }): Notice => ({
+/** `phoneNeeded`: замовник без підтвердженого номера не бачить умов відгуку, лише сам факт і прохання підтвердити номер. */
+export const offerNotice = (input: { requestId: string; requestText: string; price: number | null; days: number; now?: number; phoneNeeded?: boolean }): Notice => ({
   kind: "offers",
   key: `offer:${input.requestId}:${bucket(input.now ?? Date.now())}`,
-  html: `Нова пропозиція на ваш запит «${escapeHtml(excerpt(stripContacts(input.requestText), 60))}»: ${input.price === null ? "ціну обговоримо" : `${money(input.price)} ₴`}, ${input.days} дн.`,
+  html: input.phoneNeeded
+    ? `Новий відгук на ваш запит «${escapeHtml(excerpt(stripContacts(input.requestText), 60))}». Підтвердіть номер телефону, щоб його переглянути.`
+    : `Нова пропозиція на ваш запит «${escapeHtml(excerpt(stripContacts(input.requestText), 60))}»: ${input.price === null ? "ціну обговоримо" : `${money(input.price)} ₴`}, ${input.days} дн.`,
   button: { text: "Переглянути", path: deepLink(`offers:${input.requestId}`) },
   email: { type: "offer", title: excerpt(stripContacts(input.requestText), 60), open: `offers:${input.requestId}` },
 });

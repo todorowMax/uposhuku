@@ -5,9 +5,12 @@
 
 import type { ChatMessageDto, ConversationDto } from "./types";
 
-export const HIDDEN_PREVIEW_TEXT = "Новий відгук";
+/** Системний рядок у розмові пише відгук виконавця; звичайне повідомлення пише людина. */
+export const HIDDEN_RESPONSE_TEXT = "Новий відгук";
+export const HIDDEN_MESSAGE_TEXT = "Нове повідомлення";
 
-const hide = (message: ChatMessageDto | null): ChatMessageDto | null => (message ? { ...message, text: HIDDEN_PREVIEW_TEXT, attachments: undefined } : null);
+const hide = (message: ChatMessageDto | null): ChatMessageDto | null =>
+  message ? { ...message, text: message.kind === "system" ? HIDDEN_RESPONSE_TEXT : HIDDEN_MESSAGE_TEXT, attachments: undefined } : null;
 
 /** Підміняє текст превʼю (і прибирає вкладення) у розмовах, де людина замовник. */
 export const hidePreviewsForCustomer = (list: ConversationDto[]): ConversationDto[] =>

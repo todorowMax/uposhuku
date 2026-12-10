@@ -239,3 +239,11 @@ describe("кому слати «запит під теги»", () => {
     expect(pickMatching({ tags: ["telegram-bot"] }, many, "nobody")).toHaveLength(MATCH_NOTIFY_MAX);
   });
 });
+
+describe("відгук замовнику без номера", () => {
+  it("не показує ціну й строк, просить підтвердити номер", () => {
+    const html = offerNotice({ requestId: "r1", requestText: "Потрібен бот", price: 5000, days: 7, phoneNeeded: true }).html;
+    expect(html).toContain("Підтвердіть номер");
+    expect(html).not.toMatch(/5\s?000|7 дн/);
+  });
+});

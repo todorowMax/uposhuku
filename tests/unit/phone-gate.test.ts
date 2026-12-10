@@ -81,7 +81,7 @@ describe("ворота телефона", () => {
       const response = await action.run();
       expect(response.status, action.name).toBe(409);
       expect(await codeOf(response.clone()), action.name).toBe("phone_required");
-      expect(((await response.json()) as { detail: string }).detail).toBe("Підтвердіть телефон, щоб публікувати запити й домовлятися про угоди.");
+      expect(((await response.json()) as { detail: string }).detail).toBe("Підтвердіть телефон, щоб переглядати відгуки, листуватися з виконавцями й домовлятися про угоди.");
     }
   });
 
@@ -163,15 +163,15 @@ describe("ворота телефона: відгуки й розмови зам
     for (const action of talkActions("pg-conv2", request.id)) expect(await codeOf(await action.run()), action.name).not.toBe("phone_required");
   });
 
-  it("список розмов: замовник без телефона бачить «Новий відгук» замість тексту, виконавець текст", async () => {
+  it("список розмов: замовник без телефона бачить «Нове повідомлення» замість тексту, виконавець текст", async () => {
     await getDb().insert(messages).values({ id: "pg-m1", conversationId: "pg-conv2", from: "performer", text: "Мій телефон 0501112233", kind: "text", createdAt: 5 } as never);
     as("pg-c2");
     const hidden = (await (await LIST_TALKS()).json()) as { conversations: { id: string; lastMessage: { text: string } | null; lastHumanMessage: { text: string } | null }[] };
     const mine = hidden.conversations.find((item) => item.id === "pg-conv2");
-    expect(mine?.lastMessage?.text).toBe("Новий відгук");
-    expect(mine?.lastHumanMessage?.text).toBe("Новий відгук");
+    expect(mine?.lastMessage?.text).toBe("Нове повідомлення");
+    expect(mine?.lastHumanMessage?.text).toBe("Нове повідомлення");
     as("pg-perf");
     const open = (await (await LIST_TALKS()).json()) as { conversations: { id: string; lastMessage: { text: string } | null }[] };
-    expect(open.conversations.find((item) => item.id === "pg-conv2")?.lastMessage?.text).not.toBe("Новий відгук");
+    expect(open.conversations.find((item) => item.id === "pg-conv2")?.lastMessage?.text).not.toBe("Нове повідомлення");
   });
 });
