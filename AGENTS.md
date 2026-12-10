@@ -81,8 +81,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
   `docs/features` stay in Ukrainian, as they were written.
 - Project documentation: do not use the `humanizer` skill for repository documentation, including task documents. This is the project exception to CORE-8.
 - First-load JS budget (uncompressed, bytes): the budgets live in `scripts/bundle-budget.json` and CI checks them after
-  `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-12-04: `/` 1 650 434
-  (budget 1 670 000); `/draft-request` measured 1 668 856 on 2026-12-05 (budget 1 670 000). The intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
+  `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-12-04: `/` 1 650 434; on 2026-12-10 (coverage window, CI) `/` 1 673 486 and `/draft-request` 1 673 850, both with budget 1 680 000 (raised on purpose from 1 670 000). The intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
   `/zapyt/[id]` 483 000 (550 000 each). The side panels (offers, feed, profile editor, placement dialog) load through
   `next/dynamic` when opened (`components/map/lazy-panels.tsx`); the inbox panel stays in the first load because it polls for
   conversations. A bigger number means something heavy landed in `app/(map)/layout.tsx`: load it lazily or raise the budget
