@@ -22,8 +22,12 @@ body:has(.map-page) {
 
 /* Шар мапи й заставка вищі за видиму область (lvh): панелі Safari напівпрозорі й лежать поверх мапи, а не поверх порожнього фону.
    Кнопки, поле запиту й панелі лишаються в межах dvh. */
+/* Шар мапи position: fixed на всю велику висоту: Safari 26 тонує верхню й нижню панелі кольором фіксованого елемента біля краю
+   (WebKit bug 301756), тож під панелями тепер колір цього шару (--bg), а не білий. Без backdrop-filter на ньому (bug 319479). */
 .map-layer {
   --map-extra: max(0px, calc(100lvh - 100dvh));
+  position: fixed;
+  inset: 0 0 auto 0;
   height: 100lvh;
 }
 
@@ -42,20 +46,6 @@ body:has(.map-page) {
 @media (min-width: 640px) {
   .map-detail-hint {
     bottom: calc(124px + var(--map-extra, 0px));
-  }
-}
-
-/* Верхня смуга: iOS Safari фарбує область під статус-баром кольором фіксованого елемента біля верхнього краю (а не фоном
-   сторінки), тому ставимо тонку смугу кольору космосу, яким і починається мапа. Лише телефон. */
-@media (max-width: 639px) {
-  body:has(.map-page)::before {
-    content: "";
-    position: fixed;
-    inset: 0 0 auto 0;
-    height: max(env(safe-area-inset-top), 4px);
-    background: var(--deep);
-    pointer-events: none;
-    z-index: 1;
   }
 }
 

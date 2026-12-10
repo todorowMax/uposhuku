@@ -1921,7 +1921,7 @@ export default function MapLibreScene() {
   const proposeWork = useProposeWork(selected, () => setSelectedId(null), setCardNotice);
 
   return (
-    <div className="map-layer absolute inset-x-0 top-0 w-full overflow-hidden bg-bg">
+    <div className="map-layer w-full overflow-hidden bg-bg">
       <div aria-hidden className="space-surface space-bg" data-ready={ready || undefined} />
       {/* Обгортка тримає розмір: стилі MapLibre ставлять самій карті
           position: relative і перебивають absolute. */}

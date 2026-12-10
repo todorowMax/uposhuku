@@ -4,7 +4,7 @@
   поставила <html data-map-ready>.
 */
 .map-skeleton {
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto 0;
   height: 100lvh;
   z-index: var(--z-map-overlay);
