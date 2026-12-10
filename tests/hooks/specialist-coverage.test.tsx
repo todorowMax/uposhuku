@@ -52,4 +52,13 @@ describe("SpecialistCoverage window", () => {
     await act(async () => fireEvent.pointerDown(screen.getByRole("region")));
     expect(screen.getByRole("region")).toBeTruthy();
   });
+
+  it("розкривається і кліком по самій плашці з текстом", async () => {
+    render(<SpecialistCoverage />);
+    expect(screen.queryByRole("region")).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /На карті/ })));
+    expect(screen.getByRole("region").textContent).toContain("Логотипи");
+    // Розкритий рядок уже не кнопка: повторний клік по тексту нічого не перемикає.
+    expect(screen.queryByRole("button", { name: /На карті/ })).toBeNull();
+  });
 });

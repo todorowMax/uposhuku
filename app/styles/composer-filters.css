@@ -60,6 +60,20 @@
   margin: 0;
 }
 
+/* Закритий рядок — кнопка на всю пігулку: поля шелла (3px 11px) гасимо від'ємним відступом, тож натискається вся плашка. */
+button.filter-coverage-line {
+  margin: -3px -11px;
+  padding: 3px 11px;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.filter-coverage-line:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: 2px;
+}
+
 /* Одна строка: рядок стоїть на місці висотою 28px, під ним нічого не стрибає. На вузькому екрані смужка коротша. */
 .filter-coverage-line > span:not(.filter-coverage-bar) {
   min-width: 0;

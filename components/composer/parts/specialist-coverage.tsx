@@ -33,16 +33,30 @@ export const SpecialistCoverage = ({ expanded = false }: SpecialistCoverageTypes
   return (
     <div className="filter-coverage-row" data-expanded={expanded}>
       <div className="filter-coverage" data-open={open} ref={shellRef}>
-        <p className="filter-coverage-line" aria-live="polite">
+        {/* Закритий рядок сам кнопка: розкривається і по ньому, і по кружку. Розкритий — звичайний текст. */}
+        {open ? (
+          <p className="filter-coverage-line">
           {label.hidden > 0 && (
             <span className="filter-coverage-bar" aria-hidden>
               <span data-on-map style={{ flexGrow: coverageSplit(label.share) }} />
               <span style={{ flexGrow: 1 - coverageSplit(label.share) }} />
             </span>
           )}
-          <span>{label.text}</span>
+          <span aria-live="polite">{label.text}</span>
           {label.hidden > 0 && !open && <span className="filter-coverage-note">ще {label.hidden} без розміщення на карті</span>}
-        </p>
+          </p>
+        ) : (
+          <Button variant="bare" className="filter-coverage-line" aria-expanded={false} onClick={toggle}>
+          {label.hidden > 0 && (
+            <span className="filter-coverage-bar" aria-hidden>
+              <span data-on-map style={{ flexGrow: coverageSplit(label.share) }} />
+              <span style={{ flexGrow: 1 - coverageSplit(label.share) }} />
+            </span>
+          )}
+          <span aria-live="polite">{label.text}</span>
+          {label.hidden > 0 && !open && <span className="filter-coverage-note">ще {label.hidden} без розміщення на карті</span>}
+          </Button>
+        )}
         {open && (
           <div className="filter-coverage-body" id={bodyId} ref={bodyRef} role="region" aria-label="Спеціалісти на платформі">
             <p>{details.onMapNote}</p>
