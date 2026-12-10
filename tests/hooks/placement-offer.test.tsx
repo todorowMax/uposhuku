@@ -94,7 +94,7 @@ describe("доплата за ручного мінімуму", () => {
       ...initial.placement,
       tier: 5,
       grantedTier: 5,
-      prices: { ...TIER_FLOOR, 6: 11_000 },
+      prices: { ...TIER_FLOOR, 6: 150_000 },
     };
     placementStore.set(initial.placement);
     api.load.mockResolvedValue(initial);
@@ -106,10 +106,10 @@ describe("доплата за ручного мінімуму", () => {
     expect(result.current.amount).toBe(101);
 
     act(() => result.current.select(6));
-    expect(result.current).toMatchObject({ canPay: true, amount: 10_000, tierAfter: 5 });
+    expect(result.current).toMatchObject({ canPay: true, amount: 100_000, tierAfter: 5 });
     api.pay.mockRejectedValue(new ApiError("Банк не відповів"));
     await act(() => result.current.pay());
-    expect(api.pay).toHaveBeenCalledExactlyOnceWith(10_000, previous, undefined);
+    expect(api.pay).toHaveBeenCalledExactlyOnceWith(100_000, previous, undefined);
   });
 
   it("скасовує оплату перед створенням рахунку, якщо вибраний рівень уже видала модерація", async () => {
@@ -125,6 +125,17 @@ describe("доплата за ручного мінімуму", () => {
 });
 
 describe("вільна сума в діапазоні плитки", () => {
+  it("дозволяє ввести суму вище правого краю повзунка найвищого діапазону", async () => {
+    const result = await checkout();
+    act(() => result.current.select(6));
+    expect(result.current.range).toEqual({ min: 3000, max: 10_000 });
+    act(() => result.current.setAmount(25_000));
+    act(() => result.current.commitAmount());
+    expect(result.current).toMatchObject({ amount: 25_000, selected: 6, canPay: true, tierAfter: 6 });
+    act(() => result.current.setAmount(500_000));
+    expect(result.current.amount).toBe(100_000);
+  });
+
   it("тримає суму повзунка, переходить на наступну плитку на краю й платить вибрану суму", async () => {
     const result = await checkout();
     act(() => result.current.select(2));

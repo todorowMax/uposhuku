@@ -11,7 +11,10 @@
 import type { PlacementTier } from "@/lib/map/types";
 
 export const MIN_PAYMENT = 100;
-export const MAX_PAYMENT = 10_000;
+/** Одна оплата: до 100 000 ₴. Ціна найвищого рівня може бути більшою, тоді її добирають кількома оплатами. */
+export const MAX_PAYMENT = 100_000;
+/** Правий край повзунка найвищого діапазону; більшу суму вводять у полі. */
+export const SLIDER_MAX = 10_000;
 
 export type PaidTier = 2 | 3 | 4 | 5 | 6;
 /** Скільки сумарно треба заплатити, щоб зараз стояти на цьому рівні. */

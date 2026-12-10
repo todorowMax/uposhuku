@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/auth/client";
 import { usePerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
 import { loadPlacementOverview, placementStore, startPlacementPayment } from "@/lib/placement/client";
-import { effectivePlacementTier, MAX_PAYMENT, MIN_PAYMENT, placementTopUp, TIER_FLOOR, tierFor, type PaidTier } from "@/lib/placement/pricing";
+import { effectivePlacementTier, MAX_PAYMENT, MIN_PAYMENT, placementTopUp, SLIDER_MAX, TIER_FLOOR, tierFor, type PaidTier } from "@/lib/placement/pricing";
 import type { PlacementOverview } from "@/lib/placement/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
@@ -58,7 +58,7 @@ export const usePlacementFlow = () => {
   const others = useMemo(() => performers.filter((person) => !person.mine), [performers]);
   const needed = (tier: PlacementTier) => placementTopUp(tier, total, prices);
   const next = NEXT_BAND[selected];
-  const range = { min: needed(selected), max: next ? needed(next) : MAX_PAYMENT };
+  const range = { min: needed(selected), max: next ? needed(next) : SLIDER_MAX };
   const amount = customAmount ?? range.min;
   const grantedTier = placement?.grantedTier ?? null;
   const paidAfter = tierFor(total + amount, prices);
