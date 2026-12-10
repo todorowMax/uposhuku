@@ -13,6 +13,7 @@ import type { GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from "mapli
 import type { Point } from "geojson";
 import type { MapRequest } from "@/lib/feed/types";
 import type { Performer } from "@/lib/map/types";
+import { pickRequestsByRid } from "@/lib/map/request-group";
 import { EVENTS, track } from "@/lib/telemetry/track";
 
 /** Скільки чекаємо другого тапу, перш ніж відкрити шторку. */
@@ -39,12 +40,14 @@ export namespace TouchSheetsTypes {
     mapReady: boolean;
     people: RefObject<Performer[]>;
     requests: RefObject<MapRequest[]>;
+    /** Запити, що живлять джерело `requests-map` (після фільтрів): з них складається список кластера запитів. */
+    mapRequests: RefObject<MapRequest[]>;
     handlers: RefObject<Handlers>;
     flyToRef: RefObject<FlyTo | null>;
   }
 }
 
-export const useTouchSheets = ({ mapRef, mapReady, people, requests, handlers, flyToRef }: TouchSheetsTypes.Options) => {
+export const useTouchSheets = ({ mapRef, mapReady, people, requests, mapRequests, handlers, flyToRef }: TouchSheetsTypes.Options) => {
   const [state, setState] = useState<TouchSheetsTypes.State>(null);
   const waitRef = useRef(0);
 
@@ -59,6 +62,12 @@ export const useTouchSheets = ({ mapRef, mapReady, people, requests, handlers, f
       const map = mapRef.current;
       if (!map) return;
       const clusterId = feature.properties?.cluster_id as number;
+      if (feature.layer.id === "req-clusters") {
+        const leaves = await (map.getSource("requests-map") as GeoJSONSource).getClusterLeaves(clusterId, Infinity, 0).catch(() => []);
+        const picked = pickRequestsByRid(mapRequests.current, leaves.map((leaf) => leaf.properties?.rid as string | undefined));
+        if (picked.length) setState({ kind: "group", group: { members: [], requests: picked, feature } });
+        return;
+      }
       const leaves = await (map.getSource("people") as GeoJSONSource).getClusterLeaves(clusterId, Infinity, 0).catch(() => []);
       const ids = new Set(leaves.map((leaf) => leaf.properties?.id as string));
       const requestIds = new Set(leaves.map((leaf) => leaf.properties?.rid as string));
@@ -67,7 +76,7 @@ export const useTouchSheets = ({ mapRef, mapReady, people, requests, handlers, f
       if (members.length + own.length === 0) return;
       setState({ kind: "group", group: { members, requests: own, feature } });
     },
-    [mapRef, people, requests]
+    [mapRef, people, requests, mapRequests]
   );
 
   const openPin = useCallback(
@@ -89,7 +98,7 @@ export const useTouchSheets = ({ mapRef, mapReady, people, requests, handlers, f
       }
       waitRef.current = window.setTimeout(() => {
         waitRef.current = 0;
-        if (feature.layer.id === "people-clusters") void openGroup(feature);
+        if (feature.layer.id === "people-clusters" || feature.layer.id === "req-clusters") void openGroup(feature);
         else openPin(feature);
       }, DOUBLE_TAP_WAIT_MS);
     },
@@ -105,7 +114,7 @@ export const useTouchSheets = ({ mapRef, mapReady, people, requests, handlers, f
       track(EVENTS.groupClicked, { size: Number(feature.properties?.point_count) || 0 });
       handlers.current.clearSelection();
       setState(null);
-      const zoom = await (map.getSource("people") as GeoJSONSource).getClusterExpansionZoom(feature.properties?.cluster_id as number);
+      const zoom = await (map.getSource(feature.source) as GeoJSONSource).getClusterExpansionZoom(feature.properties?.cluster_id as number);
       flyTo(map, (feature.geometry as Point).coordinates as [number, number], zoom + ZOOM_AFTER_EXPAND, ZOOM_FLIGHT_MS);
     },
     [mapRef, flyToRef, handlers]
