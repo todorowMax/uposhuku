@@ -7,6 +7,7 @@ import { createStore, useStore } from "@/lib/store";
 // bounds, so larger text or an extra line does not cover the dock.
 const noticeTopStore = createStore<number | null>(null);
 const noticeSelector = ".consent-banner, .ui-toast";
+const positionTrigger = `${noticeSelector}, .feed-tab, .draft-library-trigger`;
 
 export const useFirstStepsDock = () => {
   const noticeTop = useStore(noticeTopStore);
@@ -22,7 +23,7 @@ export const useFirstStepsDock = () => {
     const observer = new MutationObserver((records) => {
       const changed = records.some(({ addedNodes, removedNodes }) =>
         [...addedNodes, ...removedNodes].some((node) =>
-          node instanceof Element && (node.matches(noticeSelector) || node.querySelector(noticeSelector)),
+          node instanceof Element && (node.matches(positionTrigger) || node.querySelector(positionTrigger)),
         ),
       );
       if (changed) update();

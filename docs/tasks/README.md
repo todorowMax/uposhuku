@@ -1,6 +1,7 @@
 # Документи задач
 
 - [Findlyfy. Проверка MVP и органического запуска](2026-12-07-findlyfy-growth-review.md) — done. Текущий статус, конкуренты и двухнедельный пилот с бюджетом 0 ₴.
+- [Контроль заявок из подготовленных ссылок](2026-12-07-findlyfy-growth-control.md) — done локально. Этапы черновика и проверка откликов через 48 часов. Выпуск ожидается.
 
 Єдиний індекс задач проєкту; `docs/README.md` лише посилається сюди. Шаблон документа: `~/Files/GitHub/agent-rules/templates/task-doc.md` (мета, критерії, пункти зі статусом і доказом, рішення, «Not verified», «Final status»).
 
@@ -11,6 +12,14 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-07 | [Точки профилей при выборе города](2026-12-07-city-profile-pins.md) | in progress |
+| 2026-12-06 | [Атрибуция заявки конкретному ответу Threads](2026-12-06-threads-reply-attribution.md) | partly done |
+| 2026-12-05 | [Тень карточки группы на карте](2026-12-05-group-carousel-shadow.md) | partly done |
+| 2026-12-05 | [Черновики внизу карты](2026-12-05-draft-library-ux.md) | partly done |
+| 2026-12-05 | [Форма при первом переходе по ссылке](2026-12-05-draft-link-first-navigation.md) | partly done |
+| 2026-12-05 | [Выпуск понятного открытия заявки](2026-12-05-draft-link-ux-release.md) | in progress |
+| 2026-12-05 | [Понятное открытие заявки по подготовленной ссылке](2026-12-05-draft-link-ux.md) | partly done |
+| 2026-12-05 | [Ссылки на подготовленные запросы](2026-12-05-request-draft-links.md) | partly done |
 | 2026-12-05 | [Favicon с белой подложкой: production](2026-12-05-favicon-white-production.md) | in progress |
 | 2026-12-10 | [Счётчик «на карте / всего спеціалістів»](2026-12-10-specialists-coverage.md) | partly done |
 | 2026-12-10 | [Свободная сумма размещения: плитки и ползунок](2026-12-10-placement-price-slider.md) | done |
@@ -93,3 +102,6 @@
 - [Разбор незакоммиченного в рабочей папке](2026-12-04-uncommitted-audit.md)
 
 - [Выпуск исправлений закрытия](2026-12-05-release-close-fix.md) — done: production6686b71, workflow success; форма desktop/375 проверена.
+- [Повторное открытие пустого запроса и закрытие карточки](2026-12-05-draft-close-fix.md) — done: [PR6](https://github.com/todorowMax/uposhuku/pull/6),2101tests иdesktop/375touchPASS; production ждёт отдельного разрешения.
+
+- [Черновики и кнопка «Запити для вас»](2026-12-06-draft-list-feed-button.md) — in progress.

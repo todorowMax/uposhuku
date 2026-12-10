@@ -80,13 +80,13 @@ html[data-glass] .offers-panel {
   white-space: nowrap;
   position: absolute;
   /* Над нижньою панеллю з запасом: при 76 px кнопка торкалася її верхнього краю на планшетній ширині (640–1023). */
-  bottom: 94px;
+  bottom: var(--feed-tab-bottom, 94px);
   left: 50%;
   z-index: var(--z-controls);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: var(--feed-tab-height, 44px);
   padding: 0 16px;
   border-radius: 16px;
   background: rgb(255 255 255 / 94%);
@@ -95,7 +95,7 @@ html[data-glass] .offers-panel {
   color: var(--ink);
   translate: -50% 0;
   box-shadow: 0 12px 30px -12px rgb(47 60 68 / 30%);
-  transition: background-color 150ms;
+  transition: background-color var(--dur-fast);
 }
 
 .offers-tab:hover {

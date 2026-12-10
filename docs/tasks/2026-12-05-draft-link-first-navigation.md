@@ -2,8 +2,8 @@
 
 - Created: 2026-12-05
 - Project / repo: uposhuku
-- Final status: done
-- Next step / owner: выпуск завершён.
+- Final status: partly done
+- Next step / owner: основная сессия оформляет PR.
 
 ## Goal
 
@@ -40,8 +40,8 @@
 
 ## Not verified
 
-- Вход в production-аккаунт и реальная публикация при проверке релиза не выполнялись; гостевой первый переход проверен.
+- Исправление на production.
 
 ## Final status
 
-2026-12-06: исправление включено в новую модель черновиков и выпущено с явного разрешения владельца. [PR8](https://github.com/todorowMax/uposhuku/pull/8), production merge `087959ced6793afcdb4282b3a48179c345d4c2cc`, [CI и deploy](https://github.com/todorowMax/uposhuku/actions/runs/47586336785) — success 2026-12-06T00:20:23Z. Worker `f6f7b1cb-771d-40d9-a6c6-a28d31c53b0d` обслуживает `findlyfy.com` и `www.findlyfy.com`. Миграций к применению не было. На production Chrome маркетинговая ссылка сразу открыла нормальный редактор без перезагрузки; следующая ссылка сохранила прежнюю заявку в нижней библиотеке. Шторка проверена при375×812, ширина документа375px. Подробности в [общей задаче](2026-12-05-draft-library-ux.md).
+2026-12-05: локальное исправление прошло автоматические проверки и проверку в Chrome на desktop и при375px. [PR8](https://github.com/todorowMax/uposhuku/pull/8) готов. Production не менялся; новый batch ожидает отдельного go владельца по GIT-4.

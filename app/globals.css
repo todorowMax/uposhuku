@@ -9,6 +9,7 @@
 @import "./styles/base.css";
 @import "./styles/map-controls.css";
 @import "./styles/composer.css";
+@import "./styles/draft-library.css";
 @import "./styles/map-lens.css";
 @import "./styles/composer-filters.css";
 @import "./styles/dialogs.css";

@@ -2,8 +2,8 @@
 
 - Created: 2026-12-05
 - Project / repo: uposhuku
-- Final status: done
-- Next step / owner: выпуск завершён; низкое desktop-окно600px остаётся отдельным ограничением карусели.
+- Final status: partly done
+- Next step / owner: основная сессия завершает выпуск после проверки итогового diff.
 
 ## Goal
 
@@ -25,7 +25,7 @@
 | 1 | Проверить production-модель и существующие примитивы | done | Production base91dc238 в отдельном worktree: lib/requests/draft.ts хранит current/previous с лимитом32k; previous запрещает файлы. components/maplibre/touch-sheets.tsx уже использует общий Sheet и горизонтальный group-carousel. Основной checkout старее production, не брать его draft.ts за актуальное поведение. |
 | 2 | Flow brief и интерактивный макет | done | Ниже; draft-switcher.html в thread visualization directory. Chrome: открытие шторки, выбор другого текста, синхронизация iPad-вида, текущий первым при повторном открытии; screenshot375px и desktop. Runtime приложения не меняется. |
 | 3 | Brief и реализация коллекции, композера, списка | done | Готовы коллекция, автосохранение, `sourceId`, нижний переключатель и точечная очистка при публикации. Форма входа загружается внутри одной шторки с отменой и сохранением текста. |
-| 4 | Проверки, ревью, PR и итог | done | Red/green, lint, typecheck, 2135/2135 тестов, OpenNext build, бюджет и браузерные проверки пройдены. PR8 merged; CI и production deploy47586336785 success. Ниже production smoke. |
+| 4 | Проверки, ревью, PR и итог | in progress | Red/green, lint, typecheck, финальная полная серия, OpenNext build, бюджет и браузерные проверки пройдены. Выпуск остаётся за основной сессией. |
 
 ## Предлагаемое поведение
 
@@ -110,13 +110,4 @@
 
 ## Final status
 
-2026-12-06: весь согласованный пакет выпущен. [PR8](https://github.com/todorowMax/uposhuku/pull/8), production merge `087959ced6793afcdb4282b3a48179c345d4c2cc`, [CI и deploy](https://github.com/todorowMax/uposhuku/actions/runs/47586336785) — success 2026-12-06T00:20:23Z. Worker `f6f7b1cb-771d-40d9-a6c6-a28d31c53b0d` обслуживает `findlyfy.com` и `www.findlyfy.com`. Миграций к применению не было. Формат и поведение описаны в `docs/features/requests.md` и `DESIGN.md`.
-
-## Выпуск 2026-12-06
-
-- Владелец явно разрешил пакет PR8: «Выкатывай этот пакет», затем «выкатывай все». Это относится к подготовленному PR8, не к чужим незакоммиченным изменениям основной копии.
-- Проверенный head: `d0b43974e84ab40d3bc8ad18a26f6cefdd211fe6`; production до выпуска: `91dc238e064ec4fa9ea58085589b766c0691e876`. PR OPEN/MERGEABLE/CLEAN. Новых миграций/зависимостей нет.
-- Выполнено: merge через GitHub UI, CI check success, отдельное одобрение environment production для этого run, deploy success. [PR8](https://github.com/todorowMax/uposhuku/pull/8), production merge `087959ced6793afcdb4282b3a48179c345d4c2cc`, [CI и deploy](https://github.com/todorowMax/uposhuku/actions/runs/47586336785) — success 2026-12-06T00:20:23Z. Worker `f6f7b1cb-771d-40d9-a6c6-a28d31c53b0d` обслуживает `findlyfy.com` и `www.findlyfy.com`. Миграций к применению не было.
-- Production HTTP smoke: `/` и `/draft-request` отвечают успешно; `/draft-request` закрыт от индексации и кеширования. Resolve возвращает ровно ожидаемые поля, стабильный `sourceId`, утверждённый текст, без файлов и включённого канала.
-- Production Chrome: первый переход по маркетинговой ссылке сразу открыл текст в нормальном редакторе. Вторая ссылка открыла другой текст, прежний остался в списке; выбор маркетинговой карточки вернул его. На desktop список открылся немодальной лентой.
-- Production375×812: шторка `x=0,y=515,w=375,h=297`, текущая карточка первая, стрелки справа `x=287/329,y=750`, нижний отступ32px; ширина документа375px. Повтор маркетинговой ссылки сохранил количество3 и вернул нужный текст. Непустые пользовательские записи не удалялись, тестовый текст не вводился, реальная публикация не выполнялась. QA использовал ссылки без UTM; временная вкладка закрыта, viewport восстановлен.
+2026-12-06: код и локальные проверки готовы в [PR8](https://github.com/todorowMax/uposhuku/pull/8). Формат и поведение описаны в `docs/features/requests.md` и `DESIGN.md`. Production не менялся; выпуск ожидает отдельный go владельца.

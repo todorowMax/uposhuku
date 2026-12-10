@@ -2,7 +2,8 @@
 
 - Created: 2026-12-05
 - Project / repo: uposhuku
-- Final status: done
+- Final status: partly done
+- Next step / owner: разобрать незавершённый полный test suite; после ревью владелец отдельно решает о production release.
 
 ## Goal
 
@@ -16,7 +17,7 @@
 - [x] Обычный сценарий объясняет проверку и публикацию, без жаргона «застосувати чернетку».
 - [x] Lint, typecheck и профильные unit/hooks проходят; два новых теста повторной ссылки падают на исходном коде. Полный suite не завершился в лимит (см. Not verified).
 - [x] Реальная локальная страница проверена на desktop/375 px, клавиатура и фокус проверены.
-- [x] Релиз production разрешён владельцем, завершён и проверен основной сессией.
+- [ ] Релиз production этой партии — отдельный этап основной сессии.
 
 ## Items
 
@@ -27,7 +28,7 @@
 | 3 | Lint, typecheck, профильные unit/hooks и контроль исходной регрессии | done | До изменений `npm run test:hooks -- tests/hooks/draft-link-composer.test.tsx -t 'повторно відкриває'`: 2 fail (`applied` → `incoming`). После исправления: 44 hooks и 33 unit прошли; `npm run lint:ci` (0 ошибок, 385 ESLint и 4 Stylelint warnings, в действующих пределах); `next typegen` + неизменный `next-env.d.ts` + `npm run typecheck`; `git diff --check`. |
 | 4 | Браузер 1440/375 px и клавиатура | done | Основная сессия проверила первую ссылку, повтор, вторую ссылку, замену, перезагрузку и два обратных переключения. Возвращаются текст, теги и условия; у примера с бюджетом видны 25 000 ₴ и Киев, у первого их нет. На 375 px `scrollWidth=375`, форма `x=16`, `width=343`, кнопка целиком видна. На 1440 px без горизонтальной прокрутки; Tab показал фокус на «Повернути попередній запит» (`outline=1px`), Enter вернул запрос, фокус перешёл в поле. |
 | 5 | Черновой PR с проверенным локальным исправлением | done | [PR7](https://github.com/todorowMax/uposhuku/pull/7), commit6eb84e3; draft, base production, head codex/draft-link-ux. Pre-commit strict и pre-push typecheck/ratchet прошли. |
-| 6 | Полный CI и отдельный production batch | done | [Release](2026-12-05-draft-link-ux-release.md): merge91dc238, workflow47570421162SUCCESS,237files/2123tests. На production подтверждены повтор ссылки без ложного конфликта и замена/возврат после reload. |
+| 6 | Разобрать полный suite и отдельно выпустить production batch | todo | Без автоматического merge/deploy. |
 
 ## Decisions
 
@@ -55,8 +56,8 @@ npm run test:unit -- --maxWorkers=1 tests/unit/request-draft-links.test.ts tests
 
 - Полный `npm test` остановлен через 300 с (код 142). До остановки лог показал два сбоя в `tests/unit/feed-city-paging.test.ts`, один превысил 30 с. Повтор с `npm test -- --maxWorkers=2` остановлен тем же лимитом и кодом без итоговой сводки Vitest; в логе было предупреждение jsdom про `HTMLCanvasElement.getContext`. Причинная связь со сбоем или этим изменением не установлена.
 - Настоящая авторизация, подтверждение телефона, публикация и Telegram в браузере не запускались. Не проверяли одновременное редактирование в нескольких вкладках.
-- Локальные таймауты остаются историческим ограничением, финальный полный LinuxCI прошёл2123теста; причина локальных сбоев не установлена.
+- Релиз обновления на production на этом этапе не выполнялся.
 
 ## Final status
 
-05.12.2026: [PR7](https://github.com/todorowMax/uposhuku/pull/7) выпущен на production после go владельца. Финальный head30099e6, merge91dc238; полный CI и deploy успешны. [Проверка релиза](2026-12-05-draft-link-ux-release.md) подтвердила реальный браузерный путь и отсутствие ложного конфликта при повторе. Публичных отправок и реальных публикаций не было.
+05.12.2026: исправление, профильные проверки, локальный браузер и ревью основной сессии готовы. [Черновой PR7](https://github.com/todorowMax/uposhuku/pull/7), commit6eb84e3. Полный прогон не завершился в 300 с; production не менялся. Публичных отправок и реальных публикаций не было.

@@ -8,6 +8,7 @@ import { CITIES, cityById } from "./cities";
 import { inUkraine } from "./geo";
 import { placeNear, scatterAround } from "./scatter";
 import type { Match, Performer, PlacementTier, PortfolioWork, WorkKind, WorkRequest } from "./types";
+import { unitHash } from "./unit-hash";
 
 const PERFORMERS_PER_CITY: Record<string, number> = {
   kyiv: 24,
@@ -201,16 +202,6 @@ const DEMO_INDUSTRIES = [
  * найбільший портрет — рідкість.
  */
 const TIER_SHARE: [PlacementTier, number][] = [[2, 0.55], [3, 0.77], [4, 0.89], [5, 0.96], [6, 1]];
-
-/** Стабільний хеш рядка в [0, 1): «онлайн» не має мигати між рендерами. */
-const unitHash = (value: string): number => {
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) / 2 ** 32;
-};
 
 export const DEMO_PERFORMERS: Performer[] = CITIES.flatMap((city, cityIndex) => {
   const count = PERFORMERS_PER_CITY[city.id] ?? 1;

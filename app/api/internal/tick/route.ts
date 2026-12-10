@@ -20,6 +20,7 @@ import { readVar } from "@/lib/server/env";
 import { pruneTelegram } from "@/lib/server/telegram-repo";
 import { closeFinishedPosts, postDueRequests, removeOptedOutPosts, restoreReopenedPosts, syncEditedPosts } from "@/lib/telegram/channel";
 import { logServer } from "@/lib/telemetry/log";
+import { pruneRequestDraftLinks } from "@/lib/server/request-draft-link-repo";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const ATTEMPTS_KEEP_MS = 2 * 60 * 60 * 1000;
@@ -78,6 +79,7 @@ export const POST = async (request: Request) => {
   await step("prune_attempts", () => getDb().delete(authAttempts).where(lt(authAttempts.createdAt, now - ATTEMPTS_KEEP_MS)));
   // Прострочені сесії, коди входу й приймання, осиротілі фото чату: кожне у своєму кроці, збій одного не чіпає решту.
   const pruned = {
+    requestDraftLinks: await step("prune_request_draft_links", () => pruneRequestDraftLinks(now)),
     sessions: await step("prune_sessions", () => pruneSessions(now)),
     emailCodes: await step("prune_email_codes", () => pruneEmailCodes(now)),
     releaseCodes: await step("prune_release_codes", () => pruneReleaseCodes(now)),

@@ -39,7 +39,7 @@ import { setMapReady } from "@/lib/map/ready";
 import { getRequestTags, getServerRequestTags, subscribeRequestTags } from "@/lib/map/request-tags";
 import type { Performer, PlacementTier } from "@/lib/map/types";
 import { cityFilter, filterTags, groupFilter, onlineFilter, tagMatches, useStore } from "@/lib/map/filters";
-import { bottomEdgeAboveControls, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
+import { bottomEdgeAboveControls, placeMobileCard, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
 import { groupTitle } from "@/lib/map/short-card";
 import { whenStyleReady } from "@/lib/maplibre/style-ready";
 import { isChromium } from "@/lib/ui/glass";
@@ -1659,9 +1659,7 @@ export default function MapLibreScene() {
     if (!ready || !map || !card || !anchor) return;
     const place = () => {
       if (window.innerWidth < 640) {
-        card.style.removeProperty("left");
-        card.style.removeProperty("top");
-        card.style.removeProperty("max-height");
+        placeMobileCard(card, map.getContainer().getBoundingClientRect());
         return;
       }
       const point = map.project([anchor.lng, anchor.lat]);
@@ -1712,26 +1710,36 @@ export default function MapLibreScene() {
     gsap.set(panel, { opacity: 0 });
     list.dataset.initializing = "true";
     const { box } = groupPreview;
-    const { width, height } = panel.getBoundingClientRect();
+    const panelBox = panel.getBoundingClientRect();
+    const { width } = panelBox;
     const bounds = container.getBoundingClientRect();
     const gap = 8;
     const fitsRight = box.left + box.width + gap + width <= bounds.width - 16;
     const left = clamp(fitsRight ? box.left + box.width + gap : box.left - gap - width, 16, bounds.width - width - 16);
     const topEdge = topEdgeUnderStack(bounds, left, width);
-    const top = clamp(box.top + box.height / 2 - height / 2, topEdge, Math.max(topEdge, bounds.height - height - 16));
+    // Залишаємо під карткою місце для --shadow-window і не заходимо під нижні кнопки.
+    const bottomEdge = Math.min(bottomEdgeAboveControls(bounds, left, width), bounds.height - 64);
+    const items = [...list.querySelectorAll<HTMLElement>("li")];
+    const listStyle = getComputedStyle(list);
+    const listPadding = Number.parseFloat(listStyle.paddingTop) + Number.parseFloat(listStyle.paddingBottom);
+    const panelStyle = getComputedStyle(panel);
+    const slot = panel.querySelector<HTMLElement>(".group-preview-slot");
+    const slotSpace = slot ? slot.offsetHeight + Number.parseFloat(getComputedStyle(slot).marginTop) + Number.parseFloat(panelStyle.rowGap) : 0;
+    const fixedHeight = list.getBoundingClientRect().top - panelBox.top + slotSpace + Number.parseFloat(panelStyle.paddingBottom);
+    const minimumListHeight = (items[0]?.offsetHeight ?? 0) + listPadding;
+    list.style.maxHeight = `${Math.max(minimumListHeight, bottomEdge - topEdge - fixedHeight)}px`;
+    const { height } = panel.getBoundingClientRect();
+    const top = clamp(box.top + box.height / 2 - height / 2, topEdge, Math.max(topEdge, bottomEdge - height));
     panel.style.left = `${Math.round(left)}px`;
     panel.style.top = `${Math.round(top)}px`;
     // Стопка росте від верху: першим стоїть той, чий маркер більший. Порожнього місця над ним нема,
     // а нижній відступ потрібен лише довгому списку, щоб останній теж міг стати нагору.
-    const items = [...list.querySelectorAll<HTMLElement>("li")];
     if (items.length) {
       const first = items[0];
       const last = items[items.length - 1];
       list.style.setProperty("--stack-edge", "0px");
       const fits = last.offsetTop + last.offsetHeight + 20 <= list.clientHeight;
-      const style = getComputedStyle(list);
-      const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
-      list.style.setProperty("--stack-edge", `${fits ? 0 : Math.max(0, list.clientHeight - first.offsetHeight - padding)}px`);
+      list.style.setProperty("--stack-edge", `${fits ? 0 : Math.max(0, list.clientHeight - first.offsetHeight - listPadding)}px`);
       list.style.scrollSnapType = "none";
       list.scrollTop = 0;
       updateGroupStack();
@@ -1746,6 +1754,7 @@ export default function MapLibreScene() {
     return () => {
       cancelAnimationFrame(frame);
       gsap.killTweensOf(panel);
+      list.style.removeProperty("max-height");
     };
   }, [groupPreview]);
 

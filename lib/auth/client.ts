@@ -4,6 +4,7 @@
 // поля запиту, виклики /api/auth/* і /api/requests. Помилки API приходять
 // як problem+json, показуємо їхній detail.
 
+import { getConsent } from "@/kit/telemetry/client/consent";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
 import { askFeePayment } from "@/lib/fees/gate";
 import { createStore } from "@/lib/store";
@@ -127,8 +128,11 @@ export const logout = async () => {
   void import("@/lib/profile/client").then((module) => module.forgetProfile());
 };
 
-export const publishRequest = async (draft: RequestDraft) =>
-  (await call<{ request: PublishedRequest }>("/api/requests", { method: "POST", body: JSON.stringify(draft) })).request;
+export const publishRequest = async (draft: RequestDraft, sourceProof?: string) =>
+  (await call<{ request: PublishedRequest }>("/api/requests", {
+    method: "POST",
+    body: JSON.stringify({ ...draft, sourceProof: sourceProof && getConsent() !== "denied" ? sourceProof : undefined }),
+  })).request;
 
 /** Скільки відгуків на кожен мій відкритий запит (requestId → число); приходить разом зі списком запитів. */
 export const requestCountsStore = createStore<Record<string, number>>({});

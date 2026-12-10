@@ -1,0 +1,182 @@
+body:has(.map-page) {
+  --feed-tab-bottom: calc(var(--spacing) * 23.5);
+  --feed-tab-height: calc(var(--spacing) * 11);
+  --draft-tab-gap: calc(var(--spacing) * 2);
+  --draft-tab-height: calc(var(--spacing) * 11.5);
+}
+
+.draft-library-dock {
+  position: absolute;
+  bottom: calc(100% + var(--draft-tab-gap) + var(--kb, 0px));
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--spacing) * 2);
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.map-page:has(> .feed-tab) .draft-library-dock {
+  bottom: calc(var(--feed-tab-bottom) + var(--feed-tab-height) + var(--draft-tab-gap) - var(--bottom-controls-inset) + var(--kb, 0px));
+}
+
+.draft-library-dock > button {
+  grid-row: 2;
+  min-height: var(--draft-tab-height);
+  pointer-events: auto;
+  padding-inline: calc(var(--spacing) * 3);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .map-page:has(> .feed-tab) .draft-library-dock > button {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(var(--draft-tab-gap));
+    transition: opacity var(--dur-fast) var(--ease-exit) var(--dur-enter),
+      transform var(--dur-fast) var(--ease-exit) var(--dur-enter);
+    transition: opacity var(--dur-fast) var(--ease-exit) var(--dur-enter),
+      transform var(--dur-fast) var(--ease-exit) var(--dur-enter),
+      pointer-events 0s var(--dur-enter) allow-discrete;
+  }
+
+  .map-page:has(> .feed-tab):has(> .feed-tab:is(:hover, :focus-visible), .draft-library-dock:is(:hover, :focus-within)) .draft-library-dock > button,
+  .map-page:has(> .feed-tab) .draft-library-dock > button[aria-expanded="true"] {
+    pointer-events: auto;
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s;
+    transition-timing-function: var(--ease-enter);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .map-page:has(> .feed-tab) .draft-library-dock > button {
+      transform: none;
+    }
+  }
+}
+
+.draft-library-strip,
+.draft-library-loading {
+  grid-row: 1;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-window);
+  background: var(--panel);
+  box-shadow: var(--shadow-window);
+}
+
+.draft-library-strip {
+  pointer-events: auto;
+  width: min(45rem, calc(100vw - var(--spacing) * 8));
+}
+
+.draft-library-loading {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.draft-library-head,
+.draft-library-nav {
+  display: flex;
+  align-items: center;
+  padding-inline: calc(var(--spacing) * 4);
+}
+
+.draft-library-head {
+  justify-content: space-between;
+  padding-block: calc(var(--spacing) * 3);
+}
+
+.draft-library-nav {
+  justify-content: flex-end;
+  gap: calc(var(--spacing) * 3);
+  padding-block-end: calc(var(--spacing) * 3);
+}
+
+[data-draft-library] .draft-library-nav {
+  padding-block-end: calc(var(--spacing) * 8);
+}
+
+.draft-library-track {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: calc(var(--spacing) * 4);
+  scrollbar-width: thin;
+}
+
+.draft-library-slide {
+  flex: 0 0 min(78%, 16rem);
+  display: grid;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.draft-library-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: calc(var(--spacing) * 2);
+  min-height: calc(var(--spacing) * 34);
+}
+
+.draft-library-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 1);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+
+.draft-library-card-actions,
+.draft-library-confirm,
+.draft-library-feedback {
+  padding-inline: calc(var(--spacing) * 4);
+}
+
+.draft-library-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: calc(var(--spacing) * 11);
+}
+
+.draft-library-card-actions > button {
+  min-height: calc(var(--spacing) * 11);
+}
+
+.draft-library-confirm {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  padding-block: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+}
+
+.draft-library-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--spacing) * 2);
+}
+
+.draft-library-confirm-actions > button {
+  padding-inline: calc(var(--spacing) * 4);
+}
+
+.draft-library-feedback {
+  font-size: var(--text-sm);
+}
+
+.draft-library-feedback > :empty {
+  margin: 0;
+}
+
+.draft-library-feedback:not(div),
+.draft-library-feedback > :not(:empty) {
+  padding-block: calc(var(--spacing) * 2);
+}

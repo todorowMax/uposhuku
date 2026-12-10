@@ -193,8 +193,15 @@ export const requests = sqliteTable(
     hiddenReason: text("hidden_reason"),
     /** Яким був запит до приховування: від цього залежить, відкритим чи закритим він повертається. */
     hiddenFrom: text("hidden_from", { enum: ["open", "closed"] }),
+    // Знімок походження: діє після очищення таблиці підготовлених посилань.
+    draftSourceId: text("draft_source_id"),
+    draftReplyRef: text("draft_reply_ref"),
   },
-  (table) => [index("requests_user_idx").on(table.userId), index("requests_status_idx").on(table.status, table.createdAt)],
+  (table) => [
+    index("requests_user_idx").on(table.userId),
+    index("requests_status_idx").on(table.status, table.createdAt),
+    index("requests_draft_source_idx").on(table.createdAt).where(sql`${table.draftSourceId} is not null`),
+  ],
 );
 
 export const requestTags = sqliteTable(
@@ -616,3 +623,4 @@ export * from "./schema-legal";
 export * from "./schema-telegram-support";
 
 export * from "./schema-admin-access";
+export * from "./schema-request-draft-links";

@@ -82,7 +82,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 - Project documentation: do not use the `humanizer` skill for repository documentation, including task documents. This is the project exception to CORE-8.
 - First-load JS budget (uncompressed, bytes): the budgets live in `scripts/bundle-budget.json` and CI checks them after
   `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-12-04: `/` 1 650 434
-  (budget 1 670 000), the intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
+  (budget 1 670 000); `/draft-request` measured 1 668 856 on 2026-12-05 (budget 1 670 000). The intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
   `/zapyt/[id]` 483 000 (550 000 each). The side panels (offers, feed, profile editor, placement dialog) load through
   `next/dynamic` when opened (`components/map/lazy-panels.tsx`); the inbox panel stays in the first load because it polls for
   conversations. A bigger number means something heavy landed in `app/(map)/layout.tsx`: load it lazily or raise the budget
@@ -95,7 +95,7 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 - `wrangler.jsonc` defines two environments. `development`: worker `uposhuku-development`, domain
   `dev.findlyfy.com`, `DEPLOY_ENV=development`, test sign-in (`MAIL_MODE=dev`). `production`: worker
   `uposhuku`, domains `findlyfy.com` and `www.findlyfy.com`, own D1 database and R2 bucket.
-- Deploy is by hand: `npm run cf:deploy:development` and `cf:deploy:production`; D1 migrations are
+- Manual deploy commands are `npm run cf:deploy:development` and `cf:deploy:production`; D1 migrations are
   `db:migrate:development` and `db:migrate:production`. Secrets go in with `wrangler secret put`,
   never into `wrangler.jsonc`. The production deploy first removes `.open-next/assets/map/faces`
   (`scripts/strip-prod-assets.mjs`); `opennextjs-cloudflare deploy` does not rebuild assets from `public/`, so run
@@ -104,8 +104,10 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
   `PHONE_HASH_KEY`, `ADMIN_TOTP_SECRET`, `ADMIN_FACTOR_KEY`) are set in `wrangler.jsonc` or as secrets; what each does and the values
   per environment: the feature docs in the map above. Variable names with placeholders: `.dev.vars.example`.
 - Індексація й адреса сайту (`lib/seo/indexing.ts`, `lib/server/seo.ts`): сайт відкритий для пошуковиків лише коли `DEPLOY_ENV=production` і змінна `SEO_INDEXING=on`; типово закрито всюди, на dev і локально `on` нічого не відкриває. Від одного перемикача залежать `app/robots.ts` (`Sitemap:` лише коли відкрито), `robots` у `generateMetadata` кореневого layout і заголовок `X-Robots-Tag` у `worker/index.ts` (відкрито: не ставиться, щоб не перекрити `noindex` окремих сторінок, наприклад закритого запиту). `SITE_URL` (прод `https://findlyfy.com`, dev `https://dev.findlyfy.com`, у `wrangler.jsonc`) дає `metadataBase`, canonical і карту сайту; без нього `http://localhost:3031`. Карта сайту бере з бази лише id профілів.
-- `.github/workflows/ci.yml` only checks (lint:ci, deadcode, typecheck, tests, `next build` + `npm run budget`) on pushes to `development` and on
-  pull requests to `development` and `main`. It does not deploy. A production branch is not set.
+- `.github/workflows/ci.yml` runs checks (lint:ci, deadcode, typecheck, tests, build and budget) on pushes to `development` and
+  `production`, and pull requests to `development` and `main`. After a successful check on a push, it builds, applies both D1
+  migrations and deploys to the matching environment only when its `AUTO_DEPLOY_DEVELOPMENT` or `AUTO_DEPLOY_PRODUCTION`
+  repository variable is `true`. It skips deployment if the branch has moved since the checked commit.
 
 - Admin access: the owner (`ADMIN_EMAILS`) invites administrators by email; invited admins see every section except admin management. Each admin has a personal TOTP, sealed with `ADMIN_FACTOR_KEY` (set per environment before the migration and deploy, never logged, losing it makes factors unreadable). A code is asked at sign-in to the admin host and for money actions. Admin pages use `requireAdminPage()` (redirect to `/admin-verify`), API routes answer 404. Details: `docs/features/security.md`.
 

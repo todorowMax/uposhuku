@@ -2,6 +2,7 @@
   "_comment": "Стеля first-load JS (без стиснення, байти) за маршрутами; міряється після `npx next build` у .next/diagnostics/route-bundle-stats.json. Піднімати лише свідомо, разом із рядком у AGENTS.md.",
   "budgets": {
     "/": 1670000,
+    "/draft-request": 1670000,
     "/(.)p/[id]": 1700000,
     "/pro-servis": 505000,
     "/p/[id]": 550000,

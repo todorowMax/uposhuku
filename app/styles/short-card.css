@@ -73,7 +73,7 @@
 
 .pin-hover[data-placed] {
   opacity: 1;
-  animation: short-card-in 140ms var(--ease-out-quint);
+  animation: short-card-in var(--dur-fast) var(--ease-enter);
 }
 
 /*
@@ -124,7 +124,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pin-hover[data-placed] {
-    animation: ui-sheet-fade 100ms ease-out;
+    animation: ui-sheet-fade var(--dur-instant) var(--ease-enter);
   }
 }
 
@@ -141,7 +141,8 @@
 .group-carousel {
   display: flex;
   gap: 12px;
-  padding: 4px 16px 8px;
+  /* Горизонтальна прокрутка обрізає і вертикальну тінь: під карткою треба місце для її згасання. */
+  padding: 4px 16px calc(var(--spacing) * 10);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -161,7 +162,7 @@
   background: var(--panel);
   opacity: 0.55;
   scroll-snap-align: center;
-  transition: opacity 160ms ease-out, border-color 160ms ease-out;
+  transition: opacity var(--dur-fast) var(--ease-enter), border-color var(--dur-fast) var(--ease-enter);
 }
 
 .group-carousel-slide[data-active] {
