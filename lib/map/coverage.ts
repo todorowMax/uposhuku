@@ -52,3 +52,45 @@ export const coverageSplit = (share: number): number => {
   if (share <= 0) return 0;
   return Math.min(1 - MIN_PART, Math.max(MIN_PART, share));
 };
+
+export type OffMapTag = { id: string; label: string; count: number };
+
+/** Скільки тегів показуємо у вікні рядка. */
+export const OFF_MAP_TAGS_LIMIT = 12;
+
+/**
+ * Теги людей без розміщення на карті: скільки людей назвало кожен тег. Одну людину рахуємо раз, навіть якщо тег
+ * повторено; порядок: більше людей, далі за назвою. Імен і id тут немає, лише тег і число.
+ */
+export const offMapTags = (people: readonly (readonly string[])[], labelOf: (id: string) => string, limit = OFF_MAP_TAGS_LIMIT): OffMapTag[] => {
+  const counts = new Map<string, number>();
+  for (const person of people) for (const id of new Set(person)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts]
+    .map(([id, count]) => ({ id, label: labelOf(id), count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "uk"))
+    .slice(0, Math.max(0, limit));
+};
+
+export type CoverageDetails = {
+  /** Що означає «на карті». */
+  onMapNote: string;
+  /** Скільки поза картою, словами; null — усі на карті. */
+  offMapNote: string | null;
+  /** Заголовок над тегами; null — тегів немає, блок не малюємо. */
+  tagsTitle: string | null;
+};
+
+const REGISTERED = ["спеціаліст", "спеціалісти", "спеціалістів"] as const;
+
+/** Тексти вікна рядка: що значить смужка, скільки людей поза картою і чим вони займаються. */
+export const coverageDetails = ({ onMap, hidden, tags }: { onMap: number; hidden: number; tags: number }): CoverageDetails => {
+  const bar = hidden > 0 && onMap > 0 ? " Синя частина смужки — вони, сіра — решта." : "";
+  return {
+    onMapNote:
+      onMap > 0
+        ? `На карті видно спеціалістів, які опублікували профіль і мають розміщення на карті.${bar}`
+        : "Спеціалістів із розміщенням на карті поки немає.",
+    offMapNote: hidden > 0 ? `Також на платформі зареєстровано ще ${pluralUk(hidden, REGISTERED)} з опублікованим профілем, яких на карті немає.` : null,
+    tagsTitle: hidden > 0 && tags > 0 ? "Чим вони себе описали" : null,
+  };
+};

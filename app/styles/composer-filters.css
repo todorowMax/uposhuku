@@ -5,26 +5,156 @@
 */
 /* Підпис «На карті 6 із 25»: дрібний, під чипами, смужка показує частку тих, хто на карті. */
 .filter-coverage-row {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 560px;
+  height: 28px;
   margin-bottom: 8px;
   pointer-events: none;
 }
 
+.filter-coverage-row[data-expanded="true"] {
+  max-width: 720px;
+}
+
+/* Рядок стоїть над полем і займає своє місце (висота 28px). Розкрите вікно лягає поверх поля вниз, тож усе під рядком
+   не стрибає, поки вікно росте. */
 .filter-coverage {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
   width: fit-content;
-  padding: 5px 11px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 34px 3px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgb(255 255 255 / 86%);
   font-size: 12px;
   line-height: 16px;
   color: var(--ink-muted);
-  pointer-events: none;
+  pointer-events: auto;
+}
+
+.filter-coverage[data-open="true"] {
+  display: block;
+  width: 100%;
+  padding: 7px 44px 14px 12px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow-window);
+}
+
+.filter-coverage-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Одна строка: рядок стоїть на місці висотою 28px, під ним нічого не стрибає. На вузькому екрані смужка коротша. */
+.filter-coverage-line > span:not(.filter-coverage-bar) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-coverage-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--ink);
+}
+
+.filter-coverage-body p {
+  margin: 0;
+}
+
+.filter-coverage-body .filter-coverage-tags-title {
+  margin-top: 4px;
+  color: var(--ink-muted);
+}
+
+.filter-coverage-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-coverage-tags li {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 70%);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+}
+
+.filter-coverage-tags li span {
+  color: var(--ink-muted);
+}
+
+/* Кружок: закритий — 20px світлий зі стрілкою, відкритий — 28px темний із хрестиком у куті вікна. Зона дотику більша за
+   кружок: невидимий відступ ::after. */
+.filter-coverage-toggle {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.filter-coverage-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.filter-coverage-toggle[data-open="true"] {
+  top: 7px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-color: var(--ocean);
+  background: var(--ocean);
+  color: #fff;
+}
+
+.filter-coverage-toggle > svg {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-base) ease;
+}
+
+.filter-coverage-toggle[data-open="false"] > [data-icon="close"],
+.filter-coverage-toggle[data-open="true"] > [data-icon="open"] {
+  opacity: 0;
+}
+
+.filter-coverage-toggle:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: 2px;
+}
+
+.filter-coverage-toggle[data-open="true"]:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
 }
 
 /* Одна смуга, розрізана надвоє: синя частина — на карті, сіра — є на сервісі, але без розміщення на карті. */
@@ -32,8 +162,14 @@
   display: flex;
   flex: none;
   gap: 3px;
-  width: 88px;
+  width: 48px;
   height: 6px;
+}
+
+@media (min-width: 640px) {
+  .filter-coverage-bar {
+    width: 88px;
+  }
 }
 
 .filter-coverage-bar > span {

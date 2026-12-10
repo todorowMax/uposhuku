@@ -335,7 +335,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
       }`}
     >
       <RestoreNotice />
-      {!activeRequest && !authFlow && <SpecialistCoverage />}
+      {!activeRequest && !authFlow && <SpecialistCoverage expanded={wide} />}
       {activeRequest && requests && <RequestDock key={activeRequest.id} requests={requests} active={activeRequest}>{notice}</RequestDock>}
       <span className="sr-only" role="status">{publishing ? "Публікуємо запит. Зачекайте завершення." : ""}</span>
       <form
