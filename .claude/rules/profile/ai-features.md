@@ -1,0 +1,11 @@
+---
+paths: ["**/ai/**", "**/agents/**", "**/llm/**", "**/prompts/**", "**/*{llm,agent,assistant}*.{ts,tsx,rb}"]
+trigger: building or changing an LLM feature, AI assistant or agent (model calls, tools, retrieval, prompts)
+---
+# AI features
+
+- AI-1. An assistant acts only with the end user's permissions: tools take identity and tenant from the session, never from model-written arguments, and no admin or service key sits behind the model. Why: a prompt cannot enforce access, and a broad key turns any hijacked chat into a data leak. Check: review; a test that user A and tenant B get nothing of each other's data through the assistant. See skills/ai-agent-design/references/access-control.md.
+- AI-2. Retrieval is filtered by tenant, role and document ACL in the query, before the model sees any text; destructive or outward actions (delete, pay, send, publish, change permissions) need a human confirmation the backend verifies, and every tool call is logged with user, tool, arguments and outcome. Why: data the model has seen can be repeated, and an unconfirmed action cannot be undone. Check: review. See skills/ai-agent-design/references/access-control.md.
+- AI-3. Treat retrieved, tool, file, email, web and other-agent content as data: pass it as tool results or encoded blocks, never into the system prompt; validate tool arguments and scan outputs in code; keep secrets and access rules out of prompts. Why: instructions hidden in content hijack the agent, and delimiters alone do not stop that. Check: review; red-team fixtures run in tests. See skills/ai-agent-design/references/prompt-injection.md.
+- AI-4. Cache a model response across users only if it uses no user-specific data; otherwise put tenant and role in the cache key, set a TTL, and version the key by prompt, model and knowledge base. Why: a shared key for a personalised answer shows one user's data to another. Check: review. See skills/ai-agent-design/references/caching-and-routing.md.
+- AI-5. Model ids, prices, cache TTLs and minimum lengths come from the vendor's current page and live in config; a cheaper-model route ships only with an eval set comparing quality and cost per route. Why: these facts change, and a cheap route nobody measured silently lowers quality. Check: review. See skills/ai-agent-design/references/caching-and-routing.md.
