@@ -220,7 +220,7 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
         <p className="place-hero-lead">Хочете, щоб вас бачили на карті й помічали серед перших? Опублікуйте свій профіль прямо тут.</p>
       </header>}
       <PlacementTiers
-        current={current} selected={flow.selected} needed={flow.needed} range={flow.range} amount={flow.amount} tierAfter={flow.tierAfter}
+        current={current} total={placement?.total ?? 0} selected={flow.selected} needed={flow.needed} range={flow.range} amount={flow.amount} tierAfter={flow.tierAfter}
         photo={photo} name={name} onSelect={flow.select} onAmount={flow.setAmount} onCommit={flow.commitAmount}
       />
       {flow.error && <p role="alert" className="auth-error">{flow.error}</p>}

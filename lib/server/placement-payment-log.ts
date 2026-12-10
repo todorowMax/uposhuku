@@ -9,7 +9,8 @@ export const logPlacementBankFailure = (event: "placement_invoice_failed" | "pla
     event,
     message: event === "placement_invoice_failed" ? "Не вдалося створити рахунок розміщення" : "Не вдалося перевірити рахунок розміщення",
     userId: operation.userId,
-    detail: { operationId: operation.id, status: bank?.status ?? null, code },
+    // Текст відмови банку (errText) без нашого токена: без нього 400 від Monobank не розібрати.
+    detail: { operationId: operation.id, status: bank?.status ?? null, code, bankText: bank ? bank.message.slice(0, 300) : null },
   });
 };
 

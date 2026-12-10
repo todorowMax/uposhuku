@@ -12,6 +12,8 @@ import type { PlacementFlow } from "@/components/placement/use-placement-flow";
 
 export namespace PlacementTiersTypes {
   export type Props = Pick<PlacementFlow, "current" | "selected" | "needed" | "range" | "amount" | "tierAfter"> & {
+    /** Скільки вже сплачено: сума в полі додається до неї. */
+    total: number;
     photo: string;
     name: string;
     onSelect: (tier: PlacementTier) => void;
@@ -28,7 +30,7 @@ const CHOICES = [
 ] as const;
 
 /** Сума доплати: повзунок усередині діапазону вибраної плитки й точне введення. Дотягнули до краю, вибір переходить на наступну. */
-const PlacementAmount = ({ selected, range, amount, tierAfter, onAmount, onCommit }: Pick<PlacementTiersTypes.Props, "selected" | "range" | "amount" | "tierAfter" | "onAmount" | "onCommit">) => {
+const PlacementAmount = ({ current, total, selected, range, amount, tierAfter, onAmount, onCommit }: Pick<PlacementTiersTypes.Props, "current" | "total" | "selected" | "range" | "amount" | "tierAfter" | "onAmount" | "onCommit">) => {
   // Поки людина друкує, показуємо її рядок; після виходу з поля поле знову показує суму.
   const [draft, setDraft] = useState<string | null>(null);
   const finish = () => {
@@ -42,7 +44,7 @@ const PlacementAmount = ({ selected, range, amount, tierAfter, onAmount, onCommi
   return (
     <div className="place-amount">
       <div className="place-amount-row">
-        <label htmlFor="place-amount-input" className="place-amount-label">Сума, ₴</label>
+        <label htmlFor="place-amount-input" className="place-amount-label">{total > 0 ? "Доплата, ₴" : "Сума, ₴"}</label>
         <Input
           id="place-amount-input" className="place-amount-input" type="number" inputMode="numeric" min={MIN_PAYMENT} max={MAX_PAYMENT} step={1}
           value={draft ?? String(amount)} onFocus={() => setDraft(String(amount))} onChange={(event) => setDraft(event.target.value)} onBlur={finish}
@@ -61,12 +63,15 @@ const PlacementAmount = ({ selected, range, amount, tierAfter, onAmount, onCommi
           </div>
         </>
       )}
-      <p className="place-amount-tier" aria-live="polite">Рівень з такою сумою: {TIER_NAMES[tierAfter]}</p>
+      <p className="place-amount-tier" aria-live="polite">
+        {tierAfter > current ? `Рівень після оплати: ${TIER_NAMES[tierAfter]}` : `Рівень лишається: ${TIER_NAMES[tierAfter]}`}
+        {total > 0 && ` · разом сплачено буде ${PRICE.format(total + amount)} ₴`}
+      </p>
     </div>
   );
 };
 
-export const PlacementTiers = ({ current, selected, needed, range, amount, tierAfter, photo, name, onSelect, onAmount, onCommit }: PlacementTiersTypes.Props) => (
+export const PlacementTiers = ({ current, total, selected, needed, range, amount, tierAfter, photo, name, onSelect, onAmount, onCommit }: PlacementTiersTypes.Props) => (
   <>
     <RadioGroup className="place-tiers" aria-label="Рівень розміщення" value={String(selected)} onValueChange={(value) => onSelect(Number(value) as PlacementTier)}>
       {CHOICES.map(({ tier, name: tierName }) => {
@@ -82,12 +87,12 @@ export const PlacementTiers = ({ current, selected, needed, range, amount, tierA
               </span>
             </span>
             <span className="place-tier-name">{tierName}</span>
-            <span className="place-tier-price">{owned ? "є" : chosen ? `${PRICE.format(amount)} ₴` : `від ${PRICE.format(needed(tier))} ₴`}</span>
+            <span className="place-tier-price">{owned ? "є" : chosen ? `${total > 0 ? "+" : ""}${PRICE.format(amount)} ₴` : `від ${PRICE.format(needed(tier))} ₴`}</span>
           </RadioTile>
         );
       })}
     </RadioGroup>
-    <PlacementAmount selected={selected} range={range} amount={amount} tierAfter={tierAfter} onAmount={onAmount} onCommit={onCommit} />
+    <PlacementAmount current={current} total={total} selected={selected} range={range} amount={amount} tierAfter={tierAfter} onAmount={onAmount} onCommit={onCommit} />
     <p key={selected} className="place-choice-description" aria-live="polite">
       {CHOICES.find((choice) => choice.tier === selected)?.description}
     </p>
