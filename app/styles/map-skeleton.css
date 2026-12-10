@@ -5,7 +5,8 @@
 */
 .map-skeleton {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto 0;
+  height: 100lvh;
   z-index: var(--z-map-overlay);
   display: flex;
   flex-direction: column;

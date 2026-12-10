@@ -1921,7 +1921,7 @@ export default function MapLibreScene() {
   const proposeWork = useProposeWork(selected, () => setSelectedId(null), setCardNotice);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-bg">
+    <div className="map-layer absolute inset-x-0 top-0 w-full overflow-hidden bg-bg">
       <div aria-hidden className="space-surface space-bg" data-ready={ready || undefined} />
       {/* Обгортка тримає розмір: стилі MapLibre ставлять самій карті
           position: relative і перебивають absolute. */}
@@ -1986,7 +1986,7 @@ export default function MapLibreScene() {
       {/* Плашка догрузки по центру внизу, над перемикачем режиму карти. */}
       <div
         aria-live="polite"
-        className={`pointer-events-none absolute bottom-[132px] left-1/2 z-[var(--z-controls)] -translate-x-1/2 transition-[opacity,translate] duration-300 sm:bottom-[124px] ${
+        className={`map-detail-hint pointer-events-none absolute left-1/2 -translate-x-1/2 ${
           detailLoading ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
         }`}
       >

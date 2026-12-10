@@ -20,6 +20,45 @@ body:has(.map-page) {
   background: linear-gradient(to bottom, var(--deep) 50%, var(--map-land) 50%);
 }
 
+/* Шар мапи й заставка вищі за видиму область (lvh): панелі Safari напівпрозорі й лежать поверх мапи, а не поверх порожнього фону.
+   Кнопки, поле запиту й панелі лишаються в межах dvh. */
+.map-layer {
+  --map-extra: max(0px, calc(100lvh - 100dvh));
+  height: 100lvh;
+}
+
+/* Нижні елементи шару мапи піднімаємо на вихід за видиму область, щоб вони лишалися над панеллю браузера. */
+.map-layer .maplibregl-ctrl-bottom-left,
+.map-layer .maplibregl-ctrl-bottom-right {
+  bottom: var(--map-extra);
+}
+
+.map-detail-hint {
+  bottom: calc(132px + var(--map-extra, 0px));
+  z-index: var(--z-controls);
+  transition: opacity 300ms, translate 300ms;
+}
+
+@media (min-width: 640px) {
+  .map-detail-hint {
+    bottom: calc(124px + var(--map-extra, 0px));
+  }
+}
+
+/* Верхня смуга: iOS Safari фарбує область під статус-баром кольором фіксованого елемента біля верхнього краю (а не фоном
+   сторінки), тому ставимо тонку смугу кольору космосу, яким і починається мапа. Лише телефон. */
+@media (max-width: 639px) {
+  body:has(.map-page)::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: max(env(safe-area-inset-top), 4px);
+    background: var(--deep);
+    pointer-events: none;
+    z-index: 1;
+  }
+}
+
 .glass-panel {
   background: var(--surface);
   border: 1px solid var(--line);
