@@ -15,6 +15,9 @@ body:has(.map-page) {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  /* Поза вікном сторінки (статус-бар зверху, панель браузера знизу) видно лише цей фон: угорі космос, унизу колір суші,
+     тоді карта не здається обрізаною чорною смугою. */
+  background: linear-gradient(to bottom, var(--deep) 50%, var(--map-land) 50%);
 }
 
 .glass-panel {

@@ -8,6 +8,8 @@
   --radius: 0.875rem;
 
   --deep: #03090d;
+  /* Колір суші на карті (lib/map/palette.ts `land`): під панеллю браузера внизу фон мапи не чорний. */
+  --map-land: #dce7e4;
   --ocean: #00364a;
   --tide: #427484;
   --wave: #6ba0b2;
