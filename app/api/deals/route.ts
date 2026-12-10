@@ -4,7 +4,7 @@
 
 import { problem, readJson } from "@/lib/api/problem";
 import { cryptoGate, legalGate } from "@/lib/server/legal-gate";
-import { phoneGate } from "@/lib/server/phone-gate";
+import { permissionGate } from "@/lib/server/permissions";
 import { feeGate } from "@/lib/server/fee-gate";
 import { escrowGate } from "@/lib/server/escrow-gate";
 import { paymentFailureResponse } from "@/lib/server/payment-failure-log";
@@ -50,7 +50,7 @@ export const GET = route({ auth: "user" }, async ({ request, user }) => {
 export const POST = route({ auth: "user", rate: "dealCreate" }, async ({ request, user }) => {
   const legal = await legalGate(user.id);
   if (legal) return legal;
-  const refused = (await feeGate(user)) ?? (await phoneGate(user));
+  const refused = (await feeGate(user)) ?? (await permissionGate(user, "deal.propose"));
   if (refused) return refused;
   const body = await readJson(request);
   const requestId = text(body?.requestId, 40);

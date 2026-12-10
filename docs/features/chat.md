@@ -72,7 +72,7 @@
 
 - Кожен маршрут розмови спершу викликає `accessibleConversation(id, userId)`: чужа розмова це 404 (і для читання, і для запису, і для фото). Нові маршрути під `app/api/conversations/**` роблять так само.
 - Ліміти (`lib/server/rate-limit.ts`): 60 повідомлень на хвилину (`message`), 30 нових розмов на годину (`conversationCreate`), фото `upload`, угоди з розмови `dealCreate`.
-- Умови з розмови (`POST /api/conversations/:id/deals`) проходять ті самі ворота, що й решта грошових дій: `legalGate`, `cryptoGate` для USDT, `escrowGate` для ескроу, `phoneGateForRole` для замовника без телефона. Див. [legal-consents.md](legal-consents.md), [phone.md](phone.md), [deals-payments.md](deals-payments.md).
+- Умови з розмови (`POST /api/conversations/:id/deals`) проходять ті самі ворота, що й решта грошових дій: `legalGate`, `cryptoGate` для USDT, `escrowGate` для ескроу, `permissionGate` для замовника без телефона. Див. [legal-consents.md](legal-consents.md), [phone.md](phone.md), [deals-payments.md](deals-payments.md).
 
 ## Реальний час
 
@@ -104,3 +104,4 @@
 
 - Перевірено лише читанням коду; на живому сервері й у Telegram цей документ не звіряли.
 - Склад `parts/` і точні тексти міток можуть відставати від коду: звіряйте з файлами.
+- Номер замовника: без підтвердженого телефона (прапорець `phone_verify`) замовник отримує 409 `phone_required` на відкритті розмови (`POST /api/conversations`), читанні й надсиланні повідомлень, фото та їх завантаженні; виконавець у тій самій розмові не блокується. Клієнт: `withPhoneGate` на відкритті й відправці, у стрічці блок «Підтвердіть номер, щоб читати листування» (`PhoneNeeded`). Список розмов замовнику без номера віддає превʼю «Новий відгук» (`lib/chat/hide-preview.ts`). Див. [phone.md](phone.md).

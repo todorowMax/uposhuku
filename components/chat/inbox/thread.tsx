@@ -7,6 +7,7 @@
 
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
+import { PhoneNeeded } from "@/components/phone/phone-needed";
 import { DealScreen } from "@/components/deals/deal-screen/deal-screen";
 import { isOtherGone } from "@/lib/chat/display";
 import { CHAT_PHOTOS_MAX, type ConversationDto } from "@/lib/chat/types";
@@ -54,6 +55,7 @@ export const Thread = ({
       {(!managed || deals.length > 0) && (
         <DealRow ready={ready} deals={deals} role={role} response={response} panelOpen={Boolean(selectedDeal)} gone={isOtherGone(conversation)} onOpen={pressDealRow} openRef={rowRef} />
       )}
+      {chat.needsPhone && <PhoneNeeded title="Підтвердіть номер, щоб читати листування" action="conversation.messages.read" />}
       <MessageList
         ref={listRef}
         lines={chat.lines}

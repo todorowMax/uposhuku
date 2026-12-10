@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneNeeded } from "@/components/phone/phone-needed";
 import { Button } from "@/components/ui/button";
 import { ClampedText } from "@/components/ui/clamped-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,6 +85,7 @@ export function OffersPanel() {
   const {
     loading,
     error,
+    needsPhone,
     retry,
     offers,
     declinedOffers,
@@ -271,7 +273,9 @@ export function OffersPanel() {
               </div>
             )}
 
-            {!loading && !error && offers.length === 0 && pending.length === 0 && (
+            {needsPhone && <PhoneNeeded title="Підтвердіть номер, щоб побачити відгуки" action="request.responses.read" />}
+
+            {!loading && !error && !needsPhone && offers.length === 0 && pending.length === 0 && (
               <div className="offers-empty">
                 <span aria-hidden className="request-live-dot" />
                 <p>

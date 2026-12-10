@@ -9,6 +9,7 @@ import { parseCursor } from "@/lib/chat/cursor";
 import { CHAT_PHOTOS_MAX, CHAT_TEXT_MAX } from "@/lib/chat/types";
 import { getSessionUser } from "@/lib/server/auth";
 import { accessibleConversation, addMessage, claimableAttachments, listMessagesPage, OTHER_SIDE_GONE, otherSideGone } from "@/lib/server/chat-repo";
+import { permissionGate } from "@/lib/server/permissions";
 import { pushUser } from "@/lib/server/realtime";
 import { failure } from "@/lib/server/route";
 import { EVENTS } from "@/lib/telemetry/events";
@@ -26,6 +27,8 @@ export const GET = async (request: Request, { params }: Ctx) => {
   try {
     const access = await accessibleConversation((await params).id, user.id);
     if (!access) return problem(404, "Розмову не знайдено");
+    const refused = await permissionGate(user, "conversation.messages.read", access.role);
+    if (refused) return refused;
     const query = new URL(request.url).searchParams;
     const rawBefore = query.get("before");
     const before = parseCursor(rawBefore);
@@ -52,6 +55,8 @@ export const POST = async (request: Request, { params }: Ctx) => {
   try {
     const access = await accessibleConversation((await params).id, user.id);
     if (!access) return problem(404, "Розмову не знайдено");
+    const refused = await permissionGate(user, "conversation.messages.send", access.role);
+    if (refused) return refused;
     if (await otherSideGone(access.conversation, access.role)) return problem(409, "Акаунт видалено", OTHER_SIDE_GONE);
     const attachmentIds = await claimableAttachments(access.conversation.id, user.id, requested);
     if (!text && attachmentIds.length === 0) return problem(400, "Порожнє повідомлення");

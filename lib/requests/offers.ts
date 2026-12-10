@@ -7,6 +7,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activeRequestStore, authFlowStore, composingStore, requestsStore, sessionStore } from "@/lib/auth/client";
+import { loadPermissions } from "@/lib/permissions/client";
+import { usePermission } from "@/lib/permissions/use-permission";
 import { startPolling } from "@/lib/realtime/client";
 import { createStore, useStore } from "@/lib/store";
 import type { OfferResponse, PublishedRequest, ResponseStatus } from "./types";
@@ -61,6 +63,9 @@ export const useOffers = (request: PublishedRequest | null) => {
   /** Що вже на екрані: нове порівнюємо з ним, щоб решта списку не рухалась. */
   const shownIds = useRef(new Set<string>());
   const requestId = request?.status === "open" ? request.id : null;
+  // Номер замовника потрібен, щоб бачити відгуки: поки сервер каже «ні», список не питаємо, а після підтвердження він відкривається сам.
+  const access = usePermission("request.responses.read");
+  const needsPhone = !access.loading && !access.allowed && access.reason === "phone_required";
 
   useEffect(() => {
     setShown(null);
@@ -68,13 +73,18 @@ export const useOffers = (request: PublishedRequest | null) => {
     setPending([]);
     setStatusError(null);
     offersMapStore.set({ requestId, responses: [] });
-    if (!requestId) return;
+    if (!requestId || needsPhone) return;
     let cancelled = false;
     let first = true;
     const load = async () => {
       try {
         const response = await fetch(`/api/requests/${encodeURIComponent(requestId)}/responses`, { cache: "no-store" });
         if (cancelled) return;
+        if (response.status === 409) {
+          // Права застаріли (номер ще не підтверджено): перечитуємо їх, а блок «Підтвердіть номер» з'явиться сам.
+          void loadPermissions();
+          return;
+        }
         if (!response.ok) {
           setFailed(true);
           return;
@@ -114,7 +124,7 @@ export const useOffers = (request: PublishedRequest | null) => {
       cancelled = true;
       stop();
     };
-  }, [requestId, attempt]);
+  }, [requestId, attempt, needsPhone]);
 
   const all = useMemo(() => [...(shown ?? []), ...pending], [shown, pending]);
   const { offers, declinedOffers } = useMemo(() => ({
@@ -160,7 +170,8 @@ export const useOffers = (request: PublishedRequest | null) => {
   };
 
   return {
-    loading: shown === null && Boolean(requestId) && !failed,
+    loading: shown === null && Boolean(requestId) && !failed && !needsPhone,
+    needsPhone: Boolean(requestId) && needsPhone,
     error: shown === null && failed,
     retry: () => setAttempt((value) => value + 1),
     offers,

@@ -5,6 +5,7 @@
 import { problem } from "@/lib/api/problem";
 import { getSessionUser } from "@/lib/server/auth";
 import { accessibleConversation, saveChatPhoto } from "@/lib/server/chat-repo";
+import { permissionGate } from "@/lib/server/permissions";
 import { rateLimited } from "@/lib/server/rate-limit";
 import { readBodyLimited } from "@/lib/server/read-body";
 import { failure } from "@/lib/server/route";
@@ -16,6 +17,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const access = await accessibleConversation((await params).id, user.id);
     if (!access) return problem(404, "Розмову не знайдено");
+    const refused = await permissionGate(user, "conversation.messages.send", access.role);
+    if (refused) return refused;
     const limited = await rateLimited("upload", user.id);
     if (limited) return limited;
     const bytes = await readBodyLimited(request, CHAT_PHOTO_MAX_BYTES * 2);

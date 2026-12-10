@@ -9,9 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { gsap } from "gsap";
 import { useTermsConsent } from "@/components/auth/use-terms-consent";
 import { useTurnstile } from "@/components/auth/use-turnstile";
-import { askPhone } from "@/lib/phone/client";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
-import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
 import { ApiError, addPublishedRequest, authFlowStore, publishRequest, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/requests/draft";
@@ -26,19 +24,6 @@ export namespace AuthPanelTypes {
 /** Повторний лист — не частіше разу на хвилину, як домовились у плані. */
 const RESEND_SECONDS = 60;
 const emptyCode = (length = 6) => Array.from({ length }, () => "");
-
-/**
- * Публікація після підтвердження телефона, коли вікно входу вже закрите. Не вдалось (номер не підтвердили чи сервер
- * відмовив): чернетка лишається в полі запиту, людина опублікує її сама.
- */
-const publishAfterPhone = async (draft: RequestDraft, finish: (request: PublishedRequest) => void) => {
-  if (!(await askPhone())) return;
-  try {
-    finish(await publishRequest(draft));
-  } catch {
-    // Чернетка не стерта: поле запиту покаже її знову.
-  }
-};
 
 export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) => {
   const flow = useStore(authFlowStore);
@@ -86,14 +71,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void) =
       finishPublish(await publishRequest(draft));
       authFlowStore.set(null);
     } catch (reason) {
-      if (reason instanceof ApiError && reason.code === PHONE_REQUIRED_CODE) {
-        // Шторка над шторкою заборонена (DESIGN.md, «Шари»): вхід закриваємо, чернетка лишається збереженою,
-        // і після підтвердження телефона запит публікується вже без вікна входу.
-        authFlowStore.set(null);
-        void publishAfterPhone(draft, finishPublish);
-        return;
-      }
-      // Так само з боргом: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
+      // Борг: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
       if (reason instanceof ApiError && reason.code === FEE_OVERDUE_CODE) {
         authFlowStore.set(null);
         return;
