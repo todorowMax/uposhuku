@@ -31,8 +31,8 @@ describe("offMapTags", () => {
 describe("coverageDetails", () => {
   it("пояснює поза картою й тегами, коли такі люди є", () => {
     const details = coverageDetails({ onMap: 2, hidden: 4, tags: 5 });
-    expect(details.onMapNote).toContain("розміщення на карті");
-    expect(details.offMapNote).toBe("Також на платформі зареєстровано ще 4 спеціалісти з опублікованим профілем, яких на карті немає.");
+    expect(details.onMapNote).toContain("вказали розміщення");
+    expect(details.offMapNote).toBe("На платформі є ще 4 спеціалісти з опублікованим профілем, але без розміщення на карті.");
     expect(details.tagsTitle).not.toBeNull();
   });
 

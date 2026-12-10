@@ -29,7 +29,7 @@
   align-items: center;
   width: fit-content;
   /* Праворуч місце під кружок, що стоїть поруч із рядком. */
-  max-width: calc(100% - 30px);
+  max-width: calc(100% - 36px);
   min-height: 28px;
   padding: 3px 11px;
   border: 1px solid var(--line);
@@ -121,16 +121,16 @@ button.filter-coverage-line:focus-visible {
   color: var(--ink-muted);
 }
 
-/* Кружок: закритий — 20px світлий зі стрілкою поруч із рядком (зазор 4px), відкритий — 28px темний із хрестиком у куті вікна. Зона дотику більша за
+/* Кружок: закритий — 28px (висота рядка) світлий зі стрілкою поруч із рядком (зазор 4px), відкритий — 28px темний із хрестиком у куті вікна. Зона дотику більша за
    кружок: невидимий відступ ::after. */
 .filter-coverage-toggle {
   position: absolute;
-  top: 3px;
-  right: -25px;
+  top: 0;
+  right: -32px;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--panel);
