@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { otherComposerLayer } from "@/components/composer/use-draft-link-import";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -42,6 +42,7 @@ const DraftCard = ({ value, current, stale, onAskDelete, onChoose }: DraftLibrar
   const facts = requestFacts({ ...draft, deadlineDate: deadlineDate && /^\d{4}-\d{2}-\d{2}$/.test(deadlineDate) ? deadlineDate : null }, new Date());
   if (value.remote) facts.push("Віддалено");
   const label = draft.text.trim().slice(0, 60) || "Без опису";
+  const blocked = value.pending || (current && stale);
   const unavailable = value.pending || value.draft.files.length > 0;
   return (
     <li className="draft-library-slide">
@@ -57,15 +58,13 @@ const DraftCard = ({ value, current, stale, onAskDelete, onChoose }: DraftLibrar
             ...(value.pending ? ["Публікується"] : []), ...(value.draft.files.length ? ["З файлами"] : [])].join(" · ")}
         </span>
       </Button>
-      <div className="draft-library-card-actions">
-        {value.pending || (current && stale) ? (
-          <span className="text-xs text-ink-muted">{value.pending ? "Дочекайтеся публікації" : "Спершу відновіть чернетку"}</span>
-        ) : (
-          <Button variant="link" aria-label={`Видалити чернетку: ${label}`} onClick={(event) => onAskDelete(value, event.currentTarget)}>
-            Видалити
-          </Button>
-        )}
-      </div>
+      {/* Корзина в куті картки: окрема кнопка поруч із карткою, не всередині неї. */}
+      <Button variant="icon" className="draft-library-trash" disabled={blocked}
+        aria-label={blocked ? (value.pending ? "Видалити чернетку неможливо: дочекайтеся публікації" : "Видалити чернетку неможливо: спершу відновіть чернетку") : `Видалити чернетку: ${label}`}
+        title={blocked ? (value.pending ? "Дочекайтеся публікації" : "Спершу відновіть чернетку") : "Видалити чернетку"}
+        onClick={(event) => onAskDelete(value, event.currentTarget)}>
+        <Trash2 aria-hidden className="size-4" />
+      </Button>
     </li>
   );
 };
