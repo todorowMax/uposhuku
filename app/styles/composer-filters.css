@@ -12,6 +12,9 @@
   max-width: 560px;
   height: 28px;
   margin-bottom: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
   pointer-events: none;
 }
 
@@ -22,14 +25,13 @@
 /* Рядок стоїть над полем і займає своє місце (висота 28px). Розкрите вікно лягає поверх поля вниз, тож усе під рядком
    не стрибає, поки вікно росте. */
 .filter-coverage {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: relative;
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   width: fit-content;
   /* Праворуч місце під кружок, що стоїть поруч із рядком. */
-  max-width: calc(100% - 36px);
+  max-width: calc(100% - 32px);
   min-height: 28px;
   padding: 3px 11px;
   border: 1px solid var(--line);
@@ -43,6 +45,9 @@
 }
 
 .filter-coverage[data-open="true"] {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   width: 100%;
   max-width: 100%;
@@ -124,9 +129,9 @@ button.filter-coverage-line:focus-visible {
 /* Кружок: закритий — 28px (висота рядка) світлий зі стрілкою поруч із рядком (зазор 4px), відкритий — 28px темний із хрестиком у куті вікна. Зона дотику більша за
    кружок: невидимий відступ ::after. */
 .filter-coverage-toggle {
-  position: absolute;
-  top: 0;
-  right: -32px;
+  position: relative;
+  flex: none;
+  pointer-events: auto;
   display: grid;
   place-items: center;
   width: 28px;
@@ -146,10 +151,10 @@ button.filter-coverage-line:focus-visible {
 }
 
 .filter-coverage-toggle[data-open="true"] {
+  position: absolute;
+  z-index: 1;
   top: 7px;
   right: 8px;
-  width: 28px;
-  height: 28px;
   border-color: var(--ocean);
   background: var(--ocean);
   color: #fff;
