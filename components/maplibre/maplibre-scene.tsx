@@ -43,7 +43,6 @@ import { cityFilter, filterTags, groupFilter, onlineFilter, tagMatches, useStore
 import { bottomEdgeAboveControls, placeMobileCard, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
 import { groupTitle } from "@/lib/map/short-card";
 import { whenStyleReady } from "@/lib/maplibre/style-ready";
-import { trackStatusLift } from "@/lib/maplibre/status-lift";
 import { isChromium } from "@/lib/ui/glass";
 import { filterPerformers } from "@/lib/map/groups";
 import { focusPerformerStore, hoveredOfferStore, offersMapStore, useActiveRequest } from "@/lib/requests/offers";
@@ -91,8 +90,6 @@ const CLUSTER_RATIO = 1.5;
 const PORTRAIT_RATIO = 4;
 const PORTRAIT_LOGICAL = PORTRAIT_SIZE / PORTRAIT_RATIO;
 const PEOPLE_FADE_MS = 480;
-/** На скільки полотно мапи починається вище за верх вікна (шар мапи, base.css; tokens.css). */
-const statusReserve = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--status-reserve")) || 0;
 const canvasFont = (weight: number, size: number) => `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
 
 // Довжина сегментів потрібна, щоб світлова точка рухалась уздовж контуру
@@ -574,8 +571,7 @@ export default function MapLibreScene() {
       style: buildMapStyle(window.location.origin),
       bounds: UKRAINE_BOUNDS,
       // На телефоні поле запиту вужче й нижче, а боків майже немає: країна має влізти ціла.
-      // Шар мапи в Safari на iOS починається вище за вікно (--status-reserve): верхній відступ рахуємо від верху вікна.
-      fitBoundsOptions: { padding: window.innerWidth < 640 ? { top: 135 + statusReserve(), bottom: 75, left: 6, right: 6 } : { top: 190 + statusReserve(), bottom: 60, left: 40, right: 40 } },
+      fitBoundsOptions: { padding: window.innerWidth < 640 ? { top: 135, bottom: 75, left: 6, right: 6 } : { top: 190, bottom: 60, left: 40, right: 40 } },
       pitch: TILT,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
@@ -605,8 +601,6 @@ export default function MapLibreScene() {
       return;
     }
     mapRef.current = map;
-    // При наближенні мапа заходить під статус-бар Safari 26: сторінка прокручується кодом.
-    const stopStatusLift = trackStatusLift(map);
     // Safari на ретині малює глобус у повному 2–3× і гальмує на зумі та перетягуванні.
     // Знижуємо щільність до 1.5: пікселів майже вдвічі менше, на око різниця невелика.
     if (!isChromium() && window.devicePixelRatio > SAFARI_MAX_PIXEL_RATIO) map.setPixelRatio(SAFARI_MAX_PIXEL_RATIO);
@@ -1433,7 +1427,6 @@ export default function MapLibreScene() {
       requestLensControlRef.current.hide(true);
       setClusterOpacityRef.current = () => {};
       setMapReady(false);
-      stopStatusLift();
       map.remove();
       mapRef.current = null;
     };

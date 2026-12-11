@@ -44,26 +44,12 @@ html:has(.map-page) {
   .map-layer::before {
     content: "";
     position: absolute;
-    /* Шар починається на --status-reserve вище за вікно: кромка стоїть біля верху вікна. */
-    inset: var(--status-reserve) 0 auto 0;
+    inset: 0 0 auto 0;
     height: calc(env(safe-area-inset-top) + var(--edge-fade));
     z-index: 1;
     background: linear-gradient(to bottom, var(--deep) env(safe-area-inset-top), transparent);
     pointer-events: none;
   }
-
-  /* Наближена мапа під статус-баром (lib/maplibre/status-lift.ts): сторінка прокручена кодом, статус-бар прозорий. Смужка
-     біля верху знову зафарбувала б його, а кромка лягла б темною смугою по мапі під годинником. */
-  html[data-status-lift] body:has(.map-page)::before,
-  html[data-status-lift] .map-layer::before {
-    display: none;
-  }
-}
-
-/* Поки сторінка прокручена на --page-lift, main зсунутий униз на стільки ж: поле запиту, кнопки й панелі стоять на місці.
-   Саме top, не transform: transform зробив би main блоком для fixed-нащадків. */
-.map-page {
-  top: var(--page-lift, 0px);
 }
 
 /* Шар мапи й заставка вищі за видиму область (lvh): нижня панель Safari прозора й лежить поверх мапи, а не поверх порожнього
@@ -74,10 +60,8 @@ html:has(.map-page) {
      (iPhone: екран 956, 100lvh 836, сторінка від 62 px, тож унизу лишалося ~58 px), safe-area-inset-bottom там 0. */
   --map-extra: calc(max(0px, 100lvh - 100dvh) + var(--under-lvh));
   position: absolute;
-  /* Вище за вікно на --status-reserve (лише Safari на iOS): ця частина полотна стає видимою під статус-баром, коли сторінка
-     прокручена (lib/maplibre/status-lift.ts). Шар стоїть на тому самому місці екрана в обох станах, мапа не стрибає. */
-  inset: calc(-1 * var(--status-reserve)) 0 auto 0;
-  height: calc(100lvh + var(--under-lvh) + var(--status-reserve));
+  inset: 0 0 auto 0;
+  height: calc(100lvh + var(--under-lvh));
 }
 
 /* Нижні елементи шару мапи піднімаємо на вихід за видиму область, щоб вони лишалися над панеллю браузера. */

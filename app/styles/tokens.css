@@ -12,9 +12,6 @@
   --edge-fade: 16px;
   /* На скільки шар мапи довший за 100lvh, щоб дійти до низу екрана під панеллю Safari 26 (виміряно ~58 px на iPhone). */
   --under-lvh: 64px;
-  /* Скільки шару мапи вище за верх вікна: під статус-баром, коли при наближенні сторінка прокручена (lib/maplibre/status-lift.ts).
-     Ненульовий лише в Safari на iOS, нижче; статус-бар iPhone до 62 px. */
-  --status-reserve: 0px;
   --ocean: #00364a;
   --tide: #427484;
   --wave: #6ba0b2;
@@ -106,13 +103,4 @@ html,
 body {
   background: var(--bg);
   color: var(--ink);
-}
-
-/* -webkit-touch-callout є лише в Safari на iOS (і WebKit-браузерах там). */
-@supports (-webkit-touch-callout: none) {
-  @media (pointer: coarse) {
-    :root {
-      --status-reserve: 72px;
-    }
-  }
 }
