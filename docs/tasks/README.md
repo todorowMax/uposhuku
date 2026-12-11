@@ -12,6 +12,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-11 | [Полосы Safari 26 над и под картой](2026-12-11-safari-map-edges.md) | in progress |
 | 2026-12-07 | [Точки профилей при выборе города](2026-12-07-city-profile-pins.md) | in progress |
 | 2026-12-06 | [Атрибуция заявки конкретному ответу Threads](2026-12-06-threads-reply-attribution.md) | partly done |
 | 2026-12-05 | [Тень карточки группы на карте](2026-12-05-group-carousel-shadow.md) | partly done |
