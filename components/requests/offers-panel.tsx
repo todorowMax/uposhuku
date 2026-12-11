@@ -455,6 +455,17 @@ function OfferCard({
             {offer.specialty} · {offer.cityName}
           </p>
         </div>
+        {status.kind !== "deal" && (
+          <Button
+            variant="icon"
+            onClick={onShortlist}
+            aria-pressed={favourite}
+            aria-label={`${favourite ? "В обраних, прибрати" : "В обрані"}: ${offer.name}`}
+            className={favourite ? "shrink-0 text-ink" : "shrink-0"}
+          >
+            <Star className={favourite ? "size-5 fill-current" : "size-5"} />
+          </Button>
+        )}
       </div>
 
       <p className="mt-3 flex items-baseline gap-2">
@@ -502,10 +513,6 @@ function OfferCard({
             <Button variant="quiet" onClick={onChat}>
               <MessageCircle className="size-4" />
               {status.kind === "chat" ? "Відкрити чат" : "Написати"}
-            </Button>
-            <Button variant="quiet" onClick={onShortlist} aria-pressed={favourite} aria-label={`${favourite ? "В обраних, прибрати" : "В обрані"}: ${offer.name}`}>
-              <Star className={favourite ? "size-4 fill-current" : "size-4"} />
-              <span className="sr-only sm:not-sr-only">{favourite ? "В обраних" : "В обрані"}</span>
             </Button>
           </>
         )}
