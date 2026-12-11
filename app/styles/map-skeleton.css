@@ -4,7 +4,8 @@
   поставила <html data-map-ready>.
 */
 .map-skeleton {
-  position: fixed;
+  /* Не fixed: фіксований елемент біля низу змушує Safari 26 зафарбувати свою нижню панель (base.css, «Низ»). */
+  position: absolute;
   inset: 0 0 auto 0;
   height: 100lvh;
   z-index: var(--z-map-overlay);

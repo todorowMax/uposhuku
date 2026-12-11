@@ -20,59 +20,39 @@ body:has(.map-page) {
   background: var(--deep);
 }
 
-/* Рамка космосу. Смуги браузера згори й знизу завжди темні, як космос: Safari 26 бере колір фіксованого елемента біля
-   краю (смужки нижче), Chrome на Android і PWA беруть theme-color (той самий --deep), десктоп — фон сторінки. Щоб наближена
-   світла мапа не обривалася об темну смугу, біля обох країв вона м'яко тоне в космос (.map-layer::before/::after). */
+/* Верх: смуга під статус-баром кольору космосу. Safari 26 не читає theme-color, а фарбує статус-бар кольором фіксованого
+   елемента біля верхнього краю (смужка нижче); Chrome на Android і PWA беруть theme-color (той самий --deep). Наближена
+   світла мапа під смугою м'яко тоне в космос вузькою кромкою (.map-layer::before).
+   Низ: біля нижнього краю немає жодного фіксованого елемента, тоді Safari 26 лишає свою нижню панель прозорою («скло»),
+   і крізь неї видно мапу, що тягнеться під панель (шар на висоту lvh). Будь-який fixed біля низу знову зафарбує панель. */
 @media (pointer: coarse) {
-  body:has(.map-page)::before,
-  body:has(.map-page)::after {
+  body:has(.map-page)::before {
     content: "";
     position: fixed;
-    inset-inline: 0;
+    inset: 0 0 auto 0;
+    height: max(env(safe-area-inset-top), 1px);
     z-index: var(--z-edge-tint);
     background: var(--deep);
     pointer-events: none;
   }
 
-  body:has(.map-page)::before {
-    top: 0;
-    height: max(env(safe-area-inset-top), 1px);
-  }
-
-  body:has(.map-page)::after {
-    bottom: 0;
-    height: 1px;
-  }
-
-  .map-layer::before,
-  .map-layer::after {
+  .map-layer::before {
     content: "";
     position: absolute;
-    inset-inline: 0;
-    z-index: 1;
-    pointer-events: none;
-  }
-
-  .map-layer::before {
-    top: 0;
+    inset: 0 0 auto 0;
     height: calc(env(safe-area-inset-top) + var(--edge-fade));
+    z-index: 1;
     background: linear-gradient(to bottom, var(--deep) env(safe-area-inset-top), transparent);
-  }
-
-  /* Під статус-баром і під панеллю браузера (lvh) суцільний космос, далі лише вузька кромка згасання. */
-  .map-layer::after {
-    bottom: 0;
-    height: calc(var(--map-extra) + var(--edge-fade));
-    background: linear-gradient(to top, var(--deep) var(--map-extra), transparent);
+    pointer-events: none;
   }
 }
 
-/* Шар мапи й заставка вищі за видиму область (lvh): панелі Safari напівпрозорі й лежать поверх мапи, а не поверх порожнього фону.
-   Кнопки, поле запиту й панелі лишаються в межах dvh. Шар position: fixed, без backdrop-filter на ньому (WebKit bug 319479).
-   Колір самих панелей Safari задають смужки біля країв (нижче), а не цей шар. */
+/* Шар мапи й заставка вищі за видиму область (lvh): нижня панель Safari прозора й лежить поверх мапи, а не поверх порожнього
+   фону. Кнопки, поле запиту й панелі лишаються в межах dvh. Шар position: absolute, не fixed (див. «Низ» вище), і без
+   backdrop-filter на ньому (WebKit bug 319479). */
 .map-layer {
   --map-extra: max(0px, calc(100lvh - 100dvh));
-  position: fixed;
+  position: absolute;
   inset: 0 0 auto 0;
   height: 100lvh;
 }
