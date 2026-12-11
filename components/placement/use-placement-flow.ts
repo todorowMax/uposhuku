@@ -10,7 +10,8 @@ import { ApiError } from "@/lib/auth/client";
 import { usePerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
 import { loadPlacementOverview, placementStore, startPlacementPayment } from "@/lib/placement/client";
-import { effectivePlacementTier, MAX_PAYMENT, MIN_PAYMENT, placementTopUp, SLIDER_MAX, TIER_FLOOR, tierFor, type PaidTier } from "@/lib/placement/pricing";
+import { bandAfter, bandRange, canPayTopUp, defaultBand, defaultTopUp, normalizeTopUp, type Band } from "@/lib/placement/amount";
+import { effectivePlacementTier, MAX_PAYMENT, minPaymentFor, placementTopUp, TIER_FLOOR, tierFor, type PaidTier } from "@/lib/placement/pricing";
 import type { PlacementOverview } from "@/lib/placement/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
@@ -22,10 +23,6 @@ export namespace PlacementFlowTypes {
 const validOfferVersion = (value: string | undefined) =>
   value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined;
 
-/** Плитки-діапазони: «Старт» тримає ціни 2–3, «Професійний» 4–5, «Топ» 6. */
-const BANDS = [2, 4, 6] as const;
-const NEXT_BAND: Record<number, PaidTier | undefined> = { 2: 4, 4: 6 };
-
 /** Рівень, якого сума досягає: доплата вище за ціну рівня дозволена, нижче за актуальну ціну ні. */
 const changedQuote = (tier: PaidTier | undefined, amount: number, fresh: PlacementOverview["placement"]) =>
   tier !== undefined && (tier <= fresh.tier || amount < placementTopUp(tier, fresh.total, fresh.prices));
@@ -36,8 +33,9 @@ export const usePlacementFlow = () => {
   const total = placement?.total ?? 0;
   const prices = placement?.prices ?? TIER_FLOOR;
   const current = placement?.tier ?? tierFor(total, prices);
-  const [selected, setSelected] = useState<PlacementTier>(6);
-  // null: сума дорівнює початку діапазону вибраної плитки; інакше людина задала її повзунком чи вводом.
+  // null: плитка за замовчуванням (своя для того, хто вже на карті); інакше людина вибрала її сама.
+  const [chosenBand, setChosenBand] = useState<Band | null>(null);
+  // Доплата (не «разом»): null — за замовчуванням для плитки; інакше задана полем, кнопками чи повзунком.
   const [customAmount, setCustomAmount] = useState<number | null>(null);
   const [step, setStep] = useState<PlacementFlowTypes.Step>("choose");
   const [error, setError] = useState<string | null>(null);
@@ -57,15 +55,17 @@ export const usePlacementFlow = () => {
 
   const others = useMemo(() => performers.filter((person) => !person.mine), [performers]);
   const needed = (tier: PlacementTier) => placementTopUp(tier, total, prices);
-  const next = NEXT_BAND[selected];
-  const range = { min: needed(selected), max: next ? needed(next) : SLIDER_MAX };
-  const amount = customAmount ?? range.min;
+  const selected: Band = chosenBand ?? defaultBand(current);
+  // Межі повзунка в сумі «разом сплачено»; доплата = значення повзунка мінус сплачене.
+  const range = bandRange(selected, total, prices);
+  const amount = customAmount ?? defaultTopUp(selected, { current, total, prices });
+  const minAmount = minPaymentFor(total);
   const grantedTier = placement?.grantedTier ?? null;
   const paidAfter = tierFor(total + amount, prices);
   const tierAfter = effectivePlacementTier(paidAfter, grantedTier);
   // Рівень для перевірки ціни на сервері: лише коли сума піднімає видимий рівень.
   const target = paidAfter > current ? (paidAfter as PaidTier) : undefined;
-  const canPay = amount >= MIN_PAYMENT && amount <= MAX_PAYMENT;
+  const canPay = canPayTopUp(amount, total);
 
   // Після повернення зі сторінки банку спершу перевіряємо, чи рахунок уже в обробці.
   useEffect(() => {
@@ -164,27 +164,28 @@ export const usePlacementFlow = () => {
 
   const select = (tier: PlacementTier) => {
     track(EVENTS.placementTierSelected, { tier, price: needed(tier) });
-    setSelected(tier);
+    setChosenBand(tier as Band);
     setCustomAmount(null);
   };
 
-  const clampAmount = (value: number) => Math.min(MAX_PAYMENT, Math.max(MIN_PAYMENT, Math.round(value)));
-  const setAmount = (value: number) => setCustomAmount(clampAmount(value));
+  // Поки людина друкує чи тягне повзунок: доплата одразу та, що на екрані (її й буде оплачено), без підрізання до мінімуму.
+  const setAmount = (value: number | null) => setCustomAmount(value === null ? null : Math.min(MAX_PAYMENT, Math.max(0, Math.round(value))));
 
-  // Після відпускання повзунка чи введення сума сама переходить у діапазон свого рівня: дотягнули до краю, і вибір на наступній плитці.
-  // Значення передаємо явно: стан після `setAmount` ще не оновився.
-  const commitAmount = (value?: number) => {
-    const raw = value ?? customAmount;
-    if (raw === null) return;
-    const chosen = clampAmount(raw);
-    const band = [...BANDS].reverse().find((tier) => needed(tier) <= chosen) ?? 2;
-    setSelected(band);
-    setCustomAmount(chosen === needed(band) ? null : chosen);
+  // Після відпускання повзунка, виходу з поля чи кнопки «−/+»: доплата не менша за мінімальну, а вибір переходить
+  // на плитку, у діапазон якої потрапляє сума «разом». Значення передаємо явно: стан після `setAmount` ще не оновився.
+  const commitAmount = (value: number | null) => {
+    const chosen = normalizeTopUp(value, total);
+    if (chosen === null) {
+      setCustomAmount(null);
+      return;
+    }
+    setChosenBand(bandAfter(chosen, { current, total, prices }));
+    setCustomAmount(chosen);
   };
 
   return {
     placement, overview, retryOverview, others, current, selected, select, step, setStep, error,
-    history, setHistory, canPay, range, setAmount, commitAmount, agreed, setAgreed, offerVersion, offerChanged, needed, amount, tierAfter, pay,
+    history, setHistory, canPay, range, minAmount, total, setAmount, commitAmount, agreed, setAgreed, offerVersion, offerChanged, needed, amount, tierAfter, pay,
   };
 };
 

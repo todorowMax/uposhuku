@@ -41,6 +41,9 @@ export namespace AccountMenuTypes {
 
 const icon = (Icon: typeof Bell) => createElement(Icon, { className: "size-4" });
 
+/** Пункт меню розміщення: хто вже на карті, той підвищує рівень, а не стає на карту вдруге. */
+const placementMenuLabel = (tier: number) => (tier >= 6 ? "Моє розміщення на карті" : tier >= 2 ? "Підвищити рівень на карті" : "Стати на карту");
+
 export const useAccountMenu = (): AccountMenuTypes.Item[] => {
   const requests = useStore(requestsStore);
   const profileState = useStore(profileStore);
@@ -67,7 +70,7 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
         feedCollapsedStore.set(false);
       },
     },
-    performer && { id: "placement", icon: icon(MapPinned), label: "Стати на карту", note: TIER_NAMES[placement?.tier ?? 1], run: () => placementOpenStore.set(true) },
+    performer && { id: "placement", icon: icon(MapPinned), label: placementMenuLabel(placement?.tier ?? 1), note: TIER_NAMES[placement?.tier ?? 1], run: () => placementOpenStore.set(true) },
     {
       id: "profile",
       icon: icon(UserRound),

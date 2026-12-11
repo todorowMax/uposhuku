@@ -5,8 +5,7 @@
 import { problem, readJson } from "@/lib/api/problem";
 import { LEGAL_VERSIONS } from "@/lib/legal/config";
 import { createInvoice, MonobankError } from "@/lib/monobank/client";
-import { MAX_PAYMENT, MIN_PAYMENT } from "@/lib/placement/tiers";
-import type { PaidTier } from "@/lib/placement/pricing";
+import { MAX_PAYMENT, MIN_PAYMENT, MIN_TOP_UP, minPaymentFor, type PaidTier } from "@/lib/placement/pricing";
 import { getSessionUser } from "@/lib/server/auth";
 import { legalGate } from "@/lib/server/legal-gate";
 import { readVar, siteUrl } from "@/lib/server/env";
@@ -31,8 +30,13 @@ export const POST = async (request: Request) => {
   if (legal) return legal;
   const body = await readJson(request);
   const amount = typeof body?.amount === "number" ? Math.round(body.amount) : NaN;
-  if (!Number.isFinite(amount) || amount < MIN_PAYMENT || amount > MAX_PAYMENT) {
-    return problem(400, "Сума не підходить", `Сума від ${MIN_PAYMENT} до ${MAX_PAYMENT} ₴.`);
+  if (!Number.isFinite(amount) || amount < MIN_TOP_UP || amount > MAX_PAYMENT) {
+    return problem(400, "Сума не підходить", `Сума від ${MIN_TOP_UP} до ${MAX_PAYMENT} ₴.`);
+  }
+  // Перша оплата ставить на карту й не менша за MIN_PAYMENT; доплата від MIN_TOP_UP. Клієнту не віримо, сплачене беремо з бази.
+  if (amount < MIN_PAYMENT) {
+    const min = minPaymentFor((await getPlacement(user.id)).total);
+    if (amount < min) return problem(400, "Сума не підходить", `Мінімальна оплата ${min} ₴.`);
   }
   const offerVersion = body?.offerVersion;
   if (

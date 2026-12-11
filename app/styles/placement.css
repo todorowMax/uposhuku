@@ -284,9 +284,77 @@
 }
 
 .place-amount-input {
-  width: 8.5rem;
+  width: 10rem;
+}
+
+.place-amount-min {
+  font-size: 12px;
   text-align: end;
+  color: var(--ink-muted);
+}
+
+/* Поле числа з кнопками «−» і «+» (components/ui/number-field.tsx): рамка й фокус як у .auth-input. */
+.ui-number-field {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding-inline-end: 4px;
+  border: 1px solid #a7bcc0;
+  border-radius: 14px;
+  background: #ffffff;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.ui-number-field:focus-within {
+  border-color: #427484;
+  box-shadow: 0 0 0 3px rgb(78 98 98 / 14%);
+}
+
+.ui-number-field-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
+  text-align: end;
+  color: var(--ink);
+  outline: none;
+}
+
+.ui-number-field-steps {
+  display: flex;
+  gap: 2px;
+}
+
+.ui-number-field-step {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--ink);
+  transition: background-color 150ms, color 150ms;
+}
+
+.ui-number-field-step:hover:not(:disabled) {
+  background: rgb(0 54 74 / 8%);
+}
+
+.ui-number-field-step:active:not(:disabled) {
+  background: rgb(0 54 74 / 14%);
+}
+
+.ui-number-field-step:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.ui-number-field-step:disabled {
+  cursor: default;
+  color: rgb(0 54 74 / 30%);
 }
 
 .place-amount-scale {

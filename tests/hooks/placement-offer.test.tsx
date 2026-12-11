@@ -100,10 +100,11 @@ describe("доплата за ручного мінімуму", () => {
     api.load.mockResolvedValue(initial);
     const result = await checkout();
     // Доплата в межах поточного діапазону дозволена, але рівня не піднімає: сервер не перевіряє котировку рівня.
+    // Своя плитка: доплату не нав'язуємо, поки людина її не вибере.
     act(() => result.current.select(4));
-    expect(result.current).toMatchObject({ canPay: true, amount: 700, tierAfter: 5 });
+    expect(result.current).toMatchObject({ canPay: false, amount: 0, tierAfter: 5 });
     act(() => result.current.setAmount(101));
-    expect(result.current.amount).toBe(101);
+    expect(result.current).toMatchObject({ canPay: true, amount: 101, tierAfter: 5 });
 
     act(() => result.current.select(6));
     expect(result.current).toMatchObject({ canPay: true, amount: 100_000, tierAfter: 5 });
@@ -130,7 +131,7 @@ describe("вільна сума в діапазоні плитки", () => {
     act(() => result.current.select(6));
     expect(result.current.range).toEqual({ min: 3000, max: 10_000 });
     act(() => result.current.setAmount(25_000));
-    act(() => result.current.commitAmount());
+    act(() => result.current.commitAmount(25_000));
     expect(result.current).toMatchObject({ amount: 25_000, selected: 6, canPay: true, tierAfter: 6 });
     act(() => result.current.setAmount(500_000));
     expect(result.current.amount).toBe(100_000);
@@ -142,20 +143,68 @@ describe("вільна сума в діапазоні плитки", () => {
     expect(result.current).toMatchObject({ amount: 100, tierAfter: 2, range: { min: 100, max: 700 } });
 
     act(() => result.current.setAmount(101));
-    act(() => result.current.commitAmount());
+    act(() => result.current.commitAmount(101));
     expect(result.current).toMatchObject({ amount: 101, selected: 2, tierAfter: 2 });
 
     act(() => result.current.setAmount(700));
-    act(() => result.current.commitAmount());
+    act(() => result.current.commitAmount(700));
     expect(result.current).toMatchObject({ amount: 700, selected: 4, tierAfter: 4, range: { min: 700, max: 3000 } });
 
     act(() => result.current.setAmount(150));
-    act(() => result.current.commitAmount());
+    act(() => result.current.commitAmount(150));
     expect(result.current).toMatchObject({ amount: 150, selected: 2 });
 
     act(() => result.current.setAgreed(true));
     api.pay.mockRejectedValue(new ApiError("Банк не відповів"));
     await act(() => result.current.pay());
     expect(api.pay).toHaveBeenCalledExactlyOnceWith(150, previous, 2);
+  });
+});
+
+describe("доплата того, хто вже на карті", () => {
+  const paid = () => {
+    const initial = overview(previous);
+    initial.placement = { ...initial.placement, total: 100, tier: 2, paidTier: 2 };
+    placementStore.set(initial.placement);
+    api.load.mockResolvedValue(initial);
+  };
+
+  it("відкривається на своїй плитці без нав'язаної доплати", async () => {
+    paid();
+    const result = await checkout();
+    expect(result.current).toMatchObject({ selected: 2, amount: 0, canPay: false, total: 100, minAmount: 100, tierAfter: 2 });
+    // Повзунок показує суму «разом»: від уже сплаченого до ціни наступної плитки.
+    expect(result.current.range).toEqual({ min: 100, max: 700 });
+  });
+
+  it("набрана в полі доплата одразу йде в оплату, навіть без виходу з поля", async () => {
+    paid();
+    const result = await checkout();
+    act(() => result.current.setAmount(104));
+    expect(result.current).toMatchObject({ amount: 104, canPay: true, selected: 2 });
+    act(() => result.current.setAgreed(true));
+    api.pay.mockRejectedValue(new ApiError("Банк не відповів"));
+    await act(() => result.current.pay());
+    expect(api.pay).toHaveBeenCalledExactlyOnceWith(104, previous, undefined);
+  });
+
+  it("доплата нижче мінімальної не платиться, а після виходу з поля стає мінімальною", async () => {
+    paid();
+    const result = await checkout();
+    act(() => result.current.setAmount(12));
+    expect(result.current).toMatchObject({ amount: 12, canPay: false });
+    act(() => result.current.commitAmount(12));
+    expect(result.current).toMatchObject({ amount: 100, canPay: true, selected: 2 });
+    act(() => result.current.commitAmount(null));
+    expect(result.current).toMatchObject({ amount: 0, canPay: false, selected: 2 });
+  });
+
+  it("доплата, що доводить разом до ціни «Професійного», переводить вибір на нього", async () => {
+    paid();
+    const result = await checkout();
+    act(() => result.current.commitAmount(600));
+    expect(result.current).toMatchObject({ amount: 600, selected: 4, tierAfter: 4 });
+    act(() => result.current.select(6));
+    expect(result.current.amount).toBe(2_900);
   });
 });
