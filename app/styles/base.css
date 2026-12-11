@@ -15,15 +15,14 @@ body:has(.map-page) {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  /* Поза вікном сторінки (статус-бар зверху, панель браузера знизу) видно лише цей фон: угорі космос, унизу колір суші,
-     тоді карта не здається обрізаною чорною смугою. Колір під градієнтом обов'язковий: Safari 26 фарбує свої панелі
-     background-color сторінки, а скорочене background без кольору робить його прозорим, і панелі ставали білими. */
-  background: linear-gradient(to bottom, var(--deep) 50%, var(--map-land) 50%) var(--deep);
+  /* Поза вікном сторінки видно лише цей фон, і Safari 26 фарбує ним свої панелі (theme-color він не читає). Лише колір,
+     без градієнта: скорочене background з градієнтом без кольору робило фон прозорим, і панелі ставали білими. */
+  background: var(--deep);
 }
 
-/* Смуги Safari під статус-баром і під панеллю браузера. Safari 26 не читає theme-color, а бере колір фіксованого елемента
-   біля краю, тож біля обох країв стоять смужки. Їхній колір іде за мапою (lib/maplibre/edge-tint.ts): космос біля краю
-   дає темний, наближена мапа біля краю дає колір суші, тоді смуга продовжує те, що під нею. Лише сенсорні екрани. */
+/* Рамка космосу. Смуги браузера згори й знизу завжди темні, як космос: Safari 26 бере колір фіксованого елемента біля
+   краю (смужки нижче), Chrome на Android і PWA беруть theme-color (той самий --deep), десктоп — фон сторінки. Щоб наближена
+   світла мапа не обривалася об темну смугу, біля обох країв вона м'яко тоне в космос (.map-layer::before/::after). */
 @media (pointer: coarse) {
   body:has(.map-page)::before,
   body:has(.map-page)::after {
@@ -31,28 +30,40 @@ body:has(.map-page) {
     position: fixed;
     inset-inline: 0;
     z-index: var(--z-edge-tint);
+    background: var(--deep);
     pointer-events: none;
-    transition: background-color var(--dur-enter) var(--ease-move);
   }
 
   body:has(.map-page)::before {
     top: 0;
     height: max(env(safe-area-inset-top), 1px);
-    background-color: var(--deep);
   }
 
   body:has(.map-page)::after {
     bottom: 0;
     height: 1px;
-    background-color: var(--map-land);
   }
 
-  html[data-edge-top="map"] body:has(.map-page)::before {
-    background-color: var(--map-land);
+  .map-layer::before,
+  .map-layer::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    z-index: 1;
+    pointer-events: none;
   }
 
-  html[data-edge-bottom="space"] body:has(.map-page)::after {
-    background-color: var(--deep);
+  .map-layer::before {
+    top: 0;
+    height: calc(env(safe-area-inset-top) + var(--edge-fade));
+    background: linear-gradient(to bottom, var(--deep) calc(env(safe-area-inset-top) * 0.6), transparent);
+  }
+
+  /* Нижній край шару лежить під панеллю браузера (lvh), тож згасання починається над нею. */
+  .map-layer::after {
+    bottom: 0;
+    height: calc(var(--map-extra) + env(safe-area-inset-bottom) + var(--edge-fade));
+    background: linear-gradient(to top, var(--deep) var(--map-extra), transparent);
   }
 }
 
