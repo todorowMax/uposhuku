@@ -16,14 +16,49 @@ body:has(.map-page) {
   overflow: hidden;
   overscroll-behavior: none;
   /* Поза вікном сторінки (статус-бар зверху, панель браузера знизу) видно лише цей фон: угорі космос, унизу колір суші,
-     тоді карта не здається обрізаною чорною смугою. */
-  background: linear-gradient(to bottom, var(--deep) 50%, var(--map-land) 50%);
+     тоді карта не здається обрізаною чорною смугою. Колір під градієнтом обов'язковий: Safari 26 фарбує свої панелі
+     background-color сторінки, а скорочене background без кольору робить його прозорим, і панелі ставали білими. */
+  background: linear-gradient(to bottom, var(--deep) 50%, var(--map-land) 50%) var(--deep);
+}
+
+/* Смуги Safari під статус-баром і під панеллю браузера. Safari 26 не читає theme-color, а бере колір фіксованого елемента
+   біля краю, тож біля обох країв стоять смужки. Їхній колір іде за мапою (lib/maplibre/edge-tint.ts): космос біля краю
+   дає темний, наближена мапа біля краю дає колір суші, тоді смуга продовжує те, що під нею. Лише сенсорні екрани. */
+@media (pointer: coarse) {
+  body:has(.map-page)::before,
+  body:has(.map-page)::after {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    z-index: var(--z-edge-tint);
+    pointer-events: none;
+    transition: background-color var(--dur-enter) var(--ease-move);
+  }
+
+  body:has(.map-page)::before {
+    top: 0;
+    height: max(env(safe-area-inset-top), 1px);
+    background-color: var(--deep);
+  }
+
+  body:has(.map-page)::after {
+    bottom: 0;
+    height: 1px;
+    background-color: var(--map-land);
+  }
+
+  html[data-edge-top="map"] body:has(.map-page)::before {
+    background-color: var(--map-land);
+  }
+
+  html[data-edge-bottom="space"] body:has(.map-page)::after {
+    background-color: var(--deep);
+  }
 }
 
 /* Шар мапи й заставка вищі за видиму область (lvh): панелі Safari напівпрозорі й лежать поверх мапи, а не поверх порожнього фону.
-   Кнопки, поле запиту й панелі лишаються в межах dvh. */
-/* Шар мапи position: fixed на всю велику висоту: Safari 26 тонує верхню й нижню панелі кольором фіксованого елемента біля краю
-   (WebKit bug 301756), тож під панелями тепер колір цього шару (--bg), а не білий. Без backdrop-filter на ньому (bug 319479). */
+   Кнопки, поле запиту й панелі лишаються в межах dvh. Шар position: fixed, без backdrop-filter на ньому (WebKit bug 319479).
+   Колір самих панелей Safari задають смужки біля країв (нижче), а не цей шар. */
 .map-layer {
   --map-extra: max(0px, calc(100lvh - 100dvh));
   position: fixed;

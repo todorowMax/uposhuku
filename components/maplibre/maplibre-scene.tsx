@@ -43,6 +43,7 @@ import { cityFilter, filterTags, groupFilter, onlineFilter, tagMatches, useStore
 import { bottomEdgeAboveControls, placeMobileCard, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
 import { groupTitle } from "@/lib/map/short-card";
 import { whenStyleReady } from "@/lib/maplibre/style-ready";
+import { trackEdgeTint } from "@/lib/maplibre/edge-tint";
 import { isChromium } from "@/lib/ui/glass";
 import { filterPerformers } from "@/lib/map/groups";
 import { focusPerformerStore, hoveredOfferStore, offersMapStore, useActiveRequest } from "@/lib/requests/offers";
@@ -601,6 +602,8 @@ export default function MapLibreScene() {
       return;
     }
     mapRef.current = map;
+    // Колір смуг Safari під статус-баром і під панеллю: космос чи мапа біля краю.
+    const stopEdgeTint = trackEdgeTint(map);
     // Safari на ретині малює глобус у повному 2–3× і гальмує на зумі та перетягуванні.
     // Знижуємо щільність до 1.5: пікселів майже вдвічі менше, на око різниця невелика.
     if (!isChromium() && window.devicePixelRatio > SAFARI_MAX_PIXEL_RATIO) map.setPixelRatio(SAFARI_MAX_PIXEL_RATIO);
@@ -1427,6 +1430,7 @@ export default function MapLibreScene() {
       requestLensControlRef.current.hide(true);
       setClusterOpacityRef.current = () => {};
       setMapReady(false);
+      stopEdgeTint();
       map.remove();
       mapRef.current = null;
     };
