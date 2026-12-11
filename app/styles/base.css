@@ -56,13 +56,13 @@ body:has(.map-page) {
   .map-layer::before {
     top: 0;
     height: calc(env(safe-area-inset-top) + var(--edge-fade));
-    background: linear-gradient(to bottom, var(--deep) calc(env(safe-area-inset-top) * 0.6), transparent);
+    background: linear-gradient(to bottom, var(--deep) env(safe-area-inset-top), transparent);
   }
 
-  /* Нижній край шару лежить під панеллю браузера (lvh), тож згасання починається над нею. */
+  /* Під статус-баром і під панеллю браузера (lvh) суцільний космос, далі лише вузька кромка згасання. */
   .map-layer::after {
     bottom: 0;
-    height: calc(var(--map-extra) + env(safe-area-inset-bottom) + var(--edge-fade));
+    height: calc(var(--map-extra) + var(--edge-fade));
     background: linear-gradient(to top, var(--deep) var(--map-extra), transparent);
   }
 }
