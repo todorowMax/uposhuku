@@ -218,6 +218,23 @@ html[data-glass] .offers-panel {
   box-shadow: inset 0 0 0 1px rgb(66 116 132 / 34%), 0 6px 20px -8px rgb(0 54 74 / 20%);
 }
 
+/* Блок «Підтвердіть номер» лежить поверх розмитих карток по центру панелі. */
+.offers-locked {
+  position: relative;
+  display: grid;
+  min-height: 220px;
+}
+
+.offers-locked > * {
+  grid-area: 1 / 1;
+}
+
+.offers-locked .offers-locked-cta {
+  align-self: center;
+  justify-items: center;
+  text-align: center;
+}
+
 /* Заглушки відгуків без номера: порожні смуги під розмиттям, живих даних у розмітці немає. */
 .offers-ghosts {
   padding-bottom: 0;

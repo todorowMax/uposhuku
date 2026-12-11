@@ -34,6 +34,7 @@ export const OffersLocked = ({ count }: OffersLockedTypes.Props) => {
       <PhoneNeeded
         title={count > 0 ? "Підтвердіть номер, щоб побачити відгуки" : "Підтвердіть номер, щоб бачити відгуки, коли вони з’являться"}
         action="request.responses.read"
+        className="offers-locked-cta"
       />
     </div>
   );
