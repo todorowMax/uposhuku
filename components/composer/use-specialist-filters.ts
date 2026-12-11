@@ -31,7 +31,8 @@ export const pickTag = (id: string) => {
   return true;
 };
 
-export const useSpecialistFilters = () => {
+/** `prune: false` — для читача, який лише показує числа: чистку вибраних груп робить один екземпляр, інакше вони б знімали групу двічі. */
+export const useSpecialistFilters = ({ prune = true }: { prune?: boolean } = {}) => {
   const selectedGroups = useStore(groupFilter);
   const cities = useStore(cityFilter);
   const online = useStore(onlineFilter);
@@ -48,9 +49,10 @@ export const useSpecialistFilters = () => {
 
   // Під новий запит вибраних груп може не лишитися: такі знімаємо, а не показуємо порожню карту.
   useEffect(() => {
+    if (!prune) return;
     const gone = selectedGroups.filter((id) => !groups.some((item) => item.id === id));
     for (const id of gone) toggleIn(groupFilter, id);
-  }, [groups, selectedGroups]);
+  }, [groups, selectedGroups, prune]);
 
   /** Скільки фільтрів з панелі ввімкнено: число на кнопці «Фільтри». */
   const active = selectedGroups.length + cities.length + pickedTags.length + Number(online);

@@ -7,8 +7,10 @@
 // лишиться запасним.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { problemError } from "@/lib/auth/client";
+import { ApiError, problemError } from "@/lib/auth/client";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
+import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
+import { withPhoneGate } from "@/lib/phone/client";
 import { notifyTyping, startPolling, useTyping } from "@/lib/realtime/client";
 import { createStore } from "@/lib/store";
 import { encodeCursor } from "./cursor";
@@ -21,7 +23,7 @@ const POLL_MS = 3500;
 const refusalOf = async (response: Response): Promise<Error> => {
   if (response.status !== 409) return new Error(String(response.status));
   const data = (await response.json().catch(() => null)) as { detail?: string; code?: string } | null;
-  return data?.code === FEE_OVERDUE_CODE ? problemError(data) : new Error(String(response.status));
+  return data?.code === FEE_OVERDUE_CODE || data?.code === PHONE_REQUIRED_CODE ? problemError(data) : new Error(String(response.status));
 };
 
 const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
@@ -90,6 +92,8 @@ export const toLines = (messages: ChatMessageDto[], myRole: "customer" | "perfor
 export const useRemoteChat = (performerId: string, enabled: boolean, seed?: ChatLine, existing?: { id: string; role: "customer" | "performer" }) => {
   const [lines, setLines] = useState<ChatLine[]>(seed ? [seed] : []);
   const [error, setError] = useState(false);
+  /** Замовник без номера: сервер не віддає розмову, показуємо запит номера замість «немає зв'язку». */
+  const [needsPhone, setNeedsPhone] = useState(false);
   /** Перше завантаження відбулось (успішно чи ні): до цього показуємо індикатор, а не порожню стрічку. */
   const [loaded, setLoaded] = useState(Boolean(seed));
   const [conversationId, setConversationId] = useState<string | null>(existing?.id ?? null);
@@ -140,9 +144,16 @@ export const useRemoteChat = (performerId: string, enabled: boolean, seed?: Chat
           if (!cancelled) setConversationId(conversationRef.current);
         }
         await pull();
-        if (!cancelled) setError(false);
-      } catch {
-        if (!cancelled) setError(true);
+        if (!cancelled) {
+          setError(false);
+          setNeedsPhone(false);
+        }
+      } catch (failure) {
+        const phone = failure instanceof ApiError && failure.code === PHONE_REQUIRED_CODE;
+        if (!cancelled) {
+          setNeedsPhone(phone);
+          setError(!phone);
+        }
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -160,10 +171,11 @@ export const useRemoteChat = (performerId: string, enabled: boolean, seed?: Chat
     async (text: string, attachmentIds: string[] = []): Promise<SendResult> => {
       try {
         if (!conversationRef.current) {
-          conversationRef.current = await openConversation(performerId);
+          conversationRef.current = await withPhoneGate(() => openConversation(performerId), "conversation.create");
           setConversationId(conversationRef.current);
         }
-        const message = await postMessage(conversationRef.current, text, attachmentIds);
+        const id = conversationRef.current;
+        const message = await withPhoneGate(() => postMessage(id, text, attachmentIds), "conversation.messages.send");
         // Мітку `since` не рухаємо: чуже повідомлення з меншим часом, яке ще не забрали, інакше загубилось би.
         // Своє повернеться з наступним опитуванням, а merge відсікає дубль за id.
         merge(toLines([message], roleRef.current));
@@ -203,5 +215,5 @@ export const useRemoteChat = (performerId: string, enabled: boolean, seed?: Chat
   /** Вызывать при наборі в полі: друга сторона побачить «друкує…». */
   const onType = useCallback(() => notifyTyping(conversationRef.current), []);
 
-  return { lines, send, error, typing, onType, conversationId, loaded, hasMore, earlier, loadEarlier };
+  return { lines, send, error, needsPhone, typing, onType, conversationId, loaded, hasMore, earlier, loadEarlier };
 };

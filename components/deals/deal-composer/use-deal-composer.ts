@@ -99,6 +99,7 @@ export const useDealComposer = (response: OfferResponse, onDone: (deal: Deal) =>
           ...(criteria.trim() ? { criteria: criteria.trim() } : {}),
         }),
         ),
+        "deal.propose",
       );
       onDone(deal);
     } catch (reason) {

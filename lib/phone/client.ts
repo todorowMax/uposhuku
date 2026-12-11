@@ -9,8 +9,11 @@
 import { useEffect } from "react";
 import { ApiError } from "@/lib/auth/client";
 import { callApi } from "@/lib/deals/client";
+import { loadPermissions, reloadAfterRefusal } from "@/lib/permissions/client";
+import type { PermissionTypes } from "@/lib/permissions/types";
 import { onRealtime } from "@/lib/realtime/client";
 import { createStore, useStore } from "@/lib/store";
+import { EVENTS, track } from "@/lib/telemetry/track";
 import { PHONE_REQUIRED_CODE } from "./codes";
 
 export namespace PhoneTypes {
@@ -46,13 +49,19 @@ export const forgetPhone = () => {
 
 let waiting: Promise<boolean> | null = null;
 
-/** Відкриває шторку й чекає: true, коли номер підтверджено, false, коли шторку закрили без цього. Виклики поспіль чекають одну відповідь. */
-export const askPhone = (): Promise<boolean> => {
+/**
+ * Відкриває шторку й чекає: true, коли номер підтверджено, false, коли шторку закрили без цього. Виклики поспіль чекають одну
+ * відповідь. `action` це дія, через яку просять номер: іде в подію аналітики `phone_requested`. Номер підтверджено: знімок прав
+ * перечитується, і списки, що чекали на номер, відкриваються самі.
+ */
+export const askPhone = (action?: PermissionTypes.Action): Promise<boolean> => {
+  if (!waiting) track(EVENTS.phoneRequested, { action: action ?? "menu", reason: PHONE_REQUIRED_CODE });
   waiting ??= new Promise<boolean>((resolve) => {
     phoneSheetStore.set({
       settle: (verified) => {
         phoneSheetStore.set(null);
         waiting = null;
+        if (verified) void loadPermissions();
         resolve(verified);
       },
     });
@@ -63,12 +72,13 @@ export const askPhone = (): Promise<boolean> => {
 /** Відкриває шторку з меню акаунта: повертати нічого не треба. */
 export const openPhoneSheet = () => void askPhone();
 
-/** Виконує дію; відмова `phone_required` відкриває шторку й після підтвердження повторює дію один раз. */
-export const withPhoneGate = async <T,>(action: () => Promise<T>): Promise<T> => {
+/** Виконує дію; відмова `phone_required` відкриває шторку й після підтвердження повторює дію один раз. `permission` іде в аналітику. */
+export const withPhoneGate = async <T,>(action: () => Promise<T>, permission?: PermissionTypes.Action): Promise<T> => {
   try {
     return await action();
   } catch (error) {
-    if (error instanceof ApiError && error.code === PHONE_REQUIRED_CODE && (await askPhone())) return action();
+    reloadAfterRefusal(error);
+    if (error instanceof ApiError && error.code === PHONE_REQUIRED_CODE && (await askPhone(permission))) return action();
     throw error;
   }
 };

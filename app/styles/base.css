@@ -13,8 +13,73 @@ select {
 html:has(.map-page),
 body:has(.map-page) {
   height: 100%;
-  overflow: hidden;
   overscroll-behavior: none;
+  /* Поза вікном сторінки видно лише цей фон, і Safari 26 фарбує ним свої панелі (theme-color він не читає). Лише колір,
+     без градієнта: скорочене background з градієнтом без кольору робило фон прозорим, і панелі ставали білими. */
+  background: var(--deep);
+}
+
+/* Прокрутку забороняє html (його overflow переходить на вікно). body не обрізає: шар мапи на висоту lvh мусить бути
+   намальований і під нижньою панеллю Safari, інакше крізь її «скло» видно лише темний фон сторінки. */
+html:has(.map-page) {
+  overflow: hidden;
+}
+
+/* Верх: смуга під статус-баром кольору космосу. Safari 26 не читає theme-color, а фарбує статус-бар кольором фіксованого
+   елемента біля верхнього краю (смужка нижче); Chrome на Android і PWA беруть theme-color (той самий --deep). Наближена
+   світла мапа під смугою м'яко тоне в космос вузькою кромкою (.map-layer::before).
+   Низ: біля нижнього краю немає жодного фіксованого елемента, тоді Safari 26 лишає свою нижню панель прозорою («скло»),
+   і крізь неї видно мапу, що тягнеться під панель (шар на висоту lvh). Будь-який fixed біля низу знову зафарбує панель. */
+@media (pointer: coarse) {
+  body:has(.map-page)::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: max(env(safe-area-inset-top), 1px);
+    z-index: var(--z-edge-tint);
+    background: var(--deep);
+    pointer-events: none;
+  }
+
+  .map-layer::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: calc(env(safe-area-inset-top) + var(--edge-fade));
+    z-index: 1;
+    background: linear-gradient(to bottom, var(--deep) env(safe-area-inset-top), transparent);
+    pointer-events: none;
+  }
+}
+
+/* Шар мапи й заставка вищі за видиму область (lvh): нижня панель Safari прозора й лежить поверх мапи, а не поверх порожнього
+   фону. Кнопки, поле запиту й панелі лишаються в межах dvh. Шар position: absolute, не fixed (див. «Низ» вище), і без
+   backdrop-filter на ньому (WebKit bug 319479). */
+.map-layer {
+  /* Скільки шару під панеллю Safari: різниця lvh і dvh плюс --under-lvh. Safari 26 малює сторінку й нижче 100lvh
+     (iPhone: екран 956, 100lvh 836, сторінка від 62 px, тож унизу лишалося ~58 px), safe-area-inset-bottom там 0. */
+  --map-extra: calc(max(0px, 100lvh - 100dvh) + var(--under-lvh));
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: calc(100lvh + var(--under-lvh));
+}
+
+/* Нижні елементи шару мапи піднімаємо на вихід за видиму область, щоб вони лишалися над панеллю браузера. */
+.map-layer .maplibregl-ctrl-bottom-left,
+.map-layer .maplibregl-ctrl-bottom-right {
+  bottom: var(--map-extra);
+}
+
+.map-detail-hint {
+  bottom: calc(132px + var(--map-extra, 0px));
+  z-index: var(--z-controls);
+  transition: opacity 300ms, translate 300ms;
+}
+
+@media (min-width: 640px) {
+  .map-detail-hint {
+    bottom: calc(124px + var(--map-extra, 0px));
+  }
 }
 
 .glass-panel {

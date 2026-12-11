@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { sessionStore } from "@/lib/auth/client";
 import { placementOpenStore } from "@/lib/placement/client";
 import { useStore } from "@/lib/store";
+import { useExitMount } from "@/lib/ui/use-exit-mount";
 import { usePlacementReturn } from "./use-placement-return";
 
 // Саму панель (вибір рівня, оплата, результат) вантажимо, коли вона відкривається.
@@ -20,6 +21,7 @@ export const PlacementPanel = () => {
   useEffect(() => {
     if (!open && returnState) dismiss();
   }, [open, returnState, dismiss]);
-  if (!open || session.status !== "user") return null;
+  const screen = useExitMount(open && session.status === "user");
+  if (!screen.shown) return null;
   return <PlacementScreen returnState={returnState} invoice={invoice} check={check} dismiss={dismiss} />;
 };

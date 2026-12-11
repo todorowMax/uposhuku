@@ -335,7 +335,8 @@
 /* Toast (components/ui/toast.tsx): нижче за чат, діалоги, екрани й шторки. */
 .ui-toast {
   position: fixed;
-  left: 16px;
+  inset-inline: 0;
+  margin-inline: auto;
   bottom: 16px;
   z-index: var(--z-controls);
   display: grid;
@@ -386,7 +387,7 @@
 
 @media (max-width: 639px) {
   .ui-toast {
-    right: 16px;
+    inset-inline: 16px;
     width: auto;
   }
 }

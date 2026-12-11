@@ -10,12 +10,10 @@ import { gsap } from "gsap";
 import type { AuthPanelScreenTypes } from "./auth-panel";
 import { useTermsConsent } from "@/components/auth/use-terms-consent";
 import { useTurnstile } from "@/components/auth/use-turnstile";
-import { askPhone } from "@/lib/phone/client";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
-import { PHONE_REQUIRED_CODE } from "@/lib/phone/codes";
 import { ApiError, addPublishedRequest, authFlowStore, publishRequest, requestsStore, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
-import { clearDraft, loadDraft, sameDraftRevision, type StoredDraft } from "@/lib/requests/draft";
+import { clearDraft, loadDraft, sameDraftRevision } from "@/lib/requests/draft";
 import { finishDraftAttempt, publishDraftAttempt } from "@/lib/requests/draft-lifecycle";
 import type { PublishedRequest } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
@@ -29,22 +27,6 @@ export namespace AuthPanelTypes {
 /** Повторний лист — не частіше разу на хвилину, як домовились у плані. */
 const RESEND_SECONDS = 60;
 const emptyCode = (length = 6) => Array.from({ length }, () => "");
-
-/**
- * Публікація після підтвердження телефона, коли вікно входу вже закрите. Не вдалось (номер не підтвердили чи сервер
- * відмовив): чернетка лишається в полі запиту, людина опублікує її сама.
- */
-const publishAfterPhone = async (saved: StoredDraft, finish: (request: PublishedRequest) => void) => {
-  const attemptId = saved.attemptId ?? null;
-  if (!(await askPhone())) { finishDraftAttempt("cancelled", attemptId); return; }
-  try {
-    if (!sameDraftRevision(saved, loadDraft())) return;
-    finish(await publishDraftAttempt(saved.draft, attemptId, publishRequest));
-  } catch {
-    finishDraftAttempt("failed", attemptId);
-    // Чернетка не стерта: поле запиту покаже її знову.
-  }
-};
 
 export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, intent?: AuthPanelScreenTypes.Intent) => {
   const activeFlow = useStore(authFlowStore);
@@ -109,14 +91,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
         if (authFlowStore.get() === flow) authFlowStore.set(null);
         return;
       }
-      if (reason instanceof ApiError && reason.code === PHONE_REQUIRED_CODE) {
-        // Шторка над шторкою заборонена (DESIGN.md, «Шари»): вхід закриваємо, чернетка лишається збереженою,
-        // і після підтвердження телефона запит публікується вже без вікна входу.
-        authFlowStore.set(null);
-        void publishAfterPhone(savedDraft, finishPublish);
-        return;
-      }
-      // Так само з боргом: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
+      // Борг: шторку оплати вже відкрив розбір помилки, чернетка лишається в полі запиту.
       if (reason instanceof ApiError && reason.code === FEE_OVERDUE_CODE) {
         finishDraftAttempt("failed", attemptId);
         authFlowStore.set(null);

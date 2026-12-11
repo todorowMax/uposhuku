@@ -1,0 +1,49 @@
+# Источники, снимки и границы reuse
+
+Срез 05.12.2026. **26 репозиториев клонированы**, исходники читались статически. Это весь GitHub-shortlist предыдущего исследования плюс выборка движков и сборщиков; не весь рынок. Для closed-source продуктов см. [шесть карточек](tools/hosted-index.md).
+
+Reference-копии: `/Users/maxtodorov/Files/research/marketing-studio/repos`. Манифесты `clone-manifest.json`, `collection-manifest.json` и `gap-manifest.json` лежат рядом. Они не входят в продукт и не являются установленными зависимостями.
+
+| Репозиторий / карточка | Зафиксированный SHA | Лицензия корня | Текст лицензии |
+|---|---|---|---|
+| [gitroomhq/postiz-app](tools/postiz.md) | [`b4b7d80fe2d9bcb72fc6465af070c084d038ec96`](https://github.com/gitroomhq/postiz-app/tree/b4b7d80fe2d9bcb72fc6465af070c084d038ec96) | AGPL-3.0 | [LICENSE](https://github.com/gitroomhq/postiz-app/blob/b4b7d80fe2d9bcb72fc6465af070c084d038ec96/LICENSE) |
+| [inovector/mixpost](tools/mixpost.md) | [`df57648b866310446703f5294350552b62735df5`](https://github.com/inovector/mixpost/tree/df57648b866310446703f5294350552b62735df5) | MIT (Lite) | [LICENSE](https://github.com/inovector/mixpost/blob/df57648b866310446703f5294350552b62735df5/LICENSE.md) |
+| [exileum/meta-mcp](tools/exileum-meta-mcp.md) | [`3187267f98643bb205f5013c71b849e722fd8814`](https://github.com/exileum/meta-mcp/tree/3187267f98643bb205f5013c71b849e722fd8814) | MIT | [LICENSE](https://github.com/exileum/meta-mcp/blob/3187267f98643bb205f5013c71b849e722fd8814/LICENSE) |
+| [andreaselmi/threads-mcp](tools/andreaselmi-threads-mcp.md) | [`322f4e6c3ed111e2095a686bb3b9ce04546d89f4`](https://github.com/andreaselmi/threads-mcp/tree/322f4e6c3ed111e2095a686bb3b9ce04546d89f4) | MIT | [LICENSE](https://github.com/andreaselmi/threads-mcp/blob/322f4e6c3ed111e2095a686bb3b9ce04546d89f4/LICENSE) |
+| [pawlek/threads-plugin](tools/pawlek-threads-plugin.md) | [`d04f83c387dbe5a8355fa939ff2c0a2f39e41685`](https://github.com/pawlek/threads-plugin/tree/d04f83c387dbe5a8355fa939ff2c0a2f39e41685) | LICENSE не найден | не найден |
+| [postoncehq/threads-mcp](tools/postoncehq-threads-mcp.md) | [`bca795018fda832c5faaeccaecbee20975edf8f1`](https://github.com/postoncehq/threads-mcp/tree/bca795018fda832c5faaeccaecbee20975edf8f1) | MIT | [LICENSE](https://github.com/postoncehq/threads-mcp/blob/bca795018fda832c5faaeccaecbee20975edf8f1/LICENSE) |
+| [bintangtimurlangit/threads-mcp](tools/bintangtimurlangit-threads-mcp.md) | [`2d22286ef94a31e699c0a7477f450f4fe48009c7`](https://github.com/bintangtimurlangit/threads-mcp/tree/2d22286ef94a31e699c0a7477f450f4fe48009c7) | MIT | [LICENSE](https://github.com/bintangtimurlangit/threads-mcp/blob/2d22286ef94a31e699c0a7477f450f4fe48009c7/LICENSE) |
+| [SvetimFM/threads-mcp-server](tools/svetimfm-threads-mcp-server.md) | [`1cf4d9ae94d6cae04fd22b8db081d3fca77298ac`](https://github.com/SvetimFM/threads-mcp-server/tree/1cf4d9ae94d6cae04fd22b8db081d3fca77298ac) | MIT | [LICENSE](https://github.com/SvetimFM/threads-mcp-server/blob/1cf4d9ae94d6cae04fd22b8db081d3fca77298ac/LICENSE) |
+| [quinnjr/threads-mcp](tools/quinnjr-threads-mcp.md) | [`d72ef08bf8a64ff20cc293a9e68c509c6af0186b`](https://github.com/quinnjr/threads-mcp/tree/d72ef08bf8a64ff20cc293a9e68c509c6af0186b) | MIT | [LICENSE](https://github.com/quinnjr/threads-mcp/blob/d72ef08bf8a64ff20cc293a9e68c509c6af0186b/LICENSE) |
+| [junhoyeo/threads-api](tools/junhoyeo-threads-api.md) | [`88d9e508702115cce902e6f92882d3da984f8158`](https://github.com/junhoyeo/threads-api/tree/88d9e508702115cce902e6f92882d3da984f8158) | MIT | [LICENSE](https://github.com/junhoyeo/threads-api/blob/88d9e508702115cce902e6f92882d3da984f8158/LICENSE) |
+| [xyflow/xyflow](tools/xyflow.md) | [`510a0c407862637b4ee4e8c43ef17174e770fce0`](https://github.com/xyflow/xyflow/tree/510a0c407862637b4ee4e8c43ef17174e770fce0) | MIT | [LICENSE](https://github.com/xyflow/xyflow/blob/510a0c407862637b4ee4e8c43ef17174e770fce0/LICENSE) |
+| [activepieces/activepieces](tools/activepieces.md) | [`67feccd601bbd03481898b3b9d03e6fdfe8dedf0`](https://github.com/activepieces/activepieces/tree/67feccd601bbd03481898b3b9d03e6fdfe8dedf0) | MIT + commercial EE paths | [LICENSE](https://github.com/activepieces/activepieces/blob/67feccd601bbd03481898b3b9d03e6fdfe8dedf0/LICENSE) |
+| [n8n-io/n8n](tools/n8n.md) | [`51b3b102b0b00638ad73c1b46c15c649f0475489`](https://github.com/n8n-io/n8n/tree/51b3b102b0b00638ad73c1b46c15c649f0475489) | Sustainable Use + Enterprise; не permissive OSS | [LICENSE](https://github.com/n8n-io/n8n/blob/51b3b102b0b00638ad73c1b46c15c649f0475489/LICENSE.md) |
+| [retejs/rete](tools/rete.md) | [`2aae19950180dc12725306f06c0440f64473bd21`](https://github.com/retejs/rete/tree/2aae19950180dc12725306f06c0440f64473bd21) | MIT | [LICENSE](https://github.com/retejs/rete/blob/2aae19950180dc12725306f06c0440f64473bd21/LICENSE) |
+| [fbsamples/threads_api](tools/fbsamples-threads_api.md) | [`358a5ab66e3ab8aa642f2d9ed0047a2b666625fd`](https://github.com/fbsamples/threads_api/tree/358a5ab66e3ab8aa642f2d9ed0047a2b666625fd) | Meta sample license | [LICENSE](https://github.com/fbsamples/threads_api/blob/358a5ab66e3ab8aa642f2d9ed0047a2b666625fd/LICENSE) |
+| [apify/crawlee](tools/crawlee.md) | [`341eaace8df6d828217b599dd08f238aff697f6b`](https://github.com/apify/crawlee/tree/341eaace8df6d828217b599dd08f238aff697f6b) | Apache-2.0 | [LICENSE](https://github.com/apify/crawlee/blob/341eaace8df6d828217b599dd08f238aff697f6b/LICENSE.md) |
+| [unclecode/crawl4ai](tools/crawl4ai.md) | [`4e4bab5d44a7557eb403f137ec589833368a3e38`](https://github.com/unclecode/crawl4ai/tree/4e4bab5d44a7557eb403f137ec589833368a3e38) | Apache-2.0 | [LICENSE](https://github.com/unclecode/crawl4ai/blob/4e4bab5d44a7557eb403f137ec589833368a3e38/LICENSE) |
+| [firecrawl/firecrawl](tools/firecrawl.md) | [`60e708c9588cdd027f24cd1b6de29abc0c6c3cb0`](https://github.com/firecrawl/firecrawl/tree/60e708c9588cdd027f24cd1b6de29abc0c6c3cb0) | AGPL-3.0, исключения проверять по пакету | [LICENSE](https://github.com/firecrawl/firecrawl/blob/60e708c9588cdd027f24cd1b6de29abc0c6c3cb0/LICENSE) |
+| [browser-use/browser-use](tools/browser-use.md) | [`f109c3840bbbc707277928d5ffc0b3d3626f261b`](https://github.com/browser-use/browser-use/tree/f109c3840bbbc707277928d5ffc0b3d3626f261b) | MIT | [LICENSE](https://github.com/browser-use/browser-use/blob/f109c3840bbbc707277928d5ffc0b3d3626f261b/LICENSE) |
+| [microsoft/playwright-mcp](tools/playwright-mcp.md) | [`1c3292069e5e04b6f206734eaa64464c6fc10cea`](https://github.com/microsoft/playwright-mcp/tree/1c3292069e5e04b6f206734eaa64464c6fc10cea) | Apache-2.0 | [LICENSE](https://github.com/microsoft/playwright-mcp/blob/1c3292069e5e04b6f206734eaa64464c6fc10cea/LICENSE) |
+| [DIYgod/RSSHub](tools/rsshub.md) | [`9eb89b934ca0d62da255cecb47cfca7b36ebd1ce`](https://github.com/DIYgod/RSSHub/tree/9eb89b934ca0d62da255cecb47cfca7b36ebd1ce) | AGPL-3.0 | [LICENSE](https://github.com/DIYgod/RSSHub/blob/9eb89b934ca0d62da255cecb47cfca7b36ebd1ce/LICENSE) |
+| [yt-dlp/yt-dlp](tools/yt-dlp.md) | [`cf8ce41aae220a49bb23194afb7785059a1aa523`](https://github.com/yt-dlp/yt-dlp/tree/cf8ce41aae220a49bb23194afb7785059a1aa523) | Unlicense; зависимости отдельно | [LICENSE](https://github.com/yt-dlp/yt-dlp/blob/cf8ce41aae220a49bb23194afb7785059a1aa523/LICENSE) |
+| [chatwoot/chatwoot](tools/chatwoot.md) | [`c9204f1e8481c1b4268f26751048e1e8c897b675`](https://github.com/chatwoot/chatwoot/tree/c9204f1e8481c1b4268f26751048e1e8c897b675) | MIT вне enterprise, EE отдельно | [LICENSE](https://github.com/chatwoot/chatwoot/blob/c9204f1e8481c1b4268f26751048e1e8c897b675/LICENSE) |
+| [umami-software/umami](tools/umami.md) | [`71b7be542490e6b7b342e4cf6873af592fbc1833`](https://github.com/umami-software/umami/tree/71b7be542490e6b7b342e4cf6873af592fbc1833) | MIT | [LICENSE](https://github.com/umami-software/umami/blob/71b7be542490e6b7b342e4cf6873af592fbc1833/LICENSE) |
+| [langfuse/langfuse](tools/langfuse.md) | [`3f5a1bec99be5aadb5b46d95e91bd380faf77052`](https://github.com/langfuse/langfuse/tree/3f5a1bec99be5aadb5b46d95e91bd380faf77052) | MIT вне EE путей, EE отдельно | [LICENSE](https://github.com/langfuse/langfuse/blob/3f5a1bec99be5aadb5b46d95e91bd380faf77052/LICENSE) |
+| [mautic/mautic](tools/mautic.md) | [`75ff0d78da3ba8ff98a8c76c6efe01dd57807783`](https://github.com/mautic/mautic/tree/75ff0d78da3ba8ff98a8c76c6efe01dd57807783) | GPL-3.0-or-later | [LICENSE](https://github.com/mautic/mautic/blob/75ff0d78da3ba8ff98a8c76c6efe01dd57807783/LICENSE.txt) |
+
+## Что можно переносить
+
+Это технический реестр лицензий, не полный юридический аудит. До переноса файла проверяем лицензию самого файла/пакета, copyright/NOTICE, зависимости и способ распространения. MIT и Apache требуют сохранения соответствующих уведомлений; AGPL и смешанные лицензии требуют отдельного решения по архитектуре и распространению. Лицензия обёртки не распространяется автоматически на чужой hosted backend, данные платформы, шрифты или изображения.
+
+Для собственного продукта сейчас изучаем контракты, состояния, обработку ошибок и UX; пишем свою реализацию. Если впоследствии подключаем готовую библиотеку, ведём реестр dependency → версия → лицензия → notices. Переписывание скопированного кода само по себе не отменяет обязательств. Клиентские репозитории и чужие приватные исходники сюда не переносим.
+
+## Уровни доказательства
+
+- **Код:** найден конкретный реестр/обработчик/схема на зафиксированном SHA. Это не доказательство успешного исполнения.
+- **Документация:** утверждение владельца сервиса с URL и датой. Доступность на аккаунте не подтверждена.
+- **Исполнение:** в этом проходе сторонние проекты, OAuth и публикации не запускались.
+- **Предложение:** наша комбинация решений или улучшение, требующее реализации и проверки.
+
+Перечисление модулей не является аудитом каждой строки. Зависимости, транзитивные лицензии, уязвимости и поведение в сбоях требуют будущих ограниченных испытаний.

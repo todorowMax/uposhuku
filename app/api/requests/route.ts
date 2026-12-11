@@ -7,7 +7,6 @@ import { createRequest, listRequests, responseCounts } from "@/lib/server/reques
 import { parseDraft } from "@/lib/requests/parse-draft";
 import { checkDraftFiles } from "@/lib/server/request-files";
 import { feeGate } from "@/lib/server/fee-gate";
-import { phoneGate } from "@/lib/server/phone-gate";
 import { pushGlobal } from "@/lib/server/realtime";
 import { EVENTS } from "@/lib/telemetry/events";
 import { serverEvent } from "@/lib/telemetry/log";
@@ -18,7 +17,8 @@ import { route } from "@/lib/server/route";
 import { verifyDraftSource } from "@/lib/server/request-draft-source";
 
 export const POST = route({ auth: "user", rate: "requestCreate", unauthorized: () => problem(401, "Потрібен вхід", "Підтвердьте пошту, щоб опублікувати запит.") }, async ({ request, user }) => {
-  const refused = (await feeGate(user)) ?? (await phoneGate(user));
+  // Публікація без номера: телефон потрібен, коли замовник починає працювати з відгуками (lib/server/permissions.ts).
+  const refused = await feeGate(user);
   if (refused) return refused;
   const body = await readJson(request);
   const draft = parseDraft(body, { now: new Date() });

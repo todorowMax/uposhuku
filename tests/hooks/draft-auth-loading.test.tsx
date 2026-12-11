@@ -18,7 +18,7 @@ vi.mock("@/components/auth/auth-panel-form", async () => {
 
 const flow = { mode: "publish" } as const;
 const draft = { text: "Синтетичний запит", tags: [], files: [] };
-const show = (flow: NonNullable<AuthFlow>) => render(<AuthPanel flow={flow} onPublished={vi.fn()} />);
+const show = (flow: NonNullable<AuthFlow>) => render(<AuthPanel flow={flow} open onPublished={vi.fn()} />);
 
 beforeEach(() => {
   window.localStorage.clear();

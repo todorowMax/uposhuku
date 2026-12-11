@@ -5,6 +5,7 @@
 
 import { Screen } from "@/components/ui/screen";
 import { placementOpenStore } from "@/lib/placement/client";
+import { useStore } from "@/lib/store";
 
 export namespace PlacementShellTypes {
   export type Props = {
@@ -19,8 +20,24 @@ export namespace PlacementShellTypes {
 
 export const closePlacement = () => placementOpenStore.set(false);
 
-export const PlacementShell = ({ title, action, footer, children }: PlacementShellTypes.Props) => (
-  <Screen open onOpenChange={(next) => !next && closePlacement()} title={title} description="Розміщення профілю на карті: рівні, оплата й результат." desktop="dialog" action={action} footer={footer}>
-    <div className="place-body">{children}</div>
-  </Screen>
-);
+export const PlacementShell = ({
+  title,
+  action,
+  footer,
+  children,
+}: PlacementShellTypes.Props) => {
+  const open = useStore(placementOpenStore);
+  return (
+    <Screen
+      open={open}
+      onOpenChange={(next) => !next && closePlacement()}
+      title={title}
+      description="Розміщення профілю на карті: рівні, оплата й результат."
+      desktop="dialog"
+      action={action}
+      footer={footer}
+    >
+      <div className="place-body">{children}</div>
+    </Screen>
+  );
+};

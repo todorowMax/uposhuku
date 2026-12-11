@@ -31,6 +31,8 @@ import { offerStatus, type OfferStatus } from "@/lib/requests/offer-status";
 import { proposeDealIntentStore } from "@/lib/requests/propose-work";
 import { useSidePanel } from "@/lib/requests/side-panel";
 import { useOpenProfile } from "@/lib/profile/navigation";
+import { OffersLocked } from "@/components/requests/offers-locked";
+import { requestCountsStore } from "@/lib/auth/client";
 import { useStore } from "@/lib/store";
 import { inboxOpenStore } from "@/components/chat/inbox/inbox-store";
 import { usePanelSwipe } from "@/lib/ui/use-panel-swipe";
@@ -84,6 +86,7 @@ export function OffersPanel() {
   const {
     loading,
     error,
+    needsPhone,
     retry,
     offers,
     declinedOffers,
@@ -99,6 +102,7 @@ export function OffersPanel() {
   } = useOffers(requestOpen ? request : null);
   const deals = useDeals(request?.id);
   const conversations = useStore(conversationsStore);
+  const counts = useStore(requestCountsStore);
   const [showDeclined, setShowDeclined] = useState(false);
   const [onlyFavourites, setOnlyFavourites] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -172,7 +176,8 @@ export function OffersPanel() {
 
   if (!open || !request) return null;
 
-  const total = all.length;
+  // Без номера список не завантажуємо; кількість відгуків (без змісту) віддає список запитів.
+  const total = needsPhone ? counts[request.id] ?? 0 : all.length;
   const favourites = offers.filter((offer) => offer.status === "shortlisted");
   const showFilter = favourites.length > 0 || onlyFavourites;
   const filter = onlyFavourites ? "favourites" : "all";
@@ -189,8 +194,8 @@ export function OffersPanel() {
       >
         <Wallet className="size-4" />
         Пропозиції
-        {offers.length > 0 && (
-          <span className="filter-all-badge">{offers.length}</span>
+        {(needsPhone ? total : offers.length) > 0 && (
+          <span className="filter-all-badge">{needsPhone ? total : offers.length}</span>
         )}
         {pending.length > 0 && (
           <span className="offers-tab-new">
@@ -271,7 +276,9 @@ export function OffersPanel() {
               </div>
             )}
 
-            {!loading && !error && offers.length === 0 && pending.length === 0 && (
+            {needsPhone && <OffersLocked count={total} />}
+
+            {!loading && !error && !needsPhone && offers.length === 0 && pending.length === 0 && (
               <div className="offers-empty">
                 <span aria-hidden className="request-live-dot" />
                 <p>
@@ -448,6 +455,17 @@ function OfferCard({
             {offer.specialty} · {offer.cityName}
           </p>
         </div>
+        {status.kind !== "deal" && (
+          <Button
+            variant="icon"
+            onClick={onShortlist}
+            aria-pressed={favourite}
+            aria-label={`${favourite ? "В обраних, прибрати" : "В обрані"}: ${offer.name}`}
+            className={favourite ? "shrink-0 text-ink" : "shrink-0"}
+          >
+            <Star className={favourite ? "size-5 fill-current" : "size-5"} />
+          </Button>
+        )}
       </div>
 
       <p className="mt-3 flex items-baseline gap-2">
@@ -495,10 +513,6 @@ function OfferCard({
             <Button variant="quiet" onClick={onChat}>
               <MessageCircle className="size-4" />
               {status.kind === "chat" ? "Відкрити чат" : "Написати"}
-            </Button>
-            <Button variant="quiet" onClick={onShortlist} aria-pressed={favourite} aria-label={`${favourite ? "В обраних, прибрати" : "В обрані"}: ${offer.name}`}>
-              <Star className={favourite ? "size-4 fill-current" : "size-4"} />
-              <span className="sr-only sm:not-sr-only">{favourite ? "В обраних" : "В обрані"}</span>
             </Button>
           </>
         )}

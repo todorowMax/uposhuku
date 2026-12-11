@@ -42,6 +42,7 @@ export const EVENTS = {
   offerReceived: "offer_received", // С
   offersPanelOpened: "offers_panel_opened",
   offerRejected: "offer_rejected",
+  phoneRequested: "phone_requested", // показ шторки номера: `action` (дія з lib/permissions/types.ts) і `reason`
   chatOpened: "chat_opened",
   messageSent: "message_sent", // С
   dealCreated: "deal_created", // С

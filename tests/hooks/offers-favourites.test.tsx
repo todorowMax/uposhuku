@@ -58,9 +58,9 @@ describe("обрані пропозиції", () => {
     open();
     const on = screen.getByRole("button", { name: "В обраних, прибрати: Анна" });
     expect(on.getAttribute("aria-pressed")).toBe("true");
-    expect(on.textContent).toBe("В обраних");
-    expect(screen.getByRole("button", { name: "В обрані: Борис" }).textContent).toBe("В обрані");
-    expect(screen.getAllByText("В обраних")).toHaveLength(1);
+    expect(on.textContent).toBe("");
+    expect(screen.getByRole("button", { name: "В обрані: Борис" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryAllByText("В обраних")).toHaveLength(0);
   });
 
   it("фільтр лишає тільки обрані й ховає «Відхилені», «Усі» повертає решту", () => {

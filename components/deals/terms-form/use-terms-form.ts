@@ -86,7 +86,7 @@ export const useTermsForm = (conversation: Pick<ConversationDto, "id" | "perform
     setBusy(true);
     setError(null);
     try {
-      await withPhoneGate(() => withRiskAck(() => proposeTerms(conversation.id, { title: title.trim(), description: description.trim(), criteria: criteria.trim(), method, stages })));
+      await withPhoneGate(() => withRiskAck(() => proposeTerms(conversation.id, { title: title.trim(), description: description.trim(), criteria: criteria.trim(), method, stages })), "deal.propose");
       onDone();
     } catch (reason) {
       setError(

@@ -8,6 +8,10 @@
   --radius: 0.875rem;
 
   --deep: #03090d;
+  /* Висота кромки, на якій мапа під статус-баром тоне в космос (base.css). */
+  --edge-fade: 16px;
+  /* На скільки шар мапи довший за 100lvh, щоб дійти до низу екрана під панеллю Safari 26 (виміряно ~58 px на iPhone). */
+  --under-lvh: 64px;
   --ocean: #00364a;
   --tide: #427484;
   --wave: #6ba0b2;
@@ -15,7 +19,9 @@
   --hover-blue: #d2e7ec;
   --accent-soft: #fde5d9;
   --accent-ink: #a53e1b;
-  --first-steps-marker: #ffcd38;
+  --first-steps-marker: oklch(0.7 0.155 62);
+  --first-steps-marker-ink: oklch(0.22 0.05 62);
+  --first-steps-dim: oklch(0.18 0.02 140 / 0.72);
   --bg: var(--deep);
   --surface: var(--foam);
   --ink: #102d37;
@@ -83,6 +89,8 @@
   /* Семантична z-шкала замість випадкових 999 */
   --z-map-overlay: 10;
   --z-controls: 20;
+  /* Смужка під статус-баром, з якої Safari 26 бере його колір (base.css): над кнопками мапи, під вікнами. */
+  --z-edge-tint: 25;
   --z-map-help: 30;
   --z-screen: 70;
   --z-skip-link: 100;

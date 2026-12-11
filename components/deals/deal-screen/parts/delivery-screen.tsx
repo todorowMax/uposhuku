@@ -12,11 +12,11 @@ import { Screen } from "@/components/ui/screen";
 import { useDeliveryForm } from "@/components/deals/use-delivery-form";
 import { DELIVERY_LINK_MAX, DELIVERY_TEXT_MAX } from "@/lib/deals/dispute-aids";
 
-export const DeliveryScreen = ({ dealId, busy, onOpenChange, onSubmit }: { dealId: string; busy: boolean; onOpenChange: (open: boolean) => void; onSubmit: (fields: { deliveryText: string; deliveryLink: string }) => Promise<void> }) => {
+export const DeliveryScreen = ({ dealId, busy, open, onOpenChange, onSubmit }: { dealId: string; busy: boolean; open: boolean; onOpenChange: (open: boolean) => void; onSubmit: (fields: { deliveryText: string; deliveryLink: string }) => Promise<void> }) => {
   const form = useDeliveryForm(onSubmit);
   return (
     <Screen
-      open
+      open={open}
       onOpenChange={onOpenChange}
       title="Здати етап"
       desktop="panel"

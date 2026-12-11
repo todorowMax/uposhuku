@@ -19,7 +19,7 @@
 }
 
 .ui-screen[data-state="closed"] {
-  animation: ui-screen-in 200ms ease-in reverse;
+  animation: ui-screen-out var(--dur-exit) var(--ease-exit) forwards;
 }
 
 .ui-screen-header {
@@ -98,7 +98,7 @@
   }
 
   .ui-screen[data-state="closed"] {
-    animation: ui-screen-rise 160ms ease-in reverse;
+    animation: ui-screen-sink var(--dur-exit) var(--ease-exit) forwards;
   }
 
   .ui-screen-header {
@@ -128,6 +128,6 @@
   }
 
   .ui-screen-scrim[data-state="closed"] {
-    animation: ui-sheet-fade 140ms ease-in reverse;
+    animation: ui-sheet-fade-out var(--dur-exit) var(--ease-exit) forwards;
   }
 }

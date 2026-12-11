@@ -27,7 +27,7 @@
 .map-card-person {
   position: absolute;
   inset-inline: 12px;
-  bottom: 80px;
+  bottom: calc(80px + var(--map-extra, 0px));
   z-index: var(--z-controls);
   display: flex;
   flex-direction: column;

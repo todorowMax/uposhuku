@@ -31,7 +31,7 @@ import { VibeMap } from "@/components/maplibre/vibe-map";
 /* Карта на весь екран, поле запиту над нею, нижні панелі в одному ряду. */
 export default function MapLayout({ children, modal }: Readonly<{ children: React.ReactNode; modal: React.ReactNode }>) {
   return (
-    <main className="map-page relative h-dvh w-full overflow-clip">
+    <main className="map-page relative h-dvh w-full overflow-x-clip overflow-y-visible">
       <a href="#request" className="skip-link">
         Перейти до поля запиту
       </a>

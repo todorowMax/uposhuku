@@ -174,7 +174,7 @@
   }
 
   .ui-screen[data-state="closed"] {
-    animation: ui-sheet-fade 100ms ease-in reverse;
+    animation: ui-sheet-fade-out var(--dur-instant) var(--ease-exit) forwards;
   }
 
   .ui-screen[data-desktop="panel"][data-state="closed"] {

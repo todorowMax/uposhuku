@@ -3,6 +3,219 @@
   як саме поле: 560px, розкрите — 720px, з тим самим переходом. Чипи
   гортаються вбік, кнопка «Фільтри» праворуч стоїть на місці.
 */
+/* Підпис «На карті 6 із 25»: дрібний, під чипами, смужка показує частку тих, хто на карті. */
+.filter-coverage-row {
+  position: relative;
+  /* Розкрите вікно лягає поверх поля запиту (його z-index 2): рядок стоїть вище. */
+  z-index: 3;
+  width: 100%;
+  max-width: 560px;
+  height: 28px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.filter-coverage-row[data-expanded="true"] {
+  max-width: 720px;
+}
+
+/* Рядок стоїть над полем і займає своє місце (висота 28px). Розкрите вікно лягає поверх поля вниз, тож усе під рядком
+   не стрибає, поки вікно росте. */
+.filter-coverage {
+  position: relative;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  /* Праворуч місце під кружок, що стоїть поруч із рядком. */
+  max-width: calc(100% - 32px);
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid var(--line);
+  /* 14px = пів висоти рядка: виглядає як пігулка, але при розкритті радіус не роздувається в «краплю» (999px → 16px). */
+  border-radius: 14px;
+  background: rgb(255 255 255 / 86%);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  pointer-events: auto;
+}
+
+.filter-coverage[data-open="true"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 7px 44px 14px 12px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow-window);
+}
+
+.filter-coverage-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Закритий рядок — кнопка на всю пігулку: поля шелла (3px 11px) гасимо від'ємним відступом, тож натискається вся плашка. */
+button.filter-coverage-line {
+  margin: -3px -11px;
+  padding: 3px 11px;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.filter-coverage-line:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: 2px;
+}
+
+/* Одна строка: рядок стоїть на місці висотою 28px, під ним нічого не стрибає. На вузькому екрані смужка коротша. */
+.filter-coverage-line > span:not(.filter-coverage-bar) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-coverage-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--ink);
+}
+
+.filter-coverage-body p {
+  margin: 0;
+}
+
+.filter-coverage-body .filter-coverage-tags-title {
+  margin-top: 4px;
+  color: var(--ink-muted);
+}
+
+.filter-coverage-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-coverage-tags li {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 70%);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+}
+
+.filter-coverage-tags li span {
+  color: var(--ink-muted);
+}
+
+/* Кружок: закритий — 28px (висота рядка) світлий зі стрілкою поруч із рядком (зазор 4px), відкритий — 28px темний із хрестиком у куті вікна. Зона дотику більша за
+   кружок: невидимий відступ ::after. */
+.filter-coverage-toggle {
+  position: relative;
+  flex: none;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.filter-coverage-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.filter-coverage-toggle[data-open="true"] {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  right: 8px;
+  border-color: var(--ocean);
+  background: var(--ocean);
+  color: #fff;
+}
+
+.filter-coverage-toggle > svg {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-base) ease;
+}
+
+.filter-coverage-toggle[data-open="false"] > [data-icon="close"],
+.filter-coverage-toggle[data-open="true"] > [data-icon="open"] {
+  opacity: 0;
+}
+
+.filter-coverage-toggle:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: 2px;
+}
+
+.filter-coverage-toggle[data-open="true"]:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+
+/* Одна смуга, розрізана надвоє: синя частина — на карті, сіра — є на сервісі, але без розміщення на карті. */
+.filter-coverage-bar {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  width: 48px;
+  height: 6px;
+}
+
+@media (min-width: 640px) {
+  .filter-coverage-bar {
+    width: 88px;
+  }
+}
+
+.filter-coverage-bar > span {
+  min-width: 0;
+  flex-basis: 0;
+  border-radius: 999px;
+  background: rgb(54 65 73 / 24%);
+}
+
+.filter-coverage-bar > span[data-on-map] {
+  background: var(--ocean);
+}
+
+.filter-coverage-note {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .filter-coverage-note {
+    display: inline;
+  }
+}
+
 .filter-bar {
   position: relative;
   display: flex;

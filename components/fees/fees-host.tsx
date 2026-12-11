@@ -6,6 +6,7 @@ import { sessionStore } from "@/lib/auth/client";
 import { feesOpenStore, forgetFees, refreshFees } from "@/lib/fees/client";
 import { feeSheetStore } from "@/lib/fees/gate";
 import { useStore } from "@/lib/store";
+import { useExitMount } from "@/lib/ui/use-exit-mount";
 import { dismissFeesReturn, feesReturnStore, useFeesReturn } from "./use-fees-return";
 
 // Сам екран вантажимо, коли він відкривається; рахунок для меню й повернення з банку живуть тут одразу.
@@ -18,6 +19,7 @@ export const FeesHost = () => {
   const open = useStore(feesOpenStore);
   const returned = useStore(feesReturnStore);
   const dueSheet = useStore(feeSheetStore);
+  const feesScreen = useExitMount(open);
   useFeesReturn();
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export const FeesHost = () => {
   if (session.status !== "user") return null;
   return (
     <>
-      {open && <FeesScreen />}
+      {feesScreen.shown && <FeesScreen />}
       {dueSheet && <FeeDueSheet />}
     </>
   );

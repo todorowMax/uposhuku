@@ -8,7 +8,7 @@ import { checkDelivery } from "@/lib/deals/dispute-aids";
 import { releaseNeedsCode } from "@/lib/deals/limits";
 import { currentStage } from "@/lib/deals/machine";
 import { legalGate, riskGate } from "@/lib/server/legal-gate";
-import { phoneGate } from "@/lib/server/phone-gate";
+import { permissionGate } from "@/lib/server/permissions";
 import { feeAcceptGate } from "@/lib/server/fee-gate";
 import { verifyReleaseCode } from "@/lib/server/release-code";
 import { settleMessage, settleStage } from "@/lib/server/deal-money";
@@ -131,7 +131,7 @@ export const POST = route<"user", undefined, { id: string }>({ auth: "user", rat
   }
   // Замовник приймає умови угоди, лише підтвердивши телефон і коли жодна сторона не прострочила комісію.
   if (action === "accept") {
-    const refused = (await feeAcceptGate(user, dealId, "customer")) ?? (await phoneGate(user));
+    const refused = (await feeAcceptGate(user, dealId, "customer")) ?? (await permissionGate(user, "deal.accept"));
     if (refused) return refused;
   }
   if (action === "claim_paid" && CRYPTO_VIA.some((item) => item === body?.via)) {

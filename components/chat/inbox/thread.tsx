@@ -7,6 +7,7 @@
 
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
+import { PhoneNeeded } from "@/components/phone/phone-needed";
 import { DealScreen } from "@/components/deals/deal-screen/deal-screen";
 import { isOtherGone } from "@/lib/chat/display";
 import { CHAT_PHOTOS_MAX, type ConversationDto } from "@/lib/chat/types";
@@ -16,6 +17,7 @@ import { DealListSheet } from "./parts/deal-list-sheet";
 import { DealRow } from "./parts/deal-row";
 import { FormBookmark } from "./parts/form-bookmark";
 import { MessageList } from "./parts/message-list";
+import { useExitMount } from "@/lib/ui/use-exit-mount";
 import { PhotoViewer } from "./parts/photo-viewer";
 import { ThreadHeader } from "./parts/thread-header";
 import { useThread } from "./use-thread";
@@ -44,6 +46,7 @@ export const Thread = ({
   bookmarkSlot: HTMLElement | null;
 }) => {
   const { chat, screen, setScreen, form, resumeForm, finishForm, selectedDeal, shownDeal, dropClosedDeal, response, listRef, onScroll, unseen, live, toBottom, rowRef, closeScreen, photos, photoError, sendError, fileRef, addFiles, removePhoto, deals, ready, apply, reload, draft, type, submit, canSend, viewer, setViewer, sheet, setSheet, toggleDeal, pressDealRow, openScreenAfterClose, attachPhoto, loadEarlier } = useThread(conversation, onRead);
+  const photo = useExitMount(viewer);
   const role = conversation.role;
   const managed = conversation.other.managed;
   const emptyChat = chat.lines.length === 0 && !conversation.lastMessage;
@@ -54,6 +57,7 @@ export const Thread = ({
       {(!managed || deals.length > 0) && (
         <DealRow ready={ready} deals={deals} role={role} response={response} panelOpen={Boolean(selectedDeal)} gone={isOtherGone(conversation)} onOpen={pressDealRow} openRef={rowRef} />
       )}
+      {chat.needsPhone && <PhoneNeeded title="Підтвердіть номер, щоб читати листування" action="conversation.messages.read" />}
       <MessageList
         ref={listRef}
         lines={chat.lines}
@@ -87,7 +91,7 @@ export const Thread = ({
         onFiles={(files) => void addFiles(files)}
         onRemovePhoto={removePhoto}
       />
-      {viewer && <PhotoViewer url={viewer} onClose={() => setViewer(null)} />}
+      {photo.shown && <PhotoViewer url={photo.shown} open={photo.open} onClose={() => setViewer(null)} />}
 
       <AttachSheet
         open={sheet === "attach"}

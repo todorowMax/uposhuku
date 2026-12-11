@@ -46,7 +46,7 @@ export const useDealScreen = ({ deal, role, onChanged }: DealScreenState.Options
     setBusy(action);
     setError(null);
     try {
-      onChanged(await withPhoneGate(() => withRiskAck(() => dealAction(deal, action, { stageId: target?.id, ...extra }))));
+      onChanged(await withPhoneGate(() => withRiskAck(() => dealAction(deal, action, { stageId: target?.id, ...extra })), action === "accept" ? "deal.accept" : undefined));
       setConfirmRelease(false);
       return true;
     } catch (failure) {

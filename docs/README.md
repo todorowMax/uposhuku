@@ -21,6 +21,8 @@
 
 | Документ | Про що | Статус |
 | --- | --- | --- |
+| [research/marketing-studio/README.md](research/marketing-studio/README.md) | Універсальний Mac marketing tool: 26 репозиторіїв, функції, MCP, економіка і Findlyfy growth | дослідження |
+| [research/threads/README.md](research/threads/README.md) | Threads: інструменти, API, MCP/Codex, маркетинговий пілот і два напрями UI для Findlyfy Studio | довідка |
 | [tasks/…/research-law.md](tasks/2026-11-13-legal-hardening/research-law.md) | Закон України: платіжні послуги, крипта, податки, персональні дані | довідка |
 | [tasks/…/research-platforms.md](tasks/2026-11-13-legal-hardening/research-platforms.md) | Документи схожих платформ і проєкти положень | довідка |
 | [tasks/…/research-crypto-foreign.md](tasks/2026-11-13-legal-hardening/research-crypto-foreign.md) | PayPal, Wise, Tether, WalletConnect | довідка |

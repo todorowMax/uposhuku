@@ -111,6 +111,7 @@ body:has(.map-page) {
 }
 
 .draft-library-slide {
+  position: relative;
   flex: 0 0 min(78%, 16rem);
   display: grid;
   min-width: 0;
@@ -125,6 +126,8 @@ body:has(.map-page) {
 }
 
 .draft-library-card-meta {
+  /* Праворуч місце під корзину. */
+  padding-inline-end: calc(var(--spacing) * 8);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -134,21 +137,16 @@ body:has(.map-page) {
 }
 
 
-.draft-library-card-actions,
 .draft-library-confirm,
 .draft-library-feedback {
   padding-inline: calc(var(--spacing) * 4);
 }
 
-.draft-library-card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: calc(var(--spacing) * 11);
-}
-
-.draft-library-card-actions > button {
-  min-height: calc(var(--spacing) * 11);
+.draft-library-trash {
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 1);
+  inset-inline-end: calc(var(--spacing) * 1);
+  color: var(--ink-muted);
 }
 
 .draft-library-confirm {

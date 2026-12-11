@@ -16,6 +16,7 @@ import { notifyLater } from "@/lib/server/notify";
 import { addSystemMessage } from "@/lib/server/chat-repo";
 import { feeNewTalkGate } from "@/lib/server/fee-gate";
 import { offerNotice } from "@/lib/telegram/notices";
+import { isPhoneRequiredById } from "@/lib/server/phone-repo";
 import { route } from "@/lib/server/route";
 
 /** Замовник бачить відгук одразу, а всі — лічильник відгуків у стрічці. */
@@ -54,7 +55,8 @@ export const PUT = route<"none", undefined, { id: string }>({}, async ({ request
   // Замовнику в Telegram, якщо він не на сайті.
   const brief = await requestBrief(id);
   if (brief) {
-    notifyLater(brief.userId, offerNotice({ requestId: id, requestText: brief.text, price: value.price ?? null, days: value.days }));
+    const phoneNeeded = await isPhoneRequiredById(brief.userId);
+    notifyLater(brief.userId, offerNotice({ requestId: id, requestText: brief.text, price: value.price ?? null, days: value.days, phoneNeeded }));
     const title = brief.text.length > 40 ? `${brief.text.slice(0, 39).trimEnd()}…` : brief.text;
     const terms = [value.price ? `${value.price} ₴` : "ціна після обговорення", `${value.days} дн.`].join(", ");
     await addSystemMessage(brief.userId, auth.user.id, `Відгук на «${title}»: ${terms}`, id);

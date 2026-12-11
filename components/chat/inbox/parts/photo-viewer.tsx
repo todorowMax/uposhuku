@@ -6,8 +6,8 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-export const PhotoViewer = ({ url, onClose }: { url: string; onClose: () => void }) => (
-  <Dialog open onOpenChange={(next) => !next && onClose()}>
+export const PhotoViewer = ({ url, open, onClose }: { url: string; open: boolean; onClose: () => void }) => (
+  <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
     <DialogContent aria-describedby={undefined} className="photo-viewer">
       <DialogTitle className="sr-only">Фото з чату</DialogTitle>
       <Button variant="bare" className="photo-viewer-close" aria-label="Закрити фото" onClick={onClose}>

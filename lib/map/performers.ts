@@ -6,6 +6,7 @@
 
 import { createStore, useStore } from "@/lib/store";
 import { withPortrait } from "./portrait";
+import type { OffMapTag } from "./coverage";
 import type { Performer } from "./types";
 
 let real: Performer[] = [];
@@ -21,6 +22,12 @@ const merged = () => {
 };
 
 export const performersStore = createStore<Performer[]>([]);
+
+/** Скільки спеціалістів опубліковано всього (0 — ще не знаємо): карта показує лише з розміщенням. */
+export const specialistsTotalStore = createStore(0);
+
+/** Теги опублікованих без розміщення на карті (топ за числом людей): для вікна рядка «На карті N із M». */
+export const offMapTagsStore = createStore<OffMapTag[]>([]);
 
 export const getPerformers = () => performersStore.get();
 export const usePerformers = () => useStore(performersStore);
@@ -49,7 +56,9 @@ export const loadRealPerformers = async () => {
   try {
     const response = await fetch("/api/map/performers", { cache: "no-store" });
     if (!response.ok) return;
-    const { performers } = (await response.json()) as { performers: Performer[] };
+    const { performers, total, offMapTags } = (await response.json()) as { performers: Performer[]; total?: number; offMapTags?: OffMapTag[] };
+    specialistsTotalStore.set(total ?? 0);
+    offMapTagsStore.set(offMapTags ?? []);
     setRealPerformers(await Promise.all(performers.map(withPortrait)));
   } catch {
     // Без мережі лишаються демо.

@@ -13,6 +13,7 @@ import {
 import dynamic from "next/dynamic";
 import { ArrowRight, ArrowUp } from "@/components/icons";
 import { applyGlassPreference } from "@/lib/ui/glass";
+import { useExitMount } from "@/lib/ui/use-exit-mount";
 import { setRequestTags } from "@/lib/map/request-tags";
 import { setMapMode } from "@/lib/feed/map-requests";
 import { DraftLibraryControl } from "@/components/composer/draft-library-control";
@@ -27,6 +28,7 @@ import { FirstSteps } from "@/components/first-steps/lazy-first-steps";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { RequestDock } from "@/components/requests/request-dock";
+import { SpecialistCoverage } from "@/components/composer/parts/specialist-coverage";
 import { RestoreNotice } from "@/components/requests/restore-notice";
 import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/lib/auth/client";
 import { offersCollapsedStore, useActiveRequest } from "@/lib/requests/offers";
@@ -71,6 +73,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
   const files = useRequestFiles();
   const { mentions, selected, suggestions } = tags;
   const authFlow = useStore(authFlowStore);
+  const authSheet = useExitMount(authFlow);
   const publishingId = useStore(draftPublicationStore);
   const publishing = Boolean(publishingId && loadDraft()?.attemptId === publishingId);
   const composerLocked = publishing || authFlow?.mode === "publish";
@@ -334,6 +337,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
       }`}
     >
       <RestoreNotice />
+      {!activeRequest && !authFlow && <SpecialistCoverage expanded={wide} />}
       {activeRequest && requests && <RequestDock key={activeRequest.id} requests={requests} active={activeRequest}>{notice}</RequestDock>}
       <span className="sr-only" role="status">{publishing ? "Публікуємо запит. Зачекайте завершення." : ""}</span>
       <form
@@ -426,9 +430,8 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
         </fieldset>
       </form>
 
-      {authFlow ? (
-        <AuthPanel key={authFlow.mode} flow={authFlow} onPublished={onPublished} />
-      ) : !activeRequest ? (
+      {authSheet.shown && <AuthPanel key={authSheet.shown.mode} flow={authSheet.shown} open={authSheet.open} onPublished={onPublished} />}
+      {!authFlow && !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
           myRequests={requestCount > 0 ? { count: requestCount, onOpen: showMyRequests } : null}

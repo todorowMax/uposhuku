@@ -49,7 +49,7 @@ export const loadPlacementOverview = async (): Promise<PlacementOverview | null>
 export const loadPlacement = async () => (await loadPlacementOverview())?.placement ?? null;
 
 /** Створює рахунок у Monobank. Далі людину ведемо на `pageUrl`, а рівень міняється, коли банк підтвердить оплату. */
-export const startPlacementPayment = (amount: number, offerVersion: string, targetTier: PaidTier): Promise<PlacementInvoice> =>
+export const startPlacementPayment = (amount: number, offerVersion: string, targetTier?: PaidTier): Promise<PlacementInvoice> =>
   call<PlacementInvoice>("/api/placement", { method: "POST", body: JSON.stringify({ amount, offerVersion, targetTier }) });
 
 /** Стан рахунку; поки він не фінальний, сервер сам звіряється з банком. */
