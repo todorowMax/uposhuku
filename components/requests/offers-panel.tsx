@@ -1,6 +1,5 @@
 "use client";
 
-import { PhoneNeeded } from "@/components/phone/phone-needed";
 import { Button } from "@/components/ui/button";
 import { ClampedText } from "@/components/ui/clamped-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,6 +31,8 @@ import { offerStatus, type OfferStatus } from "@/lib/requests/offer-status";
 import { proposeDealIntentStore } from "@/lib/requests/propose-work";
 import { useSidePanel } from "@/lib/requests/side-panel";
 import { useOpenProfile } from "@/lib/profile/navigation";
+import { OffersLocked } from "@/components/requests/offers-locked";
+import { requestCountsStore } from "@/lib/auth/client";
 import { useStore } from "@/lib/store";
 import { inboxOpenStore } from "@/components/chat/inbox/inbox-store";
 import { usePanelSwipe } from "@/lib/ui/use-panel-swipe";
@@ -101,6 +102,7 @@ export function OffersPanel() {
   } = useOffers(requestOpen ? request : null);
   const deals = useDeals(request?.id);
   const conversations = useStore(conversationsStore);
+  const counts = useStore(requestCountsStore);
   const [showDeclined, setShowDeclined] = useState(false);
   const [onlyFavourites, setOnlyFavourites] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -174,7 +176,8 @@ export function OffersPanel() {
 
   if (!open || !request) return null;
 
-  const total = all.length;
+  // Без номера список не завантажуємо; кількість відгуків (без змісту) віддає список запитів.
+  const total = needsPhone ? counts[request.id] ?? 0 : all.length;
   const favourites = offers.filter((offer) => offer.status === "shortlisted");
   const showFilter = favourites.length > 0 || onlyFavourites;
   const filter = onlyFavourites ? "favourites" : "all";
@@ -191,8 +194,8 @@ export function OffersPanel() {
       >
         <Wallet className="size-4" />
         Пропозиції
-        {offers.length > 0 && (
-          <span className="filter-all-badge">{offers.length}</span>
+        {(needsPhone ? total : offers.length) > 0 && (
+          <span className="filter-all-badge">{needsPhone ? total : offers.length}</span>
         )}
         {pending.length > 0 && (
           <span className="offers-tab-new">
@@ -273,7 +276,7 @@ export function OffersPanel() {
               </div>
             )}
 
-            {needsPhone && <PhoneNeeded title="Підтвердіть номер, щоб побачити відгуки" action="request.responses.read" />}
+            {needsPhone && <OffersLocked count={total} />}
 
             {!loading && !error && !needsPhone && offers.length === 0 && pending.length === 0 && (
               <div className="offers-empty">

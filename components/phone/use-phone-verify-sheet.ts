@@ -70,6 +70,12 @@ export const usePhoneVerifySheet = () => {
       setStarted(true);
       if (url) window.open(url, "_blank", "noopener,noreferrer");
     } catch (reason) {
+      // Номер уже підтвердили (бот, інша вкладка): беремо свіжий статус, шторка покаже результат і поверне дію.
+      const fresh = await loadPhoneStatus();
+      if (fresh?.verified) {
+        finish(true);
+        return;
+      }
       setError(reason instanceof ApiError ? reason.message : "Не вдалося почати. Спробуйте ще раз.");
     } finally {
       setStarting(false);

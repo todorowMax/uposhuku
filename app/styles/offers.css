@@ -218,6 +218,42 @@ html[data-glass] .offers-panel {
   box-shadow: inset 0 0 0 1px rgb(66 116 132 / 34%), 0 6px 20px -8px rgb(0 54 74 / 20%);
 }
 
+/* Заглушки відгуків без номера: порожні смуги під розмиттям, живих даних у розмітці немає. */
+.offers-ghosts {
+  padding-bottom: 0;
+  filter: blur(5px);
+  opacity: 0.75;
+  pointer-events: none;
+  user-select: none;
+}
+
+.offer-ghost {
+  display: grid;
+  gap: 8px;
+  cursor: default;
+}
+
+.offer-ghost-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background-color: #dce7e4;
+}
+
+.offer-ghost-bar {
+  height: 12px;
+  border-radius: 6px;
+  background-color: #dce7e4;
+}
+
+.offer-ghost-bar-wide {
+  width: 70%;
+}
+
+.offer-ghost-bar-short {
+  width: 40%;
+}
+
 .offer-avatar {
   display: block;
   flex: none;
