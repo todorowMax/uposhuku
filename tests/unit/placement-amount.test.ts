@@ -10,6 +10,9 @@ describe("сума доплати за розміщення", () => {
     expect(minPaymentFor(100)).toBe(MIN_TOP_UP);
     expect(canPayTopUp(MIN_TOP_UP - 1, 100)).toBe(false);
     expect(canPayTopUp(MIN_TOP_UP, 100)).toBe(true);
+    expect(MIN_TOP_UP).toBe(5);
+    expect(canPayTopUp(12, 100)).toBe(true);
+    expect(canPayTopUp(12, 0)).toBe(false);
     expect(canPayTopUp(MAX_PAYMENT + 1, 100)).toBe(false);
   });
 
@@ -33,8 +36,10 @@ describe("сума доплати за розміщення", () => {
   it("введена доплата підрізається до меж, порожньо чи нуль — доплату не вибрано", () => {
     expect(normalizeTopUp(null, 100)).toBeNull();
     expect(normalizeTopUp(0, 100)).toBeNull();
-    expect(normalizeTopUp(12, 100)).toBe(MIN_TOP_UP);
-    expect(normalizeTopUp(104.4, 100)).toBe(Math.max(104, MIN_TOP_UP));
+    expect(normalizeTopUp(2, 100)).toBe(MIN_TOP_UP);
+    expect(normalizeTopUp(3, 100)).toBe(5);
+    expect(normalizeTopUp(12.4, 100)).toBe(12);
+    expect(normalizeTopUp(12, 0)).toBe(MIN_PAYMENT);
     expect(normalizeTopUp(1_000_000, 100)).toBe(MAX_PAYMENT);
   });
 

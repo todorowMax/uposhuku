@@ -17,10 +17,10 @@ export const MAX_PAYMENT = 100_000;
 export const SLIDER_MAX = 10_000;
 /**
  * Найменша доплата після першої оплати. Monobank не документує мінімальної суми рахунку
- * (api-docs/acquiring, invoice/create: лише ціле число в копійках), а чинна оферта (редакція 2026-12-02)
- * каже «Мінімальний платіж 100 ₴». Тому доплата поки теж від 100 ₴; менша лише разом з новою редакцією оферти.
+ * (api-docs/acquiring, invoice/create: лише ціле число в копійках); 5 ₴ вибрав власник, оферта з редакції
+ * 2026-12-12 називає цю суму ({minTopUp}). Змінюючи її, піднімайте й версію оферти.
  */
-export const MIN_TOP_UP = MIN_PAYMENT;
+export const MIN_TOP_UP = 5;
 
 /** Найменша оплата зараз: перша, що ставить на карту, від MIN_PAYMENT, наступні доплати від MIN_TOP_UP. */
 export const minPaymentFor = (total: number) => (total >= MIN_PAYMENT ? MIN_TOP_UP : MIN_PAYMENT);

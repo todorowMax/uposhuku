@@ -99,7 +99,8 @@ describe("правові тексти", () => {
 
   it("оферта розміщення, умови й політика мають дату нової редакції", () => {
     expect(UPDATED.safeDealOffer).toBe("13 листопада 2026 року");
-    for (const date of [UPDATED.offer, UPDATED.terms, UPDATED.privacy]) expect(date).toBe("2 грудня 2026 року");
+    expect(UPDATED.offer).toBe("12 грудня 2026 року");
+    for (const date of [UPDATED.terms, UPDATED.privacy]) expect(date).toBe("2 грудня 2026 року");
   });
 
   it("крипти немає в текстах, поки жоден крипто-прапорець не on; з ним з'являються розділ і попередження", () => {
@@ -131,6 +132,7 @@ describe("правові тексти", () => {
     expect(offer).not.toContain("публікація на карті, відгуки");
     expect(offer).toContain("публікація запитів");
     expect(offer).toContain(`${LEGAL_VALUES.minPayment} ₴`);
+    expect(offer).toContain(`доплата щонайменше ${LEGAL_VALUES.minTopUp} ₴`);
     expect(offer).toContain(`${LEGAL_VALUES.maxPayment} ₴`);
   });
 

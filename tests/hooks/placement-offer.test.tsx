@@ -172,7 +172,7 @@ describe("доплата того, хто вже на карті", () => {
   it("відкривається на своїй плитці без нав'язаної доплати", async () => {
     paid();
     const result = await checkout();
-    expect(result.current).toMatchObject({ selected: 2, amount: 0, canPay: false, total: 100, minAmount: 100, tierAfter: 2 });
+    expect(result.current).toMatchObject({ selected: 2, amount: 0, canPay: false, total: 100, minAmount: 5, tierAfter: 2 });
     // Повзунок показує суму «разом»: від уже сплаченого до ціни наступної плитки.
     expect(result.current.range).toEqual({ min: 100, max: 700 });
   });
@@ -191,10 +191,13 @@ describe("доплата того, хто вже на карті", () => {
   it("доплата нижче мінімальної не платиться, а після виходу з поля стає мінімальною", async () => {
     paid();
     const result = await checkout();
-    act(() => result.current.setAmount(12));
-    expect(result.current).toMatchObject({ amount: 12, canPay: false });
-    act(() => result.current.commitAmount(12));
-    expect(result.current).toMatchObject({ amount: 100, canPay: true, selected: 2 });
+    act(() => result.current.setAmount(3));
+    expect(result.current).toMatchObject({ amount: 3, canPay: false });
+    act(() => result.current.commitAmount(3));
+    expect(result.current).toMatchObject({ amount: 5, canPay: true, selected: 2 });
+    // Повзунок на 112 «разом» дає доплату 12, і саме її платять.
+    act(() => result.current.commitAmount(112 - 100));
+    expect(result.current).toMatchObject({ amount: 12, canPay: true });
     act(() => result.current.commitAmount(null));
     expect(result.current).toMatchObject({ amount: 0, canPay: false, selected: 2 });
   });
