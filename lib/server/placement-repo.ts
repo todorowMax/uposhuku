@@ -47,17 +47,41 @@ export const addPayment = async (userId: string, amount: number): Promise<Placem
 };
 
 /** Рівні всіх платників та одержувачів ручного розміщення для карти. */
-export const mapPlacementSnapshot = async () => {
-  const [all, grants] = await Promise.all([totalsByUser(), activePlacementGrants()]);
+const effectiveTiers = (all: Map<string, number>, grants: Map<string, PaidTier>) => {
   const result = new Map<string, ReturnType<typeof tierFor>>();
   for (const userId of new Set([...all.keys(), ...grants.keys()])) {
     const paid = tierFor(all.get(userId) ?? 0, quote(othersOf(all, userId)));
     result.set(userId, effectivePlacementTier(paid, grants.get(userId) ?? null));
   }
-  return { tiers: result, totals: all };
+  return result;
 };
 
-export const tiersByUser = async () => (await mapPlacementSnapshot()).tiers;
+export const tiersByUser = async () => {
+  const [all, grants] = await Promise.all([totalsByUser(), activePlacementGrants()]);
+  return effectiveTiers(all, grants);
+};
+
+/** Після банківського сторно проводка зникає. Залишок і момент його першого досягнення рахуємо з тієї самої історії. */
+const mapBalances = () => getDb().all<{ userId: string; total: number; reachedAt: number }>(sql`
+  with history as (
+    select user_id, created_at,
+      sum(amount) over (partition by user_id) as total,
+      sum(amount) over (partition by user_id order by created_at, id rows unbounded preceding) as balance
+    from payments
+  )
+  select user_id as userId, total, min(created_at) as reachedAt
+  from history where total > 0 and balance = total
+  group by user_id, total
+`);
+
+export const mapPlacementSnapshot = async () => {
+  const [balances, grants] = await Promise.all([mapBalances(), activePlacementGrants()]);
+  const totals = new Map(balances.map(({ userId, total }) => [userId, total]));
+  return {
+    tiers: effectiveTiers(totals, grants),
+    balances: new Map(balances.map((row) => [row.userId, row])),
+  };
+};
 
 /** Видимі рівні вибраних людей. Збігаються з getPlacement(id).tier. */
 export const tiersFor = async (userIds: string[]): Promise<Map<string, ReturnType<typeof tierFor>>> => {

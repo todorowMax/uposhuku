@@ -64,9 +64,9 @@ describe("моя картка при кеші карти", () => {
   it("власний профіль отримує новий пріоритет після доплати та повернення на тому ж рівні", () => {
     const self = { ...person("me-rank"), tier: 2 as const };
     setMyPerformer(self);
-    for (const mapPriority of [1, 6, 1]) {
-      setRealPerformers([{ ...self, mapPriority }]);
-      expect(getPerformers().find(({ id }) => id === self.id)).toMatchObject({ tier: 2, mapPriority });
+    for (const [mapPriority, placementTotal] of [[1, 100], [6, 105], [1, 100]]) {
+      setRealPerformers([{ ...self, mapPriority, placementTotal }]);
+      expect(getPerformers().find(({ id }) => id === self.id)).toMatchObject({ tier: 2, mapPriority, placementTotal });
     }
     setMyPerformer(null);
   });

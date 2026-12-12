@@ -4,7 +4,7 @@
 // «←» і Escape закривають усю панель; повернення на крок назад робить кнопка в шапці.
 
 import { Screen } from "@/components/ui/screen";
-import { placementOpenStore } from "@/lib/placement/client";
+import { placementComparisonStore, placementOpenStore } from "@/lib/placement/client";
 import { useStore } from "@/lib/store";
 
 export namespace PlacementShellTypes {
@@ -18,7 +18,10 @@ export namespace PlacementShellTypes {
   };
 }
 
-export const closePlacement = () => placementOpenStore.set(false);
+export const closePlacement = () => {
+  placementOpenStore.set(false);
+  placementComparisonStore.set(null);
+};
 
 export const PlacementShell = ({
   title,

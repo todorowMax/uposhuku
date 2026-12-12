@@ -18,12 +18,13 @@ export namespace PerformerShortCardTypes {
   export interface Props extends Omit<React.ComponentProps<"div">, "children"> {
     performer: Performer;
     cityName?: string;
+    headerAction?: React.ReactNode;
     /** Кнопки в самому низу картки (два стовпці), наприклад «Профіль» і «Написати». */
     actions?: React.ReactNode;
   }
 }
 
-export const PerformerShortCard = ({ performer, cityName, actions, className, ...props }: PerformerShortCardTypes.Props) => {
+export const PerformerShortCard = ({ performer, cityName, headerAction, actions, className, ...props }: PerformerShortCardTypes.Props) => {
   const verified = performer.stats?.verifiedReviews ?? 0;
   const stats = shortStats(performer.stats);
   const tags = performer.tags.slice(0, MAX_TAGS);
@@ -35,7 +36,7 @@ export const PerformerShortCard = ({ performer, cityName, actions, className, ..
           <span aria-hidden className="short-card-photo" style={avatarBackground(performer)} />
           {performer.online && <span aria-hidden className="short-card-online" />}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">{performer.name}</p>
           <p className="truncate text-xs text-ink-muted">{performer.specialty}</p>
           <p className="truncate text-xs text-ink-muted">
@@ -43,6 +44,7 @@ export const PerformerShortCard = ({ performer, cityName, actions, className, ..
             {performer.online ? "Онлайн" : "Не в мережі"}
           </p>
         </div>
+        {headerAction}
       </div>
       <dl className="short-card-stats grid grid-cols-3 divide-x divide-line text-center">
         {stats.map((stat, index) => (

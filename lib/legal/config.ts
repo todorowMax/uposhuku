@@ -53,6 +53,9 @@ export { FEE_DISPUTE_DAYS };
  */
 export const CUSTOMER_PROFILE_PRIVACY = "2026-12-01";
 
+/** Перша редакція, за якою загальну суму за розміщення видно на карті. */
+export const PLACEMENT_TOTAL_PRIVACY = "2026-12-12";
+
 /**
  * Версії документів, дата зміни змісту (РРРР-ММ-ДД). Піднімаємо вручну, коли змінюється сенс тексту: тоді кожен
  * користувач має прийняти нову версію ще раз (lib/legal/acceptance.ts). Дрібна правка друкарської помилки версію не чіпає.
@@ -60,7 +63,7 @@ export const CUSTOMER_PROFILE_PRIVACY = "2026-12-01";
  */
 export const LEGAL_VERSIONS = {
   terms: "2026-12-02",
-  privacy: "2026-12-02",
+  privacy: "2026-12-12",
   offer: "2026-12-12",
   safeDealOffer: "2026-11-13",
   cryptoRisk: "2026-11-13",

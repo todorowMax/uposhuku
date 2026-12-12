@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { GroupPlacementAmount } from "./group-placement-amount";
 import { PerformerShortCard } from "@/components/maplibre/performer-short-card";
 import { useProposeWork } from "@/components/maplibre/use-propose-work";
 import { writeToPerformer } from "@/components/maplibre/write-to-performer";
@@ -91,7 +92,14 @@ const GroupSheet = ({
           {slides.map((slide, slideIndex) => (
             <li key={slide.kind === "person" ? slide.performer.id : slide.request.id} className="group-carousel-slide" data-active={slideIndex === index || undefined} aria-current={slideIndex === index || undefined}>
               {slide.kind === "person" ? (
-                <PerformerShortCard performer={slide.performer} cityName={cityName(slide.performer)} />
+                <PerformerShortCard performer={slide.performer} cityName={cityName(slide.performer)} headerAction={(
+                  <div className="flex items-center">
+                    <GroupPlacementAmount performer={slide.performer} onClose={onClose} />
+                    <Button variant="bare" className="group-placement-profile" aria-label={`Профіль: ${slide.performer.name}`} onClick={() => onOpenPerson(slide.performer)}>
+                      <ChevronRight className="size-4" aria-hidden />
+                    </Button>
+                  </div>
+                )} />
               ) : (
                 <div className="grid gap-1">
                   <p className="text-sm font-semibold text-ink">{requestRowTitle(slide.request)}</p>

@@ -8,6 +8,7 @@
 import { useTermsUpdate } from "@/components/legal/use-terms-update";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { PLACEMENT_TOTAL_PRIVACY } from "@/lib/legal/config";
 import type { LegalDoc } from "@/lib/legal/acceptance";
 
 const DOC_LINKS: Partial<Record<LegalDoc, { href: string; label: string }>> = {
@@ -25,6 +26,9 @@ export const TermsUpdateSheet = () => {
           <SheetDescription className="text-ink-muted">
             Прочитайте оновлені документи й підтвердьте, що приймаєте їх. Поки цього не зроблено, угоди, оплата й відгуки недоступні. Карта, чат і перегляд працюють як завжди.
           </SheetDescription>
+          {update.pending.some((item) => item.doc === "privacy" && item.version === PLACEMENT_TOTAL_PRIVACY) && (
+            <p>Після прийняття політики всі на карті бачитимуть загальну суму за розміщення вашого профілю, включно з попередніми оплатами. Дати й окремі платежі залишаться приватними.</p>
+          )}
           <ul className="grid gap-1.5">
             {update.pending.map((item) => {
               const link = DOC_LINKS[item.doc];

@@ -2,14 +2,14 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlacementFlow } from "@/components/placement/use-placement-flow";
 import { ApiError } from "@/lib/auth/client";
-import { placementStore } from "@/lib/placement/client";
+import { placementComparisonStore, placementStore } from "@/lib/placement/client";
 import { TIER_FLOOR } from "@/lib/placement/pricing";
 import type { PlacementOverview } from "@/lib/placement/types";
 
 const api = vi.hoisted(() => ({ load: vi.fn(), pay: vi.fn() }));
 vi.mock("@/lib/placement/client", async () => {
   const { createStore } = await import("@/lib/store");
-  return { loadPlacementOverview: api.load, startPlacementPayment: api.pay, placementStore: createStore(null) };
+  return { loadPlacementOverview: api.load, startPlacementPayment: api.pay, placementComparisonStore: createStore(null), placementStore: createStore(null) };
 });
 vi.mock("@/lib/map/performers", () => ({ usePerformers: () => [] }));
 vi.mock("@/lib/telemetry/track", () => ({ EVENTS: {}, track: vi.fn() }));
@@ -31,6 +31,7 @@ const checkout = async () => {
 };
 
 beforeEach(() => {
+  placementComparisonStore.set(null);
   placementStore.set(null);
   api.load.mockReset().mockResolvedValue(overview(previous));
   api.pay.mockReset();
@@ -210,4 +211,18 @@ describe("доплата того, хто вже на карті", () => {
     act(() => result.current.select(6));
     expect(result.current.amount).toBe(2_900);
   });
+});
+
+it("підставляє доплату з карти, враховує оновлення залишку й дозволяє прибрати суму", async () => {
+  const own = { ...overview(current).placement, tier: 2, paidTier: 2, total: 100 } as const;
+  placementStore.set(own);
+  placementComparisonStore.set({ tier: 2, total: 105 });
+  const { result } = renderHook(usePlacementFlow);
+  await waitFor(() => expect(result.current.overview).toBeDefined());
+  expect(result.current).toMatchObject({ amount: 6, selected: 2, step: "choose", agreed: false });
+  act(() => placementStore.set({ ...own, total: 103 }));
+  expect(result.current.amount).toBe(5);
+  act(() => result.current.commitAmount(null));
+  expect(result.current.amount).toBe(0);
+  expect(api.pay).not.toHaveBeenCalled();
 });
