@@ -205,3 +205,81 @@
     display: grid;
   }
 }
+
+/* Сума має власну дію, решта рядка, включно зі стрілкою, відкриває профіль. */
+[data-person] > .group-preview-row {
+  gap: calc(var(--spacing) * 2);
+  padding-inline: calc(var(--spacing) * 3) calc(var(--spacing) * 2);
+}
+
+[data-person] .group-preview-avatar {
+  width: calc(var(--spacing) * 11);
+  height: calc(var(--spacing) * 11);
+}
+
+.group-preview-profile ~ span,
+.group-preview-profile ~ svg {
+  pointer-events: none;
+}
+
+.group-carousel-slide .short-card > :first-child {
+  gap: calc(var(--spacing) * 1.5);
+}
+
+.group-carousel-slide .short-card-photo {
+  width: calc(var(--spacing) * 10);
+  height: calc(var(--spacing) * 10);
+}
+
+.group-preview-profile {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.group-placement-amount {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing);
+  min-height: calc(var(--spacing) * 11);
+  padding-inline: calc(var(--spacing) * 2);
+  border-inline-start: 1px solid var(--line);
+  color: var(--ocean);
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-placement-profile {
+  display: grid;
+  min-width: calc(var(--spacing) * 6);
+  min-height: calc(var(--spacing) * 11);
+  place-items: center;
+  color: var(--tide);
+}
+
+.group-placement-amount:is(:hover, [aria-expanded="true"]) {
+  background: var(--hover-blue);
+}
+
+.group-preview-profile:focus-visible,
+.group-placement-amount:focus-visible,
+.group-placement-profile:focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: -2px;
+}
+
+.ui-popover.group-placement-hint {
+  z-index: calc(var(--z-skip-link) + 1);
+  width: min(18rem, calc(100vw - 1.5rem));
+  padding: calc(var(--spacing) * 4);
+  border-color: var(--ocean);
+  background: var(--ocean);
+  color: var(--panel);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-window);
+  animation: none;
+}

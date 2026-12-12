@@ -10,6 +10,7 @@ import { createStore } from "@/lib/store";
 import type { PaidTier } from "./pricing";
 import type { InvoiceCheck, Placement, PlacementInvoice, PlacementOverview } from "./types";
 
+export const placementComparisonStore = createStore<Pick<Placement, "total" | "tier"> | null>(null);
 export const placementStore = createStore<Placement | null>(null);
 /** Панель «Стати на карту» відкрита. */
 export const placementOpenStore = createStore(false);
@@ -68,6 +69,7 @@ export const settlePlacement = async (placement: Placement): Promise<void> => {
 };
 
 export const forgetPlacement = () => {
+  placementComparisonStore.set(null);
   placementStore.set(null);
   placementOpenStore.set(false);
 };

@@ -50,3 +50,11 @@ export const bandAfter = (topUp: number, { current, total, prices }: Standing): 
 
 /** Чи можна платити цю доплату: сервер перевіряє ті самі межі. */
 export const canPayTopUp = (topUp: number, total: number) => topUp >= minPaymentFor(total) && topUp <= MAX_PAYMENT;
+
+/** Найменша разова доплата для більшої суми на рівні іншого профілю чи вище. */
+export const comparisonTopUp = (target: { tier: PlacementTier; total: number }, { current, total, prices }: Standing) => {
+  if (current > target.tier || (current === target.tier && total > target.total)) return null;
+  const floor = target.tier > current && target.tier !== 1 ? prices[target.tier] : 0;
+  const amount = Math.max(minPaymentFor(total), target.total + 1 - total, floor - total);
+  return amount <= MAX_PAYMENT ? amount : null;
+};

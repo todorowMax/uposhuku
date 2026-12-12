@@ -10,6 +10,7 @@
 
 import { useState } from "react";
 import type { RefObject, UIEventHandler } from "react";
+import { GroupPlacementAmount } from "./group-placement-amount";
 import { PerformerShortCard } from "@/components/maplibre/performer-short-card";
 import { ChevronRight, MessageSquareText, UserRound, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -65,19 +66,22 @@ export const GroupPreviewPanel = ({ members, requests, listRef, onScroll, onOpen
       <ul ref={listRef} className="group-preview-list" style={{ "--rows": members.length + requests.length } as React.CSSProperties} onScroll={handleScroll} aria-label="Виконавці й запити у групі">
         {members.map((performer) => (
           <li key={performer.id} data-person={performer.id}>
-            <Button
-              variant="bare"
-              className="group-preview-row"
-              onClick={() => onOpenPerson(performer)}
-              onFocus={(event) => scrollRowIntoStack(listRef.current, event.currentTarget.parentElement)}
-            >
+            <div className="group-preview-row">
+              <Button
+                variant="bare"
+                className="group-preview-profile"
+                aria-label={`Профіль: ${performer.name}`}
+                onClick={() => onOpenPerson(performer)}
+                onFocus={(event) => scrollRowIntoStack(listRef.current, event.currentTarget.closest("li"))}
+              />
               <span aria-hidden className="group-preview-avatar" style={avatarBackground(performer, 48)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold leading-tight text-ink">{performer.name}</span>
                 <span className="block truncate text-xs leading-snug text-ink-muted">{performer.specialty}</span>
               </span>
+              <GroupPlacementAmount performer={performer} onClose={onClose} />
               <ChevronRight aria-hidden className="group-preview-chevron size-4 shrink-0" />
-            </Button>
+            </div>
           </li>
         ))}
         {requests.map((request) => (

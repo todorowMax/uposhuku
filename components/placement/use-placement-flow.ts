@@ -9,8 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/auth/client";
 import { usePerformers } from "@/lib/map/performers";
 import type { PlacementTier } from "@/lib/map/types";
-import { loadPlacementOverview, placementStore, startPlacementPayment } from "@/lib/placement/client";
-import { bandAfter, bandRange, canPayTopUp, defaultBand, defaultTopUp, normalizeTopUp, type Band } from "@/lib/placement/amount";
+import { loadPlacementOverview, placementComparisonStore, placementStore, startPlacementPayment } from "@/lib/placement/client";
+import { bandAfter, bandRange, comparisonTopUp, canPayTopUp, defaultBand, defaultTopUp, normalizeTopUp, type Band } from "@/lib/placement/amount";
 import { effectivePlacementTier, MAX_PAYMENT, minPaymentFor, placementTopUp, TIER_FLOOR, tierFor, type PaidTier } from "@/lib/placement/pricing";
 import type { PlacementOverview } from "@/lib/placement/types";
 import { useStore } from "@/lib/store";
@@ -55,10 +55,13 @@ export const usePlacementFlow = () => {
 
   const others = useMemo(() => performers.filter((person) => !person.mine), [performers]);
   const needed = (tier: PlacementTier) => placementTopUp(tier, total, prices);
-  const selected: Band = chosenBand ?? defaultBand(current);
+  const comparison = useStore(placementComparisonStore);
+  const standing = { current, total, prices };
+  const suggestion = comparison && chosenBand === null ? comparisonTopUp(comparison, standing) : null;
+  const selected: Band = chosenBand ?? (suggestion ? bandAfter(suggestion, standing) : defaultBand(current));
   // Межі повзунка в сумі «разом сплачено»; доплата = значення повзунка мінус сплачене.
   const range = bandRange(selected, total, prices);
-  const amount = customAmount ?? defaultTopUp(selected, { current, total, prices });
+  const amount = customAmount ?? suggestion ?? defaultTopUp(selected, standing);
   const minAmount = minPaymentFor(total);
   const grantedTier = placement?.grantedTier ?? null;
   const paidAfter = tierFor(total + amount, prices);
@@ -176,6 +179,7 @@ export const usePlacementFlow = () => {
   const commitAmount = (value: number | null) => {
     const chosen = normalizeTopUp(value, total);
     if (chosen === null) {
+      setChosenBand(selected);
       setCustomAmount(null);
       return;
     }

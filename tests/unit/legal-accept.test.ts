@@ -261,7 +261,7 @@ describe("грошові дії без прийнятих умов: 409 legal_re
     expect(await code(response)).toBe("legal_reaccept_required");
     const pending = [
       { doc: "terms", version: "2026-12-02" },
-      { doc: "privacy", version: "2026-12-02" },
+      { doc: "privacy", version: "2026-12-12" },
     ];
     expect(await (await STATUS(new Request(`${ORIGIN}/x`))).json()).toMatchObject({ pending });
     expect((await ACCEPT(post({ docs: pending }))).status).toBe(200);

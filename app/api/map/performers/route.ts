@@ -3,6 +3,8 @@
 // гостю. Поруч `total`: скільки спеціалістів опубліковано всього. Віддаємо лише те, що видно на карті: ні пошти, ні id користувача
 // (id виконавця — me-<userId>, як у профілях).
 
+import { PLACEMENT_TOTAL_PRIVACY } from "@/lib/legal/config";
+import { acceptedSince } from "@/lib/server/legal-repo";
 import { offMapTags } from "@/lib/map/coverage";
 import { tagLabel } from "@/lib/tags/engine";
 import { profileToPerformer } from "@/lib/profile/to-performer";
@@ -19,6 +21,7 @@ const MAP_CACHE_TTL = 20;
 
 const compute = async () => {
   const [profiles, placement, stats, online, managed] = await Promise.all([listPublishedProfiles(), mapPlacementSnapshot(), allPerformerStats(), onlineUsers(), managedTiers()]);
+  const publicTotals = await acceptedSince([...placement.balances.keys()].filter((id) => profiles.has(id)), "privacy", PLACEMENT_TOTAL_PRIVACY);
   const onMapUsers = new Set<string>();
   const visible = [...profiles]
     .flatMap(([userId, profile]) => {
@@ -28,14 +31,19 @@ const compute = async () => {
       const performer = profileToPerformer(profile, userId, 0, tier);
       if (!performer) return [];
       onMapUsers.add(userId);
+      const balance = placement.balances.get(userId);
       return [{
-        balance: placement.totals.get(userId) ?? 0,
-        person: { ...performer, mine: false, online: online.has(userId), stats: stats.get(performer.id), ...(managedTier && { managed: true as const }) },
+        total: balance?.total ?? 0,
+        reachedAt: balance?.reachedAt ?? 0,
+        person: {
+          ...performer, mine: false, online: online.has(userId), stats: stats.get(performer.id),
+          ...(managedTier && { managed: true as const }),
+          ...(balance && !managedTier && publicTotals.has(userId) && { placementTotal: balance.total }),
+        },
       }];
     })
-    .sort((a, b) => b.person.tier - a.person.tier || b.balance - a.balance || a.person.id.localeCompare(b.person.id))
+    .sort((a, b) => b.person.tier - a.person.tier || b.total - a.total || a.reachedAt - b.reachedAt || a.person.id.localeCompare(b.person.id))
     .slice(0, 500);
-  // Групи на клієнті отримують лише порядок. Залишки платежів лишаються на сервері.
   const performers = visible.map(({ person }, index) => ({ ...person, mapPriority: visible.length - index }));
   // Усього спеціалістів з опублікованим профілем: більше, ніж на карті, бо без платного розміщення (рівень 1) на карті не видно.
   const total = Math.max(performers.length, [...profiles.keys()].filter((userId) => !userId.startsWith("demo-")).length);

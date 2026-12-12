@@ -1787,7 +1787,7 @@ export default function MapLibreScene() {
   useEffect(() => {
     if (!groupPreview) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") lensControlRef.current.hide(true);
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("[data-placement-hint]")) lensControlRef.current.hide(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1812,7 +1812,9 @@ export default function MapLibreScene() {
   };
 
   /** Поля прокрутки залишають місце для тіней, але не тримають список відкритим. */
-  const trackGroupPointer = (x: number, y: number) => {
+  const trackGroupPointer = (event: React.PointerEvent) => {
+    if (event.target instanceof Element && event.target.closest("[data-placement-hint]")) return;
+    const { clientX: x, clientY: y } = event;
     const list = groupListRef.current;
     if (!list) return;
     const box = list.getBoundingClientRect();
@@ -1954,9 +1956,10 @@ export default function MapLibreScene() {
           role="group"
           aria-label={groupTitle(previewMembers.length, groupPreview.requests.length)}
           className="group-preview glass-panel"
-          onPointerEnter={(event) => trackGroupPointer(event.clientX, event.clientY)}
-          onPointerMove={(event) => trackGroupPointer(event.clientX, event.clientY)}
-          onPointerLeave={() => {
+          onPointerEnter={trackGroupPointer}
+          onPointerMove={trackGroupPointer}
+          onPointerLeave={(event) => {
+            if (event.relatedTarget instanceof Element && event.relatedTarget.closest("[data-placement-hint]")) return;
             groupPointerInsideRef.current = false;
             lensControlRef.current.leavePanel();
           }}

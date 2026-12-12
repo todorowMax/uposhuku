@@ -17,7 +17,12 @@ let hiddenId: string | null = null;
 const merged = () => {
   // Себе не дублюємо: сервер віддає й мій профіль, а «mine» у мене свій, але цифри беремо серверні.
   const published = mine && real.find((person) => person.id === mine?.id);
-  const own = mine ? { ...mine, stats: published?.stats ?? mine.stats, mapPriority: published?.mapPriority } : null;
+  const own = mine ? {
+    ...mine,
+    stats: published?.stats ?? mine.stats,
+    mapPriority: published?.mapPriority,
+    placementTotal: published?.placementTotal,
+  } : null;
   const others = real.filter((person) => person.id !== own?.id && person.id !== hiddenId);
   return [...others, ...(own ? [own] : [])];
 };

@@ -227,7 +227,7 @@ const Chooser = ({ photo, name, check }: PlacementScreenTypes.ChooserProps) => {
       <GrantedPlacementNote placement={placement} current={current} selected={flow.selected} tierAfter={flow.tierAfter} />
       {current >= 6 && <p className="auth-lead text-center">Ви на найвищому рівні. Більшого маркера немає.</p>}
       <p className="pe-hint place-footnote">
-        Оплата разова й не залежить від кількості відгуків. Сума накопичується: докупити можна будь-коли.
+        Оплата разова й не залежить від кількості відгуків. Доплатити можна будь-коли. Загальну суму за розміщення бачать усі на карті.
         {placement && placement.payments.length > 0 && (
           <>
             {" "}
