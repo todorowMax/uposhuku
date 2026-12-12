@@ -19,7 +19,7 @@ const Comparison = ({ performer, onClose }: GroupPlacementAmountTypes.Props) => 
     <>
       <p className="font-semibold">Просування на карті</p>
       <p className="my-2 flex justify-between gap-3">
-        Зараховано за профіль <strong className="whitespace-nowrap">{amountFormat.format(performer.placementTotal ?? 0)} ₴</strong>
+        Сплачено за розміщення на карті <strong className="whitespace-nowrap">{amountFormat.format(performer.placementTotal ?? 0)} ₴</strong>
       </p>
       <p>У межах рівня вище той, у кого більша сума. За однакової суми вище той, хто досяг її раніше.</p>
       {message && <p className="mt-2">{message}</p>}
