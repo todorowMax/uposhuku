@@ -47,15 +47,17 @@ export const addPayment = async (userId: string, amount: number): Promise<Placem
 };
 
 /** Рівні всіх платників та одержувачів ручного розміщення для карти. */
-export const tiersByUser = async (): Promise<Map<string, ReturnType<typeof tierFor>>> => {
+export const mapPlacementSnapshot = async () => {
   const [all, grants] = await Promise.all([totalsByUser(), activePlacementGrants()]);
   const result = new Map<string, ReturnType<typeof tierFor>>();
   for (const userId of new Set([...all.keys(), ...grants.keys()])) {
     const paid = tierFor(all.get(userId) ?? 0, quote(othersOf(all, userId)));
     result.set(userId, effectivePlacementTier(paid, grants.get(userId) ?? null));
   }
-  return result;
+  return { tiers: result, totals: all };
 };
+
+export const tiersByUser = async () => (await mapPlacementSnapshot()).tiers;
 
 /** Видимі рівні вибраних людей. Збігаються з getPlacement(id).tier. */
 export const tiersFor = async (userIds: string[]): Promise<Map<string, ReturnType<typeof tierFor>>> => {

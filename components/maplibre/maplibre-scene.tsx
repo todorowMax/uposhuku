@@ -19,6 +19,7 @@ import { useTouchSheets } from "@/components/maplibre/use-touch-sheets";
 import { usePinHover } from "@/components/maplibre/use-pin-hover";
 import { PerformerAbout } from "@/components/maplibre/performer-about";
 import { PORTRAIT_SIZE, createPortraitCanvas, drawPortrait } from "@/lib/map/portrait";
+import { groupMembers, personFeatures, tierPx } from "@/lib/map/placement-order";
 import { CLUSTER_IMAGE_ID, clusterFaces, personFace } from "@/lib/map/cluster-faces";
 import { useRespondingPerformers } from "@/components/maplibre/use-responding-performers";
 import { FONT_BOLD, UKRAINE_TRACE_RING, buildMapStyle } from "@/lib/maplibre/style";
@@ -34,7 +35,6 @@ import type { MapRequest } from "@/lib/feed/types";
 import { DEADLINES, type PublishedRequest } from "@/lib/requests/types";
 import { avatarBackground } from "@/lib/map/avatar-style";
 import { performerStats } from "@/lib/map/stats";
-import { TIER_PX } from "@/lib/placement/tiers";
 import { markMapUnsupported } from "@/lib/map/map-unsupported";
 import { setMapReady } from "@/lib/map/ready";
 import { getRequestTags, getServerRequestTags, subscribeRequestTags } from "@/lib/map/request-tags";
@@ -77,7 +77,6 @@ const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
  * Розмір портрета на екрані за рівнем розміщення 1–6, CSS-пікселі.
  * Кроки ростуть разом із розміром, щоб сусідні рівні розрізнялися на око.
  */
-const tierPx = (performer: Performer) => TIER_PX[performer.tier - 1];
 /** Наскільки портрет виростає під курсором. */
 const HOVER_SCALE = 1.38;
 const CLUSTER_HOVER_SCALE = 1.1;
@@ -265,7 +264,7 @@ const REQUEST_GROUP_BOX = 56;
 
 interface GroupPreview {
   key: string;
-  members: Performer[];
+  memberIds: Set<string>;
   requests: MapRequest[];
   /** Збільшена група на екрані, px відносно карти. */
   box: { left: number; top: number; width: number; height: number };
@@ -441,20 +440,7 @@ const ownRequestOnMap = (request: PublishedRequest, responses: number): MapReque
 
 const toPeople = (performers: Performer[], requests: MapRequest[] = []): FeatureCollection<Point> => ({
   type: "FeatureCollection",
-  features: [...performers.map((performer) => ({
-    type: "Feature" as const,
-    id: performer.id,
-    geometry: { type: "Point" as const, coordinates: [performer.lng, performer.lat] },
-    properties: {
-      kind: "person",
-      id: performer.id,
-      requestCount: 0,
-      avatar: `avatar-${performer.avatarIndex}`,
-      size: tierPx(performer) / PORTRAIT_LOGICAL,
-      rank: performer.tier,
-      face: personFace(performer.tier, performer.avatarIndex),
-    },
-  })), ...requestFeatures(requests).features],
+  features: [...personFeatures(performers, PORTRAIT_LOGICAL), ...requestFeatures(requests).features],
 });
 const initialPeople = () => toPeople([]);
 
@@ -500,6 +486,7 @@ export default function MapLibreScene() {
   const lensRef = useRef<HTMLDivElement>(null);
   const selectedMarkerRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
+  const drawGroupLensRef = useRef((_faces: string, _requests: number) => {});
   const groupListRef = useRef<HTMLUListElement>(null);
   const groupPointerInsideRef = useRef(false);
   /**
@@ -527,6 +514,12 @@ export default function MapLibreScene() {
   const hoveredOffer = useStore(hoveredOfferStore);
   const respondingPerformers = useRespondingPerformers({ performers, activeRequest, offers: mapOffers });
   const mapPeople = useMemo(() => [...performers, ...respondingPerformers], [performers, respondingPerformers]);
+  const previewMembers = useMemo(() => groupPreview ? groupMembers(mapPeople, groupPreview.memberIds) : [], [groupPreview, mapPeople]);
+  const previewOrder = previewMembers.map(({ id }) => id).join(",");
+  const previewFaces = previewMembers.map((person, index) => personFace(previewMembers.length - index, person.avatarIndex)).join("");
+  useLayoutEffect(() => {
+    if (groupPreview && previewFaces) drawGroupLensRef.current(previewFaces, groupPreview.requests.length);
+  }, [groupPreview, previewFaces]);
   const mapPeopleRef = useRef(mapPeople);
   mapPeopleRef.current = mapPeople;
   const peopleSnapshotRef = useRef<FeatureCollection<Point>>(initialPeople());
@@ -1062,6 +1055,11 @@ export default function MapLibreScene() {
         }
         return url;
       };
+      drawGroupLensRef.current = (faces, requests) => {
+        if (lensImage && hiddenClusterId !== null) {
+          lensImage.src = lensUrl(`cluster-${faces}-${requests}`, () => createClusterImage(faces, 2, requests));
+        }
+      };
       /*
        * Ховаємо з маленькою затримкою: з групи курсор іде в її список, і
        * по дорозі перетинає кілька пікселів карти. Поки курсор у списку,
@@ -1227,7 +1225,7 @@ export default function MapLibreScene() {
           height = (CLUSTER_H / CLUSTER_RATIO) * scale;
           const faces = String(feature.properties?.faces ?? "");
           const requests = Number(feature.properties?.requests ?? 0);
-          lensImage.src = lensUrl(`cluster-${faces}-${requests}`, () => createClusterImage(faces, 2, requests));
+          drawGroupLensRef.current(faces, requests);
         } else {
           width = height = Number(feature.properties?.size ?? 1) * PORTRAIT_LOGICAL * scale;
           const avatar = String(feature.properties?.avatar ?? "avatar-0");
@@ -1251,7 +1249,7 @@ export default function MapLibreScene() {
           gsap.to(lens, { scale: target, duration: 0.35, ease: "power2.out", overwrite: true });
         }
 
-        // Для групи поруч список її людей: спершу вищий рівень розміщення.
+        // Склад групи відкритий, а порядок береться з актуального розміщення.
         groupOpen = false;
         groupPointerInsideRef.current = false;
         setGroupPreview(null);
@@ -1276,11 +1274,10 @@ export default function MapLibreScene() {
           .then((leaves) => {
             if (lensKey !== key) return;
             const ids = new Set(leaves.map((leaf) => leaf.properties?.id as string));
-            const members = mapPeopleRef.current.filter((performer) => ids.has(performer.id)).sort((a, b) => b.tier - a.tier);
             const requestIds = new Set(leaves.map((leaf) => leaf.properties?.rid as string));
             const requests = ownMapRequestsRef.current.filter((request) => requestIds.has(request.id));
             groupOpen = true;
-            setGroupPreview({ key, members, requests, box });
+            setGroupPreview({ key, memberIds: ids, requests, box });
           });
       };
 
@@ -1303,7 +1300,7 @@ export default function MapLibreScene() {
         if (!requests.length) return;
         const point = map.project((feature.geometry as Point).coordinates as [number, number]);
         const half = REQUEST_GROUP_BOX / 2;
-        setGroupPreview({ key: `${REQUEST_GROUP_KEY}${clusterId}`, members: [], requests, box: { left: point.x - half, top: point.y - half, width: REQUEST_GROUP_BOX, height: REQUEST_GROUP_BOX } });
+        setGroupPreview({ key: `${REQUEST_GROUP_KEY}${clusterId}`, memberIds: new Set(), requests, box: { left: point.x - half, top: point.y - half, width: REQUEST_GROUP_BOX, height: REQUEST_GROUP_BOX } });
       });
 
       // Клік — по тому ж маркеру, що й підсвічений наведенням: найближчому.
@@ -1422,6 +1419,7 @@ export default function MapLibreScene() {
       peopleTransitioningRef.current = false;
       peoplePendingRef.current = null;
       runPeopleTransitionRef.current = () => {};
+      drawGroupLensRef.current = () => {};
       peopleSnapshotRef.current = initialPeople();
       peopleSnapshotKeyRef.current = "";
       requestLensControlRef.current.hide(true);
@@ -1511,7 +1509,7 @@ export default function MapLibreScene() {
     // Порівнюємо лише поля, які потрапляють у GeoJSON. Інші зміни стану
     // (наприклад, hover пропозиції) не мають запускати кластеризацію.
     const key = JSON.stringify([
-      available.map((person) => [person.id, person.lng, person.lat, person.avatarIndex, person.tier]),
+      available.map((person) => [person.id, person.lng, person.lat, person.avatarIndex, person.tier, person.mapPriority]),
       ownRequests.map((request) => {
         const pin = pinLabel(request);
         return [request.id, request.point?.lng, request.point?.lat, pin.variant, pin.compact, pin.price, pin.fresh];
@@ -1759,7 +1757,7 @@ export default function MapLibreScene() {
     const top = clamp(box.top + box.height / 2 - height / 2, topEdge, Math.max(topEdge, bottomEdge - height));
     panel.style.left = `${Math.round(left)}px`;
     panel.style.top = `${Math.round(top)}px`;
-    // Стопка росте від верху: першим стоїть той, чий маркер більший. Порожнього місця над ним нема,
+    // Стопка росте від верху, першим стоїть профіль із найвищим пріоритетом. Порожнього місця над ним нема,
     // а нижній відступ потрібен лише довгому списку, щоб останній теж міг стати нагору.
     if (items.length) {
       const first = items[0];
@@ -1783,7 +1781,7 @@ export default function MapLibreScene() {
       gsap.killTweensOf(panel);
       list.style.removeProperty("max-height");
     };
-  }, [groupPreview]);
+  }, [groupPreview, previewOrder]);
 
   // Escape закриває відкритий список групи.
   useEffect(() => {
@@ -1890,7 +1888,7 @@ export default function MapLibreScene() {
     setCardNotice(null);
   };
   const touchHandlers = useRef<TouchSheetsTypes.Handlers>({ clearSelection: () => {} });
-  const touchSheets = useTouchSheets({ mapRef, mapReady: ready, people: mapPeopleRef, requests: ownMapRequestsRef, mapRequests: mapRequestItemsRef, handlers: touchHandlers, flyToRef });
+  const touchSheets = useTouchSheets({ mapRef, mapReady: ready, people: mapPeople, requests: ownMapRequestsRef, mapRequests: mapRequestItemsRef, handlers: touchHandlers, flyToRef });
   const pinHover = usePinHover();
   useEffect(() => {
     touchHandlers.current = {
@@ -1954,7 +1952,7 @@ export default function MapLibreScene() {
         <div
           ref={groupRef}
           role="group"
-          aria-label={groupTitle(groupPreview.members.length, groupPreview.requests.length)}
+          aria-label={groupTitle(previewMembers.length, groupPreview.requests.length)}
           className="group-preview glass-panel"
           onPointerEnter={(event) => trackGroupPointer(event.clientX, event.clientY)}
           onPointerMove={(event) => trackGroupPointer(event.clientX, event.clientY)}
@@ -1964,8 +1962,8 @@ export default function MapLibreScene() {
           }}
         >
           <GroupPreviewPanel
-            key={groupPreview.key}
-            members={groupPreview.members}
+            key={`${groupPreview.key}/${previewOrder}`}
+            members={previewMembers}
             requests={groupPreview.requests}
             listRef={groupListRef}
             onScroll={updateGroupStack}

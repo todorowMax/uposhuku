@@ -87,6 +87,7 @@ const PlacementAmount = ({ current, total, selected, range, amount, minAmount, t
           : <>
             {tierAfter > current ? `Рівень після оплати: ${TIER_NAMES[tierAfter]}` : `Рівень лишається: ${TIER_NAMES[tierAfter]}`}
             {total > 0 && ` · разом сплачено буде ${PRICE.format(after)} ₴`}
+            {amount >= minAmount && ". У межах одного рівня ви будете вище за тих, у кого менша сума розміщення."}
           </>}
       </p>
     </div>
