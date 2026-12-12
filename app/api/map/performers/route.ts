@@ -7,7 +7,7 @@ import { offMapTags } from "@/lib/map/coverage";
 import { tagLabel } from "@/lib/tags/engine";
 import { profileToPerformer } from "@/lib/profile/to-performer";
 import { listPublishedProfiles } from "@/lib/server/profile-repo";
-import { tiersByUser } from "@/lib/server/placement-repo";
+import { mapPlacementSnapshot } from "@/lib/server/placement-repo";
 import { onlineUsers } from "@/lib/server/presence-repo";
 import { allPerformerStats } from "@/lib/server/stats-repo";
 import { edgeCached } from "@/lib/server/edge-cache";
@@ -18,18 +18,25 @@ import { managedTiers } from "@/lib/server/managed-performer-status";
 const MAP_CACHE_TTL = 20;
 
 const compute = async () => {
-  const [profiles, tiers, stats, online, managed] = await Promise.all([listPublishedProfiles(), tiersByUser(), allPerformerStats(), onlineUsers(), managedTiers()]);
+  const [profiles, placement, stats, online, managed] = await Promise.all([listPublishedProfiles(), mapPlacementSnapshot(), allPerformerStats(), onlineUsers(), managedTiers()]);
   const onMapUsers = new Set<string>();
-  const performers = [...profiles]
+  const visible = [...profiles]
     .flatMap(([userId, profile]) => {
       const managedTier = managed.get(userId);
-      const tier = managedTier ?? tiers.get(userId) ?? 1;
+      const tier = managedTier ?? placement.tiers.get(userId) ?? 1;
       if (tier < 2) return [];
       const performer = profileToPerformer(profile, userId, 0, tier);
-      if (performer) onMapUsers.add(userId);
-      return performer ? [{ ...performer, mine: false, online: online.has(userId), stats: stats.get(performer.id), ...(managedTier && { managed: true as const }) }] : [];
+      if (!performer) return [];
+      onMapUsers.add(userId);
+      return [{
+        balance: placement.totals.get(userId) ?? 0,
+        person: { ...performer, mine: false, online: online.has(userId), stats: stats.get(performer.id), ...(managedTier && { managed: true as const }) },
+      }];
     })
+    .sort((a, b) => b.person.tier - a.person.tier || b.balance - a.balance || a.person.id.localeCompare(b.person.id))
     .slice(0, 500);
+  // Групи на клієнті отримують лише порядок. Залишки платежів лишаються на сервері.
+  const performers = visible.map(({ person }, index) => ({ ...person, mapPriority: visible.length - index }));
   // Усього спеціалістів з опублікованим профілем: більше, ніж на карті, бо без платного розміщення (рівень 1) на карті не видно.
   const total = Math.max(performers.length, [...profiles.keys()].filter((userId) => !userId.startsWith("demo-")).length);
   // Опубліковані без розміщення на карті: лише теги й скільки людей назвало кожен, без імен і id (ні в кого з них немає картки на карті).

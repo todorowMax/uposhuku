@@ -61,6 +61,16 @@ describe("пульс присутності", () => {
 const person = (id: string): Performer => ({ id, name: id, specialty: "x", stats: { months: 1, orders: 0, rating: null, reviews: 0, verifiedReviews: 0 } }) as unknown as Performer;
 
 describe("моя картка при кеші карти", () => {
+  it("власний профіль отримує новий пріоритет після доплати та повернення на тому ж рівні", () => {
+    const self = { ...person("me-rank"), tier: 2 as const };
+    setMyPerformer(self);
+    for (const mapPriority of [1, 6, 1]) {
+      setRealPerformers([{ ...self, mapPriority }]);
+      expect(getPerformers().find(({ id }) => id === self.id)).toMatchObject({ tier: 2, mapPriority });
+    }
+    setMyPerformer(null);
+  });
+
   it("щойно опублікований профіль видно, хоч кеш його ще не має", () => {
     setRealPerformers([person("me-other")]);
     setMyPerformer(person("me-self"));
