@@ -252,6 +252,20 @@
   color: var(--tide);
 }
 
+.group-placement-entry {
+  display: grid;
+  flex: none;
+  align-self: flex-start;
+  justify-items: center;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 48%, var(--panel));
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  white-space: nowrap;
+}
+
 .group-placement-amount:is(:hover, [aria-expanded="true"]) {
   background: color-mix(in srgb, var(--first-steps-marker) 28%, var(--panel));
 }

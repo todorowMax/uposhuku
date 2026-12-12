@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Performer } from "@/lib/map/types";
+import { MIN_PAYMENT } from "@/lib/placement/pricing";
 import { usePlacementComparison } from "./use-placement-comparison";
 
 const amountFormat = new Intl.NumberFormat("uk-UA");
@@ -49,7 +50,15 @@ export const GroupPlacementAmount = ({ performer, onClose }: GroupPlacementAmoun
       if (!pinned.current && !trigger.current?.matches(":hover, :focus-visible") && !panel.current?.matches(":hover, :focus-within")) close();
     }, 160);
   };
-  if (performer.placementTotal === undefined) return null;
+  if (performer.placementTotal === undefined) {
+    if (performer.tier !== 2) return null;
+    return (
+      <span className="group-placement-entry">
+        <span className="font-semibold">Старт</span>
+        <span>від {amountFormat.format(MIN_PAYMENT)} ₴</span>
+      </span>
+    );
+  }
   const price = `${amountFormat.format(performer.placementTotal)} ₴`;
   return (
     <Popover open={shown} onOpenChange={(next) => next ? setShown(true) : close()}>
