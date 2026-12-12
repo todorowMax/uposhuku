@@ -93,7 +93,7 @@ const GroupSheet = ({
             <li key={slide.kind === "person" ? slide.performer.id : slide.request.id} className="group-carousel-slide" data-active={slideIndex === index || undefined} aria-current={slideIndex === index || undefined}>
               {slide.kind === "person" ? (
                 <PerformerShortCard performer={slide.performer} cityName={cityName(slide.performer)} headerAction={(
-                  <div className="flex items-center">
+                  <div className="flex shrink-0 items-start self-start">
                     <GroupPlacementAmount performer={slide.performer} onClose={onClose} />
                     <Button variant="bare" className="group-placement-profile" aria-label={`Профіль: ${slide.performer.name}`} onClick={() => onOpenPerson(slide.performer)}>
                       <ChevronRight className="size-4" aria-hidden />

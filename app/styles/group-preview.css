@@ -5,7 +5,7 @@
   opacity: 0;
   display: grid;
   gap: 4px;
-  width: min(380px, calc(100vw - 32px));
+  width: min(450px, calc(100vw - 32px));
   max-height: min(660px, calc(100% - 140px));
   padding: 4px 0;
   border: 0;
@@ -206,7 +206,7 @@
   }
 }
 
-/* Сума має власну дію, решта рядка, включно зі стрілкою, відкриває профіль. */
+/* Рядок групи відкриває профіль. Сума розміщення живе в шапці короткої картки. */
 [data-person] > .group-preview-row {
   gap: calc(var(--spacing) * 2);
   padding-inline: calc(var(--spacing) * 3) calc(var(--spacing) * 2);
@@ -215,11 +215,6 @@
 [data-person] .group-preview-avatar {
   width: calc(var(--spacing) * 11);
   height: calc(var(--spacing) * 11);
-}
-
-.group-preview-profile ~ span,
-.group-preview-profile ~ svg {
-  pointer-events: none;
 }
 
 .group-carousel-slide .short-card > :first-child {
@@ -231,23 +226,19 @@
   height: calc(var(--spacing) * 10);
 }
 
-.group-preview-profile {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
 .group-placement-amount {
-  position: relative;
   display: inline-flex;
   flex: none;
+  align-self: flex-start;
   align-items: center;
   justify-content: center;
   gap: var(--spacing);
-  min-height: calc(var(--spacing) * 11);
+  min-height: calc(var(--spacing) * 9);
   padding-inline: calc(var(--spacing) * 2);
-  border-inline-start: 1px solid var(--line);
-  color: var(--ocean);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--first-steps-marker) 19%, var(--panel));
+  color: var(--first-steps-marker-ink);
+  font-size: var(--text-xs);
   font-weight: 650;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -262,10 +253,9 @@
 }
 
 .group-placement-amount:is(:hover, [aria-expanded="true"]) {
-  background: var(--hover-blue);
+  background: color-mix(in srgb, var(--first-steps-marker) 28%, var(--panel));
 }
 
-.group-preview-profile:focus-visible,
 .group-placement-amount:focus-visible,
 .group-placement-profile:focus-visible {
   outline: 2px solid var(--tide);

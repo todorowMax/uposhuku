@@ -47,7 +47,6 @@ const scrollRowIntoStack = (list: HTMLUListElement | null, item: HTMLElement | n
 export const GroupPreviewPanel = ({ members, requests, listRef, onScroll, onOpenPerson, onClose, onWrite, onOpenRequest }: GroupPreviewPanelTypes.Props) => {
   const [activeId, setActiveId] = useState<string | null>(members[0]?.id ?? null);
   const active = members.find((performer) => performer.id === activeId);
-
   // Активний той, кого сцена позначила data-centered після прокрутки (вона рахує стопку в тому ж onScroll).
   const handleScroll: UIEventHandler<HTMLUListElement> = (event) => {
     onScroll(event);
@@ -66,22 +65,20 @@ export const GroupPreviewPanel = ({ members, requests, listRef, onScroll, onOpen
       <ul ref={listRef} className="group-preview-list" style={{ "--rows": members.length + requests.length } as React.CSSProperties} onScroll={handleScroll} aria-label="Виконавці й запити у групі">
         {members.map((performer) => (
           <li key={performer.id} data-person={performer.id}>
-            <div className="group-preview-row">
-              <Button
-                variant="bare"
-                className="group-preview-profile"
-                aria-label={`Профіль: ${performer.name}`}
-                onClick={() => onOpenPerson(performer)}
-                onFocus={(event) => scrollRowIntoStack(listRef.current, event.currentTarget.closest("li"))}
-              />
+            <Button
+              variant="bare"
+              className="group-preview-row"
+              aria-label={`Профіль: ${performer.name}`}
+              onClick={() => onOpenPerson(performer)}
+              onFocus={(event) => scrollRowIntoStack(listRef.current, event.currentTarget.closest("li"))}
+            >
               <span aria-hidden className="group-preview-avatar" style={avatarBackground(performer, 48)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold leading-tight text-ink">{performer.name}</span>
                 <span className="block truncate text-xs leading-snug text-ink-muted">{performer.specialty}</span>
               </span>
-              <GroupPlacementAmount performer={performer} onClose={onClose} />
               <ChevronRight aria-hidden className="group-preview-chevron size-4 shrink-0" />
-            </div>
+            </Button>
           </li>
         ))}
         {requests.map((request) => (
@@ -104,6 +101,7 @@ export const GroupPreviewPanel = ({ members, requests, listRef, onScroll, onOpen
               <PerformerShortCard
                 performer={active}
                 cityName={CITIES.find((city) => city.id === active.cityId)?.name}
+                headerAction={<GroupPlacementAmount performer={active} onClose={onClose} />}
                 actions={
                   <>
                     <Button variant="quiet" onClick={() => onOpenPerson(active)}>
