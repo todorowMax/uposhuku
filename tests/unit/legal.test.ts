@@ -100,7 +100,8 @@ describe("правові тексти", () => {
   it("оферта розміщення, умови й політика мають дату нової редакції", () => {
     expect(UPDATED.safeDealOffer).toBe("13 листопада 2026 року");
     expect(UPDATED.offer).toBe("12 грудня 2026 року");
-    for (const date of [UPDATED.terms, UPDATED.privacy]) expect(date).toBe("2 грудня 2026 року");
+    expect(UPDATED.terms).toBe("2 грудня 2026 року");
+    expect(UPDATED.privacy).toBe("12 грудня 2026 року");
   });
 
   it("крипти немає в текстах, поки жоден крипто-прапорець не on; з ним з'являються розділ і попередження", () => {
