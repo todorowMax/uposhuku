@@ -14,7 +14,7 @@ import { HOLD_DAYS, MAX_DEAL, MAX_STAGE_AMOUNT, MAX_STAGES, MIN_DEAL, REVIEW_DAY
 import { MIN_FEE_PAYMENT_KOP, POSTPAID_FEE_BP } from "@/lib/fees/fees";
 import { FEE_DISPUTE_DAYS, FEE_UNDO_MINUTES } from "@/lib/fees/marks";
 import { DUE_GRACE_DAYS } from "@/lib/fees/period";
-import { MAX_PAYMENT, MIN_PAYMENT } from "@/lib/placement/pricing";
+import { MAX_PAYMENT, MIN_PAYMENT, MIN_TOP_UP } from "@/lib/placement/pricing";
 
 export const SERVICE_NAME = "Findlyfy";
 
@@ -61,7 +61,7 @@ export const CUSTOMER_PROFILE_PRIVACY = "2026-12-01";
 export const LEGAL_VERSIONS = {
   terms: "2026-12-02",
   privacy: "2026-12-02",
-  offer: "2026-12-02",
+  offer: "2026-12-12",
   safeDealOffer: "2026-11-13",
   cryptoRisk: "2026-11-13",
 } as const;
@@ -96,6 +96,7 @@ export const LEGAL_VALUES: Record<string, string> = {
   address: OPERATOR.address,
   email: CONTACT_EMAIL,
   minPayment: money(MIN_PAYMENT),
+  minTopUp: money(MIN_TOP_UP),
   maxPayment: money(MAX_PAYMENT),
   holdDays: String(HOLD_DAYS),
   maxStages: String(MAX_STAGES),

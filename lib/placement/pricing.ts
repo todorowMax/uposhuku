@@ -13,8 +13,17 @@ import type { PlacementTier } from "@/lib/map/types";
 export const MIN_PAYMENT = 100;
 /** Одна оплата: до 100 000 ₴. Ціна найвищого рівня може бути більшою, тоді її добирають кількома оплатами. */
 export const MAX_PAYMENT = 100_000;
-/** Правий край повзунка найвищого діапазону; більшу суму вводять у полі. */
+/** Правий край повзунка найвищого діапазону («разом сплачено»); більшу суму вводять у полі. */
 export const SLIDER_MAX = 10_000;
+/**
+ * Найменша доплата після першої оплати. Monobank не документує мінімальної суми рахунку
+ * (api-docs/acquiring, invoice/create: лише ціле число в копійках); 5 ₴ вибрав власник, оферта з редакції
+ * 2026-12-12 називає цю суму ({minTopUp}). Змінюючи її, піднімайте й версію оферти.
+ */
+export const MIN_TOP_UP = 5;
+
+/** Найменша оплата зараз: перша, що ставить на карту, від MIN_PAYMENT, наступні доплати від MIN_TOP_UP. */
+export const minPaymentFor = (total: number) => (total >= MIN_PAYMENT ? MIN_TOP_UP : MIN_PAYMENT);
 
 export type PaidTier = 2 | 3 | 4 | 5 | 6;
 /** Скільки сумарно треба заплатити, щоб зараз стояти на цьому рівні. */
@@ -63,7 +72,7 @@ export const effectivePlacementTier = (paid: PlacementTier, granted: PaidTier | 
   granted !== null && granted > paid ? granted : paid;
 
 export const placementTopUp = (tier: PlacementTier, total: number, prices: TierPrices): number =>
-  tier < 2 ? 0 : Math.min(MAX_PAYMENT, Math.max(MIN_PAYMENT, prices[tier as PaidTier] - total));
+  tier < 2 ? 0 : Math.min(MAX_PAYMENT, Math.max(minPaymentFor(total), prices[tier as PaidTier] - total));
 
 /** Скільки докласти до наступного рівня; null на найвищому. */
 export const toNextTier = (total: number, prices: TierPrices): { tier: PaidTier; extra: number } | null => {
