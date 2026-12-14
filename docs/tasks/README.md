@@ -12,6 +12,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-14 | [Findlyfy. Профиль поверх карты](2026-12-14-findlyfy-profile-modal.md) | done |
 | 2026-12-12 | [Базовая цена в карточке карты](2026-12-12-placement-entry-price.md) | in progress |
 | 2026-12-12 | [Сумма размещения в нижней карточке карты](2026-12-12-placement-card-release.md) | in progress |
 | 2026-12-12 | [Сумма в группе и приоритет при равенстве](2026-12-12-placement-public.md) | in progress |
