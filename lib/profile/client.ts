@@ -5,9 +5,9 @@
 // оплати розміщення (lib/map/performers.ts).
 
 import { ApiError, problemError, sessionStore } from "@/lib/auth/client";
-import { setMyPerformer } from "@/lib/map/performers";
+import { setMyPerformer, updateMyPerformer } from "@/lib/map/performers";
 import { forgetPlacement, loadPlacement } from "@/lib/placement/client";
-import { NO_PORTRAIT, withPortrait } from "@/lib/map/portrait";
+import { NO_PORTRAIT, withAvailablePortrait, withPortrait } from "@/lib/map/portrait";
 import { createStore } from "@/lib/store";
 import { profileToPerformer } from "./to-performer";
 import type { Profile } from "./types";
@@ -36,10 +36,13 @@ const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
   return data as T;
 };
 
+let markerVersion = 0;
+
 /**
  * Маркер на карті потребує опублікованого профілю й рівня розміщення від 2.
  */
 export const syncMyMarker = async () => {
+  const version = ++markerVersion;
   const session = sessionStore.get();
   const state = profileStore.get();
   const profile = state.status === "ready" ? state.profile : null;
@@ -48,14 +51,24 @@ export const syncMyMarker = async () => {
     return null;
   }
   // Рівень рахує сервер і він змінюється, коли інші платять: беремо свіжий.
-  const placement = (await loadPlacement()) ?? null;
+  const isCurrent = () => {
+    const current = sessionStore.get();
+    return version === markerVersion && state === profileStore.get() && current.status === "user" && current.user.id === session.user.id;
+  };
+  const placement = await loadPlacement();
+  if (!isCurrent()) return null;
   if (!placement || placement.tier < 2) {
     setMyPerformer(null);
     return null;
   }
   const draft = profileToPerformer(profile, session.user.id, NO_PORTRAIT, placement.tier);
-  const performer = draft && (await withPortrait(draft));
+  const performer = draft && withAvailablePortrait(draft);
   setMyPerformer(performer);
+  if (performer?.avatarIndex === NO_PORTRAIT) {
+    void withPortrait(performer).then(({ avatarIndex }) => {
+      if (avatarIndex !== NO_PORTRAIT && isCurrent()) updateMyPerformer({ avatarIndex });
+    });
+  }
   return performer;
 };
 

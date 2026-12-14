@@ -14,7 +14,8 @@ export const PORTRAIT_SIZE = 192;
 export const NO_PORTRAIT = 0;
 
 const photos = new Map<number, HTMLImageElement>();
-const indexByUrl = new Map<string, Promise<number>>();
+const pendingByUrl = new Map<string, Promise<number>>();
+const decodedByUrl = new Map<string, number>();
 let nextIndex = NO_PORTRAIT + 1;
 
 const decodePhoto = async (url: string) => {
@@ -31,16 +32,25 @@ const decodePhoto = async (url: string) => {
  * запамʼятовуємо: наступне опитування карти спробує ще раз, а поки на маркері силует.
  */
 export const portraitFor = (url: string): Promise<number> => {
-  let index = indexByUrl.get(url);
+  const decoded = decodedByUrl.get(url);
+  if (decoded !== undefined) return Promise.resolve(decoded);
+  let index = pendingByUrl.get(url);
   if (!index) {
-    index = decodePhoto(url).catch(() => {
-      indexByUrl.delete(url);
-      return NO_PORTRAIT;
-    });
-    indexByUrl.set(url, index);
+    index = decodePhoto(url).then((value) => {
+      decodedByUrl.set(url, value);
+      return value;
+    }, () => NO_PORTRAIT).finally(() => pendingByUrl.delete(url));
+    pendingByUrl.set(url, index);
   }
   return index;
 };
+
+const portraitUrl = (person: Performer) => person.photo || letterAvatarUrl(person.name);
+
+export const withAvailablePortrait = (person: Performer): Performer => ({
+  ...person,
+  avatarIndex: decodedByUrl.get(portraitUrl(person)) ?? NO_PORTRAIT,
+});
 
 /**
  * Людина, готова до карти: `avatarIndex` за її фото. Кожен, хто стає на карту (список карти, власний профіль, відгуки
@@ -48,7 +58,7 @@ export const portraitFor = (url: string): Promise<number> => {
  */
 export const withPortrait = async (person: Performer): Promise<Performer> => ({
   ...person,
-  avatarIndex: await portraitFor(person.photo || letterAvatarUrl(person.name)),
+  avatarIndex: await portraitFor(portraitUrl(person)),
 });
 
 type Circle = { x: number; y: number; radius: number };

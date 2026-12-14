@@ -14,7 +14,7 @@ const loadChannelEnabled = (): Promise<boolean> =>
       return false;
     }));
 
-/** Показувати перемикач «У Telegram-каналі», лише коли канал справді працює. */
+/** Уточнення підказки; стан каналу не змінює вибір зовнішнього доступу. */
 export const useChannelEnabled = (): boolean => {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {

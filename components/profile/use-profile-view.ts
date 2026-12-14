@@ -22,6 +22,7 @@ import { savePending, sendFirstMessage, useDialog, useDialogSync } from "@/lib/r
 import { fetchReviews } from "@/lib/reviews/client";
 import type { Review } from "@/lib/reviews/types";
 import { useStore } from "@/lib/store";
+import { trackPerformerProfileView } from "@/lib/telemetry/first-visit";
 import { EVENTS, track } from "@/lib/telemetry/track";
 import { openAfterLayers } from "@/lib/ui/use-layer-history";
 
@@ -87,7 +88,7 @@ export const useProfileView = (id: string, initial: Performer | null, initialLab
     // Перегляд власного профілю не рахуємо: подія про те, що профіль виконавця побачив хтось інший.
     const viewer = sessionStore.get();
     if (viewer.status === "user" && id === `me-${viewer.user.id}`) return;
-    track(EVENTS.performerProfileOpened, { from: "profile_page" });
+    trackPerformerProfileView(id, { from: "profile_page" });
   }, [id]);
 
   const close = () => {

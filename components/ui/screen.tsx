@@ -53,15 +53,17 @@ export namespace ScreenTypes {
     action?: React.ReactNode;
     /** Закріплений низ з головною кнопкою; без нього низу немає. */
     footer?: React.ReactNode;
-    /** Вихід закінчився і вміст знято з розмітки: хто тримав екран змонтованим заради руху, тепер може його прибрати. */
-    onClosed?: () => void;
+    /** Перший фокус після відкриття, з можливістю відновити позицію в своєму вмісті. */
+    onOpenAutoFocus?: React.ComponentProps<typeof DialogContent>["onOpenAutoFocus"];
+    /** Вихід закінчився. preventDefault лишає повернення фокусу наступному екрану. */
+    onClosed?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
     children: React.ReactNode;
   };
 }
 
 const DESKTOP = "(min-width: 768px)";
 
-const Screen = ({ open, onOpenChange, title, description, desktop = "dialog", width = "default", action, footer, onClosed, children }: ScreenTypes.Props) => {
+const Screen = ({ open, onOpenChange, title, description, desktop = "dialog", width = "default", action, footer, onOpenAutoFocus, onClosed, children }: ScreenTypes.Props) => {
   // Вузли в стані, не в ref: Radix монтує вміст пізніше за перший ефект.
   const [content, setContent] = React.useState<HTMLDivElement | null>(null);
   const [body, setBody] = React.useState<HTMLDivElement | null>(null);
@@ -107,6 +109,7 @@ const Screen = ({ open, onOpenChange, title, description, desktop = "dialog", wi
           data-chat-wide={chatWide || undefined}
           {...(description ? {} : { "aria-describedby": undefined })}
           onInteractOutside={(event) => event.preventDefault()}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onClosed}
         >
           <div className="ui-screen-header">

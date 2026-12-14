@@ -52,8 +52,8 @@ export const parseDraft = (body: Record<string, unknown> | null, options: ParseD
     budget,
     ...deadline,
     cityId,
-    // Типово показуємо; людина може вимкнути галочкою у формі.
-    channelOptIn: body?.channelOptIn !== false,
+    // Відсутнє поле зберігає чинний доступ під час правки. Для нового запису діє типове значення репозиторію.
+    channelOptIn: typeof body?.channelOptIn === "boolean" ? body.channelOptIn : undefined,
     tags: withTags(
       text,
       sentTags

@@ -11,7 +11,6 @@ import type * as Telemetry from "@/lib/telemetry/track";
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: nav.push, back: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/lib/ui/use-layer-history", () => ({ openAfterLayers: (run: () => void) => run(), afterLayerHistory: (run: () => void) => run() }));
-vi.mock("@/components/account/notification-settings", () => ({ notificationSettingsStore: { set: vi.fn() } }));
 vi.mock("@/lib/telemetry/track", async (original) => ({ ...(await original<typeof Telemetry>()), track: vi.fn() }));
 
 const user = { id: "u1", name: "Олена", email: "olena@example.com", via: "email" } as const;

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
+import { SpecialistResultsScreen } from "@/components/composer/specialist-results-screen";
 import { useActiveRequest } from "@/lib/requests/offers";
 import { useSidePanel } from "@/lib/requests/side-panel";
 import { sessionStore } from "@/lib/auth/client";
@@ -27,6 +28,10 @@ export const FeedPanelGate = () => {
   return kind === "feed" ? <FeedPanel /> : null;
 };
 
+const loadSpecialists = () => import("@/components/composer/specialist-results").then(({ SpecialistResults }) => SpecialistResults);
+
+export const LazySpecialistResults = () => <SpecialistResultsScreen load={loadSpecialists} />;
+
 const TelegramHint = dynamic(() => import("@/components/account/telegram-hint/telegram-hint").then((module) => module.TelegramHint), { ssr: false });
 
 /** Читає стан Telegram для того, хто увійшов (червона точка), а новому акаунту вантажить підказку. */
@@ -39,16 +44,18 @@ export const TelegramHintGate = () => {
 
 const PRELOAD = [loadOffers, loadFeed, () => import("@/components/profile/profile-editor"), () => import("@/components/placement/placement-panel"), () => import("@/components/deals/deal-composer/deal-composer-screen"), () => import("@/components/deals/terms-form/terms-screen")];
 
-/** Коли сторінка вільна, підтягуємо код панелей: відкриття тоді не чекає мережі. */
+/** Гостю ці панелі ще недоступні. Після входу підтягуємо їх у час простою. */
 export const PanelPreload = () => {
+  const signedIn = useStore(sessionStore).status === "user";
   useEffect(() => {
-    const run = () => PRELOAD.forEach((load) => void load());
+    if (!signedIn) return;
+    const run = () => PRELOAD.forEach((load) => void load().catch(() => undefined));
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(run, { timeout: 4000 });
       return () => window.cancelIdleCallback(id);
     }
     const id = window.setTimeout(run, 2000);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [signedIn]);
   return null;
 };

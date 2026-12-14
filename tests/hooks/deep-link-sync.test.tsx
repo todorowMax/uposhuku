@@ -7,7 +7,6 @@ import { profileEditorStore, profileStore } from "@/lib/profile/client";
 import { emptyProfile } from "@/lib/profile/types";
 import { feedCollapsedStore } from "@/lib/requests/side-panel";
 
-vi.mock("@/components/account/notification-settings", () => ({ notificationSettingsStore: { set: vi.fn() } }));
 vi.mock("@/components/chat/inbox/inbox-store", () => ({ inboxOpenStore: { set: vi.fn() } }));
 vi.mock("@/lib/map/performer-link", () => ({ startProposeWork: vi.fn() }));
 

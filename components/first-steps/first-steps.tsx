@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { firstStepsAck, firstStepsCopy, type FirstStepsTypes } from "./first-steps-copy";
 import { FirstStepsSpotlight } from "./first-steps-spotlight";
 import { useFirstSteps } from "./use-first-steps";
-import { useFirstStepsNoticeTop } from "./use-first-steps-dock";
+import { useNoticeTop } from "@/lib/ui/use-map-notices";
 import { useFirstStepsMotion } from "./use-first-steps-motion";
 import "./first-steps.css";
 
@@ -21,7 +21,7 @@ export const FirstSteps = ({ audience }: { audience: FirstStepsTypes.Role }) => 
   const { triggerRef, panelRef, innerRef } = motion;
   const returnToList = useRef(false);
   const [sideOffset, setSideOffset] = useState(12);
-  const noticeTop = useFirstStepsNoticeTop();
+  const noticeTop = useNoticeTop();
   const { title, body, help, close: closeLabel } = firstStepsCopy[audience];
 
   /** Поле, яке лишається світлим під затемненням: форма запиту або блок кнопки профілю. */

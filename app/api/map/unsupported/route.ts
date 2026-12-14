@@ -16,7 +16,7 @@ export const POST = async (request: Request) => {
     } catch {
       // Не JSON: пишемо без причини.
     }
-    logServer({ level: "info", event: "map_unsupported", message: "Карта недоступна: браузер без WebGL2", detail: { reason }, request });
+    logServer({ level: "info", event: "map_unsupported", message: "Карта недоступна", detail: { reason }, userId: null, request });
   }
   return new Response(null, { status: 204 });
 };

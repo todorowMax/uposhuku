@@ -20,7 +20,7 @@ export const sessionStore = createStore<SessionState>({ status: "loading" });
  * опублікувати чернетку запиту (lib/requests/draft.ts). `next`: внутрішній шлях, куди повернути
  * після входу через Google (посилання `/?open=…`, яке гість не встиг виконати).
  */
-export type AuthFlow = { mode: "login" | "publish" | "performer"; next?: string } | null;
+export type AuthFlow = { mode: "login" | "performer"; next?: string } | { mode: "publish"; attemptId: string } | null;
 export const authFlowStore = createStore<AuthFlow>(null);
 
 /** Мої запити, нові першими; null — ще не завантажені або гість. */
@@ -47,10 +47,12 @@ export const composingStore = createStore(false);
 /** Помилка API. `code` це стабільний код з тіла відповіді (`legal_reaccept_required`, `risk_ack_required`). */
 export class ApiError extends Error {
   readonly code?: string;
+  readonly status?: number;
 
-  constructor(message: string, code?: string) {
+  constructor(message: string, code?: string, status?: number) {
     super(message);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -58,10 +60,10 @@ export class ApiError extends Error {
 export const LEGAL_RECHECK_EVENT = "legal:recheck";
 
 /** Помилка з тіла problem+json: текст для людини й код. Відмова через умови чи борг комісії одразу просить показати шторку. */
-export const problemError = (data: { detail?: string; title?: string; code?: string } | null): ApiError => {
+export const problemError = (data: { detail?: string; title?: string; code?: string } | null, status?: number): ApiError => {
   if (data?.code === "legal_reaccept_required" && typeof window !== "undefined") window.dispatchEvent(new Event(LEGAL_RECHECK_EVENT));
   if (data?.code === FEE_OVERDUE_CODE) askFeePayment();
-  return new ApiError(data?.detail ?? data?.title ?? "Щось пішло не так. Спробуйте ще раз.", data?.code);
+  return new ApiError(data?.detail ?? data?.title ?? "Щось пішло не так. Спробуйте ще раз.", data?.code, status);
 };
 
 const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
@@ -76,7 +78,7 @@ const call = async <T,>(input: string, init?: RequestInit): Promise<T> => {
   }
   if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => null)) as (T & { detail?: string; title?: string; code?: string }) | null;
-  if (!response.ok) throw problemError(data);
+  if (!response.ok) throw problemError(data, response.status);
   return data as T;
 };
 

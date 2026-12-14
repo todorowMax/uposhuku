@@ -35,8 +35,7 @@ export const filterTags = createStore<readonly string[]>(NONE);
 /** Лише ті, хто онлайн зараз. */
 export const onlineFilter = createStore(false);
 
-/**
- * Хто підходить під теги запиту. null — запиту немає або не підійшов
- * ніхто: тоді карта й чипи рахують усіх. Ставить карта після підбору.
- */
-export const tagMatches = createStore<ReadonlySet<string> | null>(null);
+/** Відкриття тієї ж панелі з кнопки біля результатів. */
+export const filterPanelOpen = createStore(false);
+
+export const filterTagsPickerOpen = createStore(false);

@@ -8,15 +8,18 @@ export const draftWithCurrentDeadline = (draft: RequestDraft, now: Date) => {
 };
 
 /** Compare tag IDs without their display labels or order, and keep file IDs in their original order. */
-const comparableDetails = (draft: RequestDraft) => {
+export const draftExternalAccess = ({ draft, fromLink }: DraftSnapshot): boolean => draft.channelOptIn ?? !fromLink;
+
+const comparableDetails = (snapshot: DraftSnapshot) => {
+  const { draft } = snapshot;
   const date = draft.deadlineDate ?? null;
   return JSON.stringify([draft.tags.map(({ id }) => id).sort(), draft.files.map(({ id }) => id),
-    date, date === null ? draft.deadline ?? null : null, draft.cityId ?? null, draft.channelOptIn !== false]);
+    date, date === null ? draft.deadline ?? null : null, draft.cityId ?? null, draftExternalAccess(snapshot)]);
 };
 
 export const sameDraftSnapshot = (left: DraftSnapshot, right: DraftSnapshot): boolean => {
   const a = left.draft;
   const b = right.draft;
   return a.text === b.text && a.text === b.text.trim() && Boolean(left.remote) === Boolean(right.remote) &&
-    (a.budget ?? null) === (b.budget ?? null) && comparableDetails(a) === comparableDetails(b);
+    (a.budget ?? null) === (b.budget ?? null) && comparableDetails(left) === comparableDetails(right);
 };

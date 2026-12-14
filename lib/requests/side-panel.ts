@@ -5,6 +5,7 @@
 // Права колонка відповідає режиму карти: у «Виконавцях» — пропозиції,
 // у «Запитах» — запити під теги профілю.
 
+import { specialistListStore } from "@/lib/map/specialist-list";
 import { profileStore } from "@/lib/profile/client";
 import { allPerformersStore, mapModeStore } from "@/lib/feed/map-requests";
 import { offersCollapsedStore, offersViewStore, offersWideStore, useActiveRequest } from "@/lib/requests/offers";
@@ -37,6 +38,8 @@ export const useSidePanelOpen = () => {
   const { kind } = useSidePanel();
   const offersCollapsed = useStore(offersCollapsedStore);
   const feedCollapsed = useStore(feedCollapsedStore);
+  const specialistList = useStore(specialistListStore);
+  if (kind === null && specialistList.status === "open") return true;
   return kind === "offers" ? !offersCollapsed : kind === "feed" ? !feedCollapsed : false;
 };
 

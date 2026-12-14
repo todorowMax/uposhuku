@@ -3,7 +3,7 @@
 import { OwnPlacementStatus } from "@/components/placement/parts/own-placement-status";
 import { Button } from "@/components/ui/button";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from "maplibre-gl";
 import { gsap } from "gsap";
@@ -37,9 +37,9 @@ import { avatarBackground } from "@/lib/map/avatar-style";
 import { performerStats } from "@/lib/map/stats";
 import { markMapUnsupported } from "@/lib/map/map-unsupported";
 import { setMapReady } from "@/lib/map/ready";
-import { getRequestTags, getServerRequestTags, subscribeRequestTags } from "@/lib/map/request-tags";
+import { useSpecialistResults } from "@/lib/map/use-specialist-results";
 import type { Performer, PlacementTier } from "@/lib/map/types";
-import { cityFilter, filterTags, groupFilter, onlineFilter, tagMatches, useStore } from "@/lib/map/filters";
+import { cityFilter, filterTags, groupFilter, onlineFilter, useStore } from "@/lib/map/filters";
 import { bottomEdgeAboveControls, placeMobileCard, topEdgeUnderStack } from "@/lib/maplibre/stack-edges";
 import { groupTitle } from "@/lib/map/short-card";
 import { whenStyleReady } from "@/lib/maplibre/style-ready";
@@ -50,6 +50,12 @@ import { useOpenProfile } from "@/lib/profile/navigation";
 import { justPublishedStore, profileEditorStore } from "@/lib/profile/client";
 import { placementOpenStore } from "@/lib/placement/client";
 import { EVENTS, track } from "@/lib/telemetry/track";
+
+const visibleTouchSheet = (state: TouchSheetsTypes.State, people: Performer[]) => {
+  if (state?.kind === "pin") return people.some((person) => person.id === state.performer.id) ? state : null;
+  if (state?.kind === "group" && (state.group.members.length || state.group.requests.length)) return state;
+  return null;
+};
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
@@ -504,9 +510,7 @@ export default function MapLibreScene() {
   /** Тап по маркеру на дотик і наведення на одиночний маркер: стан у хуках, сюди дістаємо через ref. */
   const touchTapRef = useRef<(feature: MapGeoJSONFeature) => void>(() => {});
   const pinHoverControlRef = useRef<{ show: ReturnType<typeof usePinHover>["show"]; hide: () => void }>({ show: () => {}, hide: () => {} });
-  /** Теги з поля запиту: карта лишає лише тих, хто під них підходить. */
-  const requestTags = useSyncExternalStore(subscribeRequestTags, getRequestTags, getServerRequestTags);
-  const matches = useStore(tagMatches);
+  const search = useSpecialistResults();
   const pickedTags = useStore(filterTags);
   const performers = usePerformers();
   const activeRequest = useActiveRequest();
@@ -514,7 +518,18 @@ export default function MapLibreScene() {
   const hoveredOffer = useStore(hoveredOfferStore);
   const respondingPerformers = useRespondingPerformers({ performers, activeRequest, offers: mapOffers });
   const mapPeople = useMemo(() => [...performers, ...respondingPerformers], [performers, respondingPerformers]);
-  const previewMembers = useMemo(() => groupPreview ? groupMembers(mapPeople, groupPreview.memberIds) : [], [groupPreview, mapPeople]);
+  const mode = useStore(mapModeStore);
+  const allPerformers = useStore(allPerformersStore);
+  const groups = useStore(groupFilter);
+  const cities = useStore(cityFilter);
+  const online = useStore(onlineFilter);
+  const available = useMemo(() => {
+    if (allPerformers) return filterPerformers(mapPeople, { matches: null, groups, cities, online });
+    if (activeRequest?.status !== "open") return search.background.length > 0 ? search.background : search.people;
+    const responderIds = mapOffers.requestId === activeRequest.id ? new Set(mapOffers.responses.map((offer) => offer.performerId)) : null;
+    return mapPeople.filter((performer) => responderIds?.has(performer.id));
+  }, [allPerformers, mapPeople, groups, cities, online, activeRequest, search.background, search.people, mapOffers]);
+  const previewMembers = useMemo(() => groupPreview ? groupMembers(available, groupPreview.memberIds) : [], [groupPreview, available]);
   const previewOrder = previewMembers.map(({ id }) => id).join(",");
   const previewFaces = previewMembers.map((person, index) => personFace(previewMembers.length - index, person.avatarIndex)).join("");
   useLayoutEffect(() => {
@@ -524,14 +539,13 @@ export default function MapLibreScene() {
   mapPeopleRef.current = mapPeople;
   const peopleSnapshotRef = useRef<FeatureCollection<Point>>(initialPeople());
   const peopleSnapshotKeyRef = useRef("");
-  const peoplePendingRef = useRef<{ data: FeatureCollection<Point>; key: string } | null>(null);
+  const peopleLayoutKeyRef = useRef("");
+  const peoplePendingRef = useRef<{ data: FeatureCollection<Point>; key: string; layoutKey: string } | null>(null);
   const peopleTransitioningRef = useRef(false);
   const runPeopleTransitionRef = useRef<() => void>(() => {});
   const peopleFadeFrameRef = useRef(0);
   const peopleOpacityRef = useRef(1);
   const setClusterOpacityRef = useRef((_opacity: number) => {});
-  const mode = useStore(mapModeStore);
-  const allPerformers = useStore(allPerformersStore);
   const requestFilter = useStore(requestFilterStore);
   const requestState = useStore(mapRequestsStore);
   const myRequests = useStore(requestsStore);
@@ -549,9 +563,6 @@ export default function MapLibreScene() {
   const selectedRequestId = useStore(mapSelectedRequest);
   const selectedRequest = (mode === "requests" ? requestState.items : allPerformers ? [] : ownMapRequests)
     .find((item) => item.id === selectedRequestId && item.point);
-  const groups = useStore(groupFilter);
-  const cities = useStore(cityFilter);
-  const online = useStore(onlineFilter);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -561,7 +572,7 @@ export default function MapLibreScene() {
     try {
       map = new maplibregl.Map({
       container,
-      style: buildMapStyle(window.location.origin),
+      style: buildMapStyle(window.location.origin, { width: window.innerWidth, dpr: window.devicePixelRatio }),
       bounds: UKRAINE_BOUNDS,
       // На телефоні поле запиту вужче й нижче, а боків майже немає: країна має влізти ціла.
       fitBoundsOptions: { padding: window.innerWidth < 640 ? { top: 135, bottom: 75, left: 6, right: 6 } : { top: 190, bottom: 60, left: 40, right: 40 } },
@@ -1422,6 +1433,7 @@ export default function MapLibreScene() {
       drawGroupLensRef.current = () => {};
       peopleSnapshotRef.current = initialPeople();
       peopleSnapshotKeyRef.current = "";
+      peopleLayoutKeyRef.current = "";
       requestLensControlRef.current.hide(true);
       setClusterOpacityRef.current = () => {};
       setMapReady(false);
@@ -1429,26 +1441,6 @@ export default function MapLibreScene() {
       mapRef.current = null;
     };
   }, []);
-
-  // Теги запиту відсіюють виконавців: на карті лишаються ті, у кого є
-  // схожий тег. Якщо не підійшов ніхто, показуємо всіх, а не порожню країну.
-  // Підсумок кладемо в tagMatches: з нього чипи груп рахують лічильники.
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    // Теги запиту й теги з «Фільтрів» — один список для підбору.
-    const wanted = [...new Set([...requestTags, ...pickedTags])];
-    void (async () => {
-      const matched = wanted.length
-        ? (await import("@/lib/tags/engine")).matchProfiles(wanted, performers)
-        : null;
-      if (cancelled) return;
-      tagMatches.set(matched?.size ? matched : null);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, requestTags, pickedTags, performers]);
 
   // На мапі виконавців також показуємо власні відкриті запити замовника.
   useEffect(() => {
@@ -1489,32 +1481,25 @@ export default function MapLibreScene() {
     requestLensControlRef.current.hide(true);
   }, [ownMapRequests]);
 
-  // Після публікації запиту мапа порожня, доки не прийдуть відгуки на нього.
+  const availableIds = JSON.stringify(available.map(({ id }) => id));
   useEffect(() => {
     lensControlRef.current.hide(true);
-  }, [matches, groups, cities, online, activeRequest?.id, activeRequest?.status]);
+  }, [availableIds, activeRequest?.id, activeRequest?.status]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    const responderIds = activeRequest?.status === "open" && mapOffers.requestId === activeRequest.id
-      ? new Set(mapOffers.responses.map((offer) => offer.performerId))
-      : null;
-    const available = allPerformers
-      ? filterPerformers(mapPeople, { matches: null, groups, cities, online })
-      : activeRequest?.status === "open"
-      ? mapPeople.filter((performer) => responderIds?.has(performer.id))
-      : filterPerformers(performers, { matches, groups, cities, online });
     const ownRequests = mode === "performers" && !allPerformers ? ownMapRequests : [];
     // Порівнюємо лише поля, які потрапляють у GeoJSON. Інші зміни стану
     // (наприклад, hover пропозиції) не мають запускати кластеризацію.
-    const key = JSON.stringify([
-      available.map((person) => [person.id, person.lng, person.lat, person.avatarIndex, person.tier, person.mapPriority]),
+    const layoutKey = JSON.stringify([
+      available.map((person) => [person.id, person.lng, person.lat, person.tier, person.mapPriority]),
       ownRequests.map((request) => {
         const pin = pinLabel(request);
         return [request.id, request.point?.lng, request.point?.lat, pin.variant, pin.compact, pin.price, pin.fresh];
       }),
     ]);
+    const key = JSON.stringify([layoutKey, available.map((person) => person.avatarIndex)]);
     const source = map.getSource("people") as GeoJSONSource | undefined;
     const outgoing = map.getSource("people-outgoing") as GeoJSONSource | undefined;
     if (!source || !outgoing) return;
@@ -1522,6 +1507,7 @@ export default function MapLibreScene() {
       peoplePendingRef.current = {
         data: key === peopleSnapshotKeyRef.current ? peopleSnapshotRef.current : toPeople(available, ownRequests),
         key,
+        layoutKey,
       };
     }
     const runTransition = () => {
@@ -1530,10 +1516,11 @@ export default function MapLibreScene() {
       if (!pending || pending.key === peopleSnapshotKeyRef.current) return;
       peoplePendingRef.current = null;
       peopleTransitioningRef.current = true;
-      const instant = mode === "requests" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const instant = mode === "requests" || pending.layoutKey === peopleLayoutKeyRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (instant) {
         peopleSnapshotRef.current = pending.data;
         peopleSnapshotKeyRef.current = pending.key;
+        peopleLayoutKeyRef.current = pending.layoutKey;
         source.setData(pending.data);
         peopleTransitioningRef.current = false;
         runPeopleTransitionRef.current();
@@ -1566,6 +1553,7 @@ export default function MapLibreScene() {
         map.setPaintProperty("people-clusters-outgoing", "icon-opacity", 1);
         peopleSnapshotRef.current = latest.data;
         peopleSnapshotKeyRef.current = latest.key;
+        peopleLayoutKeyRef.current = latest.layoutKey;
         source.setData(latest.data);
         const waitForIncoming = () => {
           if (!map.isSourceLoaded("people")) {
@@ -1597,9 +1585,9 @@ export default function MapLibreScene() {
     };
     runPeopleTransitionRef.current = runTransition;
     runTransition();
-    const ids = new Set(available.map((performer) => performer.id));
+    const ids = new Set((available === search.background ? [] : available).map((performer) => performer.id));
     setSelectedId((current) => (current && ids.has(current) ? current : null));
-  }, [ready, mode, allPerformers, performers, mapPeople, ownMapRequests, matches, groups, cities, online, activeRequest?.id, activeRequest?.status, mapOffers]);
+  }, [ready, mode, allPerformers, available, ownMapRequests, activeRequest?.status, search.background]);
 
   const highlightedId = !allPerformers && activeRequest?.status === "open" && hoveredOffer?.requestId === activeRequest.id
     ? hoveredOffer.performerId
@@ -1619,7 +1607,7 @@ export default function MapLibreScene() {
   }, [ready, mode, allPerformers, activeRequest?.id, activeRequest?.status, hoveredOffer]);
 
   // Фото відгуку читається не миттєво: коли воно готове, копію маркера малюємо наново.
-  const highlightedPortrait = mapPeople.find((person) => person.id === highlightedId)?.avatarIndex;
+  const highlightedPortrait = available.find((person) => person.id === highlightedId)?.avatarIndex;
   useEffect(() => {
     const map = mapRef.current;
     const marker = selectedMarkerRef.current;
@@ -1627,7 +1615,7 @@ export default function MapLibreScene() {
     if (!ready || !map || !marker || !image) return;
     let frame = 0;
     gsap.killTweensOf(marker);
-    if (highlightedId) {
+    if (highlightedId && highlightedPortrait !== undefined) {
       const performer = mapPeopleRef.current.find((person) => person.id === highlightedId);
       if (!performer) {
         marker.hidden = true;
@@ -1890,7 +1878,7 @@ export default function MapLibreScene() {
     setCardNotice(null);
   };
   const touchHandlers = useRef<TouchSheetsTypes.Handlers>({ clearSelection: () => {} });
-  const touchSheets = useTouchSheets({ mapRef, mapReady: ready, people: mapPeople, requests: ownMapRequestsRef, mapRequests: mapRequestItemsRef, handlers: touchHandlers, flyToRef });
+  const touchSheets = useTouchSheets({ mapRef, mapReady: ready, people: available, requests: ownMapRequestsRef, mapRequests: mapRequestItemsRef, handlers: touchHandlers, flyToRef });
   const pinHover = usePinHover();
   useEffect(() => {
     touchHandlers.current = {
@@ -1902,7 +1890,12 @@ export default function MapLibreScene() {
     touchTapRef.current = touchSheets.tap;
     pinHoverControlRef.current = pinHover;
   });
-  const pinHoverPerson = pinHover.state ? mapPeople.find((performer) => performer.id === pinHover.state?.id) : undefined;
+  const { state: touchState, close: closeTouch } = touchSheets;
+  const validTouchState = visibleTouchSheet(touchState, available);
+  useEffect(() => {
+    if (touchState && !validTouchState) closeTouch();
+  }, [touchState, validTouchState, closeTouch]);
+  const pinHoverPerson = pinHover.state ? available.find((performer) => performer.id === pinHover.state?.id) : undefined;
 
   useEffect(() => {
     if (!selectedId && !selectedRequestId) return;
@@ -1916,7 +1909,7 @@ export default function MapLibreScene() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedId, selectedRequestId]);
 
-  const selected = mapPeople.find((performer) => performer.id === selectedId);
+  const selected = available.find((performer) => performer.id === selectedId);
   const selectedCity = CITIES.find((city) => city.id === selected?.cityId);
   const proposeWork = useProposeWork(selected, () => setSelectedId(null), setCardNotice);
 
@@ -1950,7 +1943,7 @@ export default function MapLibreScene() {
         <span className="request-lens-new">NEW</span>
       </div>
 
-      {groupPreview && (
+      {groupPreview && (previewMembers.length > 0 || groupPreview.requests.length > 0) && (
         <div
           ref={groupRef}
           role="group"
@@ -1982,7 +1975,7 @@ export default function MapLibreScene() {
       )}
 
       {pinHover.state && pinHoverPerson && <PinHoverCard state={pinHover.state} performer={pinHoverPerson} containerRef={containerRef} />}
-      <TouchSheets state={touchSheets.state} onOpenPerson={openFromGroup} onOpenCard={openCardFromSheet} onOpenRequest={openRequestFromGroup} onClose={touchSheets.close} onZoomGroup={(feature) => void touchSheets.zoomGroup(feature)} />
+      <TouchSheets state={validTouchState} onOpenPerson={openFromGroup} onOpenCard={openCardFromSheet} onOpenRequest={openRequestFromGroup} onClose={touchSheets.close} onZoomGroup={(feature) => void touchSheets.zoomGroup(feature)} />
 
       {/* Плашка догрузки по центру внизу, над перемикачем режиму карти. */}
       <div
@@ -2016,18 +2009,18 @@ export default function MapLibreScene() {
           <ProfileStats performer={selected} />
           <PerformerAbout
             performer={selected}
-            onOpenWork={() => openProfile(selected.id)}
+            onOpenWork={() => openProfile(selected.id, "map")}
           />
           </div>
           {selected.mine ? (
             <div className="mt-4 flex flex-col gap-2">
               <OwnPlacementStatus published fallbackTier={selected.tier} onOpen={() => placementOpenStore.set(true)} />
-              <Button variant="quiet" className="w-full" onClick={() => openProfile(selected.id)}>Переглянути профіль</Button>
-              <button type="button" onClick={() => profileEditorStore.set(true)} className="min-h-10 w-full rounded-2xl border border-[#b8c4c7] bg-white/75 px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(42,53,57,.05)] transition-colors hover:border-[#87999e] hover:bg-white">Редагувати профіль</button>
+              <Button variant="quiet" className="w-full" onClick={() => openProfile(selected.id, "map")}>Переглянути профіль</Button>
+              <Button variant="quiet" className="w-full" onClick={() => profileEditorStore.set(true)}>Редагувати профіль</Button>
             </div>
           ) : (
             <div className="mt-4 flex flex-col gap-2">
-              <button type="button" onClick={() => openProfile(selected.id)} className="min-h-10 w-full rounded-2xl border border-[#b8c4c7] bg-white/75 px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(42,53,57,.05)] transition-colors hover:border-[#87999e] hover:bg-white">Переглянути профіль</button>
+              <Button variant="quiet" className="w-full" onClick={() => openProfile(selected.id, "map")}>Переглянути профіль</Button>
               <Button variant="bare" onClick={proposeWork} className="map-card-cta">Запропонувати роботу</Button>
             </div>
           )}

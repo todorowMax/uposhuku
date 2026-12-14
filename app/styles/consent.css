@@ -13,7 +13,7 @@
   font-size: 13px;
   line-height: 1.45;
   color: var(--ink);
-  animation: consent-in 220ms var(--ease-out-quint);
+  animation: consent-in var(--dur-base) var(--ease-enter);
 }
 
 .consent-body {
@@ -28,7 +28,7 @@
   height: 40px;
   margin-top: 2px;
   transform-origin: 50% 60%;
-  animation: consent-cookie-in 600ms var(--ease-out-quint) 120ms both;
+  animation: consent-cookie-in var(--dur-enter) var(--ease-enter) var(--dur-instant) both;
 }
 
 @keyframes consent-cookie-in {
@@ -71,6 +71,10 @@ body:has(.map-page) .consent-banner {
   }
 
   body:has(.map-page .draft-library-trigger) .consent-banner {
+    bottom: calc(88px + env(safe-area-inset-bottom) + var(--draft-tab-gap) + var(--draft-tab-height));
+  }
+
+  body:has(.map-page > .feed-tab):has(.draft-library-trigger) .consent-banner {
     bottom: calc(var(--feed-tab-bottom) + var(--feed-tab-height) + var(--draft-tab-gap) * 2 + var(--draft-tab-height));
   }
 }
@@ -79,6 +83,12 @@ body:has(.map-page) .consent-banner {
   .consent-banner {
     inset-inline: 16px;
     width: auto;
+    padding: calc(var(--spacing) * 2.5);
+    gap: calc(var(--spacing) * 1.5);
+  }
+
+  .consent-cookie {
+    display: none;
   }
 }
 

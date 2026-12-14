@@ -9,7 +9,6 @@ import { useState } from "react";
 import { CITIES } from "@/lib/map/cities";
 import { deadlineWindow, resolveDeadlineDate } from "@/lib/requests/deadline-date";
 import type { Deadline } from "@/lib/requests/types";
-import { useChannelEnabled } from "@/lib/telegram/channel-client";
 
 export namespace RequestParamsTypes {
   export type Value = {
@@ -20,7 +19,7 @@ export namespace RequestParamsTypes {
     cityId: string | null;
     /** «Віддалено» обрано явно: відрізняємо від «не вказано». */
     remote: boolean;
-    /** Показати запит у публічному Telegram-каналі. */
+    /** Доступ за посиланням і можливість показу в публічному каналі Telegram. */
     channel: boolean;
   };
   export type Kind = "budget" | "deadline" | "city";
@@ -30,7 +29,6 @@ export const EMPTY_PARAMS: RequestParamsTypes.Value = { budget: null, deadline: 
 
 export const useRequestParams = (value: RequestParamsTypes.Value, onChange: (value: RequestParamsTypes.Value) => void) => {
   const [open, setOpen] = useState<RequestParamsTypes.Kind | null>(null);
-  const channelEnabled = useChannelEnabled();
   const [budgetText, setBudgetText] = useState(value.budget ? String(value.budget) : "");
   const [dateText, setDateText] = useState(value.deadlineDate ?? "");
   const [dateError, setDateError] = useState<string | null>(null);
@@ -93,5 +91,5 @@ export const useRequestParams = (value: RequestParamsTypes.Value, onChange: (val
     close();
   };
 
-  return { open, openTo, toggle, close, channelEnabled, budgetText, setBudgetText, place, set, applyBudget, pickBudget, clearBudget, dateText, dateError, dateOpen: dateOpen || value.deadlineDate !== null, dateRange: deadlineWindow(new Date()), pickDeadline, clearDeadline, startDate, changeDate, applyDate };
+  return { open, openTo, toggle, close, budgetText, setBudgetText, place, set, applyBudget, pickBudget, clearBudget, dateText, dateError, dateOpen: dateOpen || value.deadlineDate !== null, dateRange: deadlineWindow(new Date()), pickDeadline, clearDeadline, startDate, changeDate, applyDate };
 };

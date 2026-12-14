@@ -7,9 +7,12 @@ import type { CSSProperties } from "react";
 import { letterAvatarUrl } from "@/lib/profile/letter-avatar";
 import type { Performer } from "./types";
 
-export const avatarBackground = (performer: Pick<Performer, "photo" | "name">, size?: number): CSSProperties => ({
-  ...(size ? { width: size, height: size } : {}),
-  backgroundImage: performer.photo ? `url(${performer.photo})` : `url("${letterAvatarUrl(performer.name)}")`,
-  backgroundSize: "cover",
-  backgroundPosition: "center",
-});
+export const avatarBackground = (performer: Pick<Performer, "photo" | "name">, size?: number): CSSProperties => {
+  const fallback = `url("${letterAvatarUrl(performer.name)}")`;
+  return {
+    ...(size ? { width: size, height: size } : {}),
+    backgroundImage: performer.photo ? `url(${performer.photo}), ${fallback}` : fallback,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+  };
+};

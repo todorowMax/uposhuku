@@ -3,7 +3,7 @@
   position: absolute;
   z-index: var(--z-controls);
   left: max(16px, env(safe-area-inset-left));
-  bottom: max(calc(var(--first-steps-dock-bottom) + env(safe-area-inset-bottom)), calc(var(--first-steps-notice-height, 0px) + 12px));
+  bottom: max(calc(var(--first-steps-dock-bottom) + env(safe-area-inset-bottom)), calc(var(--map-notice-height, 0px) + 12px));
 }
 
 html:not([data-chrome-ready]) .first-steps-dock {
@@ -182,7 +182,27 @@ html:not([data-chrome-ready]) .first-steps-dock {
 }
 
 .ui-popover.first-steps-hub[data-state] {
-  width: 380px;
+  width: min(380px, 100vw - 1.5rem);
+}
+
+@media (max-width: 767px) {
+  body:has(.consent-banner) .map-page:has(.composer[data-expanded="true"]) .first-steps-dock {
+    display: none;
+  }
+
+  .first-steps-point {
+    display: none;
+  }
+
+  .first-steps-launcher {
+    width: auto;
+  }
+
+  .first-steps-launcher-shape {
+    flex-direction: row;
+    gap: 0.375rem;
+    padding-inline: 0.75rem;
+  }
 }
 
 .first-steps-body {

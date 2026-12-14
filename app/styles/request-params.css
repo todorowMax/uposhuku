@@ -10,17 +10,6 @@
   padding: 0 4px;
 }
 
-/* На телефоні чипи отримують свій рядок: біля кнопки «Знайти» їм тісно. */
-@media (max-width: 639px) {
-  .composer-actions {
-    grid-template-areas:
-      "params params params"
-      "attach . send";
-    /* Без проміжку рядок чипів майже торкався кнопки «Знайти» (2 px). */
-    row-gap: 8px;
-  }
-}
-
 .param-chip {
   display: inline-flex;
   flex: none;

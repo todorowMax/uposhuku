@@ -48,13 +48,13 @@ export const DailyChart = ({ points }: DailyChartTypes.Props) => {
       <details className="mt-2">
         <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ink">Таблиця за днями</summary>
         <table className="mt-2 w-full border-collapse text-start text-sm">
-          <caption className="sr-only">Перегляди, відвідувачі й дії за днями</caption>
+          <caption className="sr-only">Перегляди, відвідувачі й інші події за днями</caption>
           <thead className="border-b border-line text-ink-muted">
             <tr>
               <th scope="col" className="py-1.5 pe-2 text-start font-semibold">День</th>
               <th scope="col" className="py-1.5 pe-2 text-end font-semibold">Перегляди</th>
               <th scope="col" className="py-1.5 pe-2 text-end font-semibold">Відвідувачі</th>
-              <th scope="col" className="py-1.5 text-end font-semibold">Дії</th>
+              <th scope="col" className="py-1.5 text-end font-semibold">Інші події</th>
             </tr>
           </thead>
           <tbody>

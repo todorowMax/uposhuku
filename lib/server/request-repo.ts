@@ -140,7 +140,7 @@ export const updateRequest = async (userId: string, id: string, draft: RequestDr
   const statements = [
     db
       .update(requests)
-      .set({ text: draft.text, budget: draft.budget ?? null, deadline, deadlineDate, cityId: draft.cityId ?? null, channelOptIn: draft.channelOptIn !== false, editedAt: now, editCount: row.editCount + 1 })
+      .set({ text: draft.text, budget: draft.budget ?? null, deadline, deadlineDate, cityId: draft.cityId ?? null, channelOptIn: draft.channelOptIn, editedAt: now, editCount: row.editCount + 1 })
       .where(and(eq(requests.id, id), eq(requests.status, "open"))),
     db.delete(requestTags).where(eq(requestTags.requestId, id)),
     ...(dropped.length ? [db.delete(requestFiles).where(inArray(requestFiles.id, dropped.map((file) => file.id)))] : []),

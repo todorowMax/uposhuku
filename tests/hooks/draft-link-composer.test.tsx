@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { draft, openIncoming, SOURCE_ID, TestRequestComposer as RequestComposer } from "../helpers/draft-link-composer";
 import { authFlowStore, sessionStore, composingStore } from "@/lib/auth/client";
 import { draftLinkStore } from "@/lib/requests/draft-link-client";
-import { draftAttemptStore, finishDraftAttempt } from "@/lib/requests/draft-lifecycle";
-import { loadDraft, readDraftStorage, saveDraft } from "@/lib/requests/draft";
+import { draftAttemptStore, finishDraftAttempt, rememberGooglePublish } from "@/lib/requests/draft-lifecycle";
+import { isConfirmedDraft, loadDraft, readDraftStorage, saveDraft, writeDraft } from "@/lib/requests/draft";
 
 describe("імпорт у поле запиту", () => {
   it("заповнює поле без входу або публікації й зберігає pending=false", async () => {
@@ -16,7 +16,7 @@ describe("імпорт у поле запиту", () => {
     expect(loadDraft()?.pending).toBe(false);
     expect(loadDraft()?.draft.channelOptIn).toBe(false);
     expect(await screen.findByText("Перевірте опис і опублікуйте запит.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Опублікувати запит" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Увійти й опублікувати запит" })).toBeTruthy();
   });
   it("порожній імпорт згортається надовго і зберігає умови після повторного відкриття", async () => {
     render(<RequestComposer />);
@@ -218,7 +218,7 @@ describe("імпорт у поле запиту", () => {
     render(<RequestComposer />);
     act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     await waitFor(() => expect(loadDraft()?.imported).toBe(true));
-    fireEvent.submit(screen.getByLabelText("Що потрібно створити?").closest("form")!);
+    fireEvent.click(screen.getByRole("button", { name: "Увійти й опублікувати запит" }));
     const id = loadDraft()?.attemptId;
     expect(id).toBeTruthy();
     expect(loadDraft()?.pending).toBe(true);
@@ -228,10 +228,13 @@ describe("імпорт у поле запиту", () => {
     await waitFor(() => expect(loadDraft()?.draft.text).toBe("Змінений текст"));
   });
   it("після OAuth не втрачає pending під час очікування, а після відмови відновлює текст", async () => {
-    saveDraft(draft, true, { imported: true, attemptId: "attempt-a" });
+    writeDraft(draft, undefined, { pending: true, explicitPublish: true, meta: { imported: true, attemptId: "attempt-a" } });
+    const saved = loadDraft();
+    if (!isConfirmedDraft(saved)) throw new Error("Missing confirmed draft");
+    expect(rememberGooglePublish(saved)).toBe(true);
     window.history.replaceState(null, "", "/?auth=google");
     render(<RequestComposer />);
-    await waitFor(() => expect(authFlowStore.get()).toEqual({ mode: "publish" }));
+    await waitFor(() => expect(authFlowStore.get()).toEqual({ mode: "publish", attemptId: "attempt-a" }));
     expect(loadDraft()?.pending).toBe(true);
     expect((screen.getByLabelText("Що потрібно створити?") as HTMLTextAreaElement).value).toBe("");
     act(() => { finishDraftAttempt("cancelled", "attempt-a"); authFlowStore.set(null); });
@@ -245,7 +248,7 @@ describe("імпорт у поле запиту", () => {
     expect(loadDraft()?.pending).toBe(true);
   });
   it("не перезаписує збережений pending=true навіть без тексту у формі", async () => {
-    saveDraft({ ...draft, text: "Інша задача" }, true);
+    writeDraft({ ...draft, text: "Інша задача" }, undefined, { pending: true, explicitPublish: true, meta: { attemptId: "attempt-a" } });
     render(<RequestComposer />);
     act(() => draftLinkStore.set({ kind: "incoming", draft, sourceId: SOURCE_ID }));
     expect(await screen.findByText(/Завершіть поточну дію/)).toBeTruthy();

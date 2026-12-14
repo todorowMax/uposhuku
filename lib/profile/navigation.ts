@@ -9,6 +9,8 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
+import { markPerformerProfileOpening } from "@/lib/telemetry/first-visit";
+import type { FirstVisitTypes } from "@/lib/telemetry/first-visit.types";
 import { afterLayerHistory } from "@/lib/ui/use-layer-history";
 
 let openedInApp = false;
@@ -16,8 +18,9 @@ let openedInApp = false;
 export const useOpenProfile = () => {
   const router = useRouter();
   return useCallback(
-    (id: string) => {
+    (id: string, source: FirstVisitTypes.ProfileSource = "other") => {
       openedInApp = true;
+      markPerformerProfileOpening(id, source);
       router.push(`/p/${encodeURIComponent(id)}`);
     },
     [router],

@@ -39,10 +39,18 @@ describe("hasWebGL2", () => {
 });
 
 describe("VibeMap без WebGL2", () => {
+  it("лишає пошук доступним без відправки діагностики при GPC", () => {
+    vi.stubGlobal("navigator", { globalPrivacyControl: true });
+    stubContext(null);
+    render(<VibeMap />);
+    expect(screen.getByRole("button", { name: "Переглянути список" })).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("показує заглушку, не вантажить сцену й шле одну подію", () => {
     stubContext(null);
     render(<VibeMap />);
-    expect(screen.getByText("Карта потребує WebGL2")).toBeTruthy();
+    expect(screen.getByText("Карта недоступна")).toBeTruthy();
     expect(screen.queryByTestId("scene")).toBeNull();
     expect(document.documentElement.dataset.mapUnsupported).toBe("true");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -54,7 +62,7 @@ describe("VibeMap без WebGL2", () => {
     stubContext({ getExtension: () => null });
     render(<VibeMap />);
     expect(screen.getByTestId("scene")).toBeTruthy();
-    expect(screen.queryByText("Карта потребує WebGL2")).toBeNull();
+    expect(screen.queryByText("Карта недоступна")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -63,17 +71,44 @@ describe("VibeMap без WebGL2", () => {
     render(<VibeMap />);
     act(() => markMapUnsupported("init-failed"));
     act(() => markMapUnsupported("init-failed"));
-    expect(screen.getByText("Карта потребує WebGL2")).toBeTruthy();
+    expect(screen.getByText("Карта недоступна")).toBeTruthy();
     expect(screen.queryByTestId("scene")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("ChromeReveal", () => {
+  it("дозволяє вводити запит до завантаження сцени", () => {
+    render(<ChromeReveal />);
+    expect(getMapSupport()).toBe("pending");
+    expect(document.documentElement.dataset.chromeReady).toBe("true");
+  });
+
+  it("враховує банер навіть без підказок і прибирає відступ після його закриття", async () => {
+    const observe = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      observe = observe;
+      disconnect() {}
+    });
+    const root = document.documentElement;
+    render(<ChromeReveal />);
+    const banner = document.createElement("aside");
+    banner.className = "consent-banner";
+    Object.defineProperty(banner, "offsetTop", { value: window.innerHeight - 223 });
+    document.body.appendChild(banner);
+    try {
+      await vi.waitFor(() => expect(root.style.getPropertyValue("--map-notice-height")).toBe("223px"));
+      expect(observe).toHaveBeenCalledWith(banner);
+    } finally {
+      banner.remove();
+    }
+    await vi.waitFor(() => expect(root.style.getPropertyValue("--map-notice-height")).toBe(""));
+  });
+
   it("відкриває панелі одразу, коли карта недоступна", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     render(<ChromeReveal />);
-    expect(document.documentElement.dataset.chromeReady).toBeUndefined();
+    expect(document.documentElement.dataset.chromeReady).toBe("true");
     act(() => {
       probeMapSupport();
       markMapUnsupported("init-failed");

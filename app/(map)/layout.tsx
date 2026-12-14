@@ -3,9 +3,7 @@
 // Карта й усе, що над нею, живуть тут, а не в page.tsx: при переході між
 // головною й профілем виконавця (/p/[id]) вони не перестворюються.
 import { AccountButton } from "@/components/account/account-button";
-import { NotificationSettings } from "@/components/account/notification-settings";
-import { DeleteAccountScreen } from "@/components/account/delete-account-screen";
-import { ExportDataScreen } from "@/components/account/export-data-screen";
+import { AccountScreens } from "@/components/account/account-screens";
 import { TabBadge } from "@/components/account/tab-badge";
 import { FirstStepsHub } from "@/components/first-steps/lazy-first-steps";
 import { ChromeReveal } from "@/components/map/chrome-reveal";
@@ -18,7 +16,7 @@ import { MapRequestsSync } from "@/lib/feed/map-requests";
 import { RealPerformersSync } from "@/lib/map/performers-sync";
 import { RealtimeSync } from "@/lib/realtime/client";
 import { RequestComposer } from "@/components/composer/request-composer";
-import { FeedPanelGate, OffersPanelGate, PanelPreload, TelegramHintGate } from "@/components/map/lazy-panels";
+import { FeedPanelGate, LazySpecialistResults, OffersPanelGate, PanelPreload, TelegramHintGate } from "@/components/map/lazy-panels";
 import { FeesHost } from "@/components/fees/fees-host";
 import { PlacementPanel } from "@/components/placement/placement-host";
 import { InboxPanel } from "@/components/chat/inbox/inbox-panel";
@@ -27,6 +25,7 @@ import { MyProfileSync } from "@/components/profile/my-profile-sync";
 import { ProfileEditorHost } from "@/components/profile/profile-editor-host";
 import { MapSkeleton } from "@/components/map-skeleton";
 import { VibeMap } from "@/components/maplibre/vibe-map";
+import { FirstVisitTelemetry } from "@/components/telemetry/first-visit-telemetry";
 
 /* Карта на весь екран, поле запиту над нею, нижні панелі в одному ряду. */
 export default function MapLayout({ children, modal }: Readonly<{ children: React.ReactNode; modal: React.ReactNode }>) {
@@ -44,6 +43,7 @@ export default function MapLayout({ children, modal }: Readonly<{ children: Reac
       </RequestComposer>
       <FirstStepsHub />
       <ChromeReveal />
+      <FirstVisitTelemetry />
       <DeepLinkSync />
       <DealSync />
       <PaymentReturnSync />
@@ -51,12 +51,11 @@ export default function MapLayout({ children, modal }: Readonly<{ children: Reac
       <RealPerformersSync />
       <RealtimeSync />
       <TabBadge />
-      <NotificationSettings />
+      <AccountScreens />
       <TelegramHintGate />
-      <ExportDataScreen />
-      <DeleteAccountScreen />
       <OffersPanelGate />
       <FeedPanelGate />
+      <LazySpecialistResults />
       <ProfileEditorHost />
       <MyProfileSync />
       <PlacementPanel />

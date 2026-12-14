@@ -45,6 +45,13 @@ beforeEach(() => {
 const draft = { text: "Потрібен Telegram-бот для запису клієнтів", budget: 5000, deadline: "week", cityId: "lviv", channelOptIn: true, tags: [{ id: "telegram-bot", label: "Telegram-бот" }], files: [{ name: "brief.pdf", size: 1200, type: "application/pdf" }] };
 
 describe("PATCH /api/requests/:id: правка", () => {
+  it("правка без ознаки зовнішнього доступу зберігає попередній вибір", async () => {
+    const created = await body(await POST(jsonRequest("POST", { ...draft, channelOptIn: false })));
+    const edited = await edit(created.request.id, { text: "Оновлений опис запиту" });
+    expect(edited.status).toBe(200);
+    expect((await body(edited)).request.channelOptIn).toBe(false);
+  });
+
   it("автор змінює текст, умови, теги, файли й галочку каналу; createdAt і порядок не змінюються", async () => {
     const created = await body(await POST(jsonRequest("POST", draft)));
     const before = created.request;

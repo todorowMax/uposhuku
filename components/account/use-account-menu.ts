@@ -7,8 +7,7 @@
 
 import { createElement, type ReactNode } from "react";
 import { Bell, FileText, Inbox, ListChecks, LogOut, MapPinned, ShieldCheck, Trash2, UserRound, Wallet } from "@/components/icons";
-import { notificationSettingsStore } from "@/components/account/notification-settings";
-import { deleteScreenStore, exportScreenStore } from "@/lib/account/client";
+import { deleteScreenStore, exportScreenStore, notificationSettingsStore } from "@/lib/account/client";
 import { logout, requestsStore, showMyRequests } from "@/lib/auth/client";
 import { feedCountStore } from "@/lib/feed/client";
 import { feesOpenStore, feesStore } from "@/lib/fees/client";
@@ -24,7 +23,7 @@ import { openMyProfile } from "@/lib/profile/my-profile";
 import { feedCollapsedStore, useIsPerformer } from "@/lib/requests/side-panel";
 import { useStore } from "@/lib/store";
 import { useTelegramDot } from "@/lib/telegram/use-telegram";
-import { EVENTS, track } from "@/lib/telemetry/track";
+import { trackPerformerCtaClicked } from "@/lib/telemetry/first-visit";
 
 export namespace AccountMenuTypes {
   export type Item = {
@@ -77,7 +76,7 @@ export const useAccountMenu = (): AccountMenuTypes.Item[] => {
       label: profile ? "Мій профіль" : "Стати виконавцем",
       note: profileNote,
       run: () => {
-        track(EVENTS.performerCtaClicked, { from: "menu" });
+        trackPerformerCtaClicked({ from: "menu" });
         openMyProfile();
       },
     },

@@ -12,6 +12,11 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-14 | [Findlyfy 1. Поиск и публикация](2026-12-14-findlyfy-first-visit-r1.md) | done |
+| 2026-12-14 | [Findlyfy 2. Список и ранний ввод](2026-12-14-findlyfy-first-visit-r2.md) | done |
+| 2026-12-14 | [Findlyfy 3. Скорость, отчёты и пилот](2026-12-14-findlyfy-first-visit-r3.md) | partly done |
+| 2026-12-14 | [План исправлений первого визита, поиска и аналитики Findlyfy](2026-12-14-findlyfy-first-visit-plan.md) | done |
+| 2026-12-14 | [Первое посещение Findlyfy после поста и скорость карты](2026-12-14-findlyfy-first-visit.md) | done |
 | 2026-12-12 | [Базовая цена в карточке карты](2026-12-12-placement-entry-price.md) | in progress |
 | 2026-12-12 | [Сумма размещения в нижней карточке карты](2026-12-12-placement-card-release.md) | in progress |
 | 2026-12-12 | [Сумма в группе и приоритет при равенстве](2026-12-12-placement-public.md) | in progress |

@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { Code2, MapPinned, UserRound } from "@/components/icons";
 import { FirstSteps } from "@/components/first-steps/lazy-first-steps";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
-import { AccountMenu } from "@/components/account/account-menu";
 import { Button } from "@/components/ui/button";
 import { LegendButton } from "@/components/map/legend";
 import { authFlowStore, loadSession, sessionStore } from "@/lib/auth/client";
@@ -13,8 +13,13 @@ import { placementOpenStore, placementStore } from "@/lib/placement/client";
 import { isPromoted } from "@/lib/placement/tiers";
 import { profileEditorStore, profileStore } from "@/lib/profile/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
-import { EVENTS, track } from "@/lib/telemetry/track";
+import { trackPerformerCtaClicked } from "@/lib/telemetry/first-visit";
 import { initialOf } from "@/lib/profile/letter-avatar";
+
+const AccountMenu = dynamic(() => import("./account-menu").then((module) => module.AccountMenu), {
+  ssr: false,
+  loading: () => <span aria-hidden className="size-12" />,
+});
 
 /**
  * Акаунт по центру знизу, щоб угорі лишалось лише поле запиту.
@@ -61,7 +66,7 @@ export const AccountButton = () => {
           <Button
             variant="bare"
             onClick={() => {
-              track(EVENTS.performerCtaClicked, { from: "guest" });
+              trackPerformerCtaClicked({ from: "guest" });
               authFlowStore.set({ mode: "performer" });
             }}
             className="account-login account-performer"
@@ -95,7 +100,7 @@ export const AccountButton = () => {
                 placementOpenStore.set(true);
                 return;
               }
-              track(EVENTS.performerCtaClicked, { from: "banner" });
+              trackPerformerCtaClicked({ from: "banner" });
               profileEditorStore.set(true);
             }}
             className="account-login account-performer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:max-w-24 max-sm:leading-tight max-sm:whitespace-normal"

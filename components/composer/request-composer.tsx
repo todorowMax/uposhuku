@@ -3,31 +3,41 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, ArrowUp } from "@/components/icons";
+import { ArrowUp } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
 import { applyGlassPreference } from "@/lib/ui/glass";
 import { useExitMount } from "@/lib/ui/use-exit-mount";
-import { setRequestTags } from "@/lib/map/request-tags";
+import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
+import { useMediaQuery } from "@/lib/ui/use-media-query";
+import { setSpecialistSearchInput } from "@/lib/map/request-tags";
+import { openSpecialistList, specialistListStore } from "@/lib/map/specialist-list";
+import { useSpecialistSearchInput } from "@/lib/map/use-specialist-search-input";
 import { setMapMode } from "@/lib/feed/map-requests";
 import { DraftLibraryControl } from "@/components/composer/draft-library-control";
 import { Attachments } from "@/components/composer/attachments";
 import { FilePickerButton } from "@/components/composer/file-picker-button";
 import { RequestTagRow } from "@/components/composer/request-tag-row";
+import { RequestAudience } from "@/components/composer/request-audience";
 import { useRequestFiles } from "@/components/composer/use-request-files";
 import { useRequestTags } from "@/components/composer/use-request-tags";
 import { SpecialistFilters } from "@/components/composer/specialist-filters";
+import { SpecialistListButton } from "@/components/composer/specialist-list-button";
 import { EMPTY_PARAMS, RequestParams, type RequestParamsValue } from "@/components/composer/request-params";
 import { FirstSteps } from "@/components/first-steps/lazy-first-steps";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { RequestDock } from "@/components/requests/request-dock";
+import { RequestTextMirror } from "@/components/composer/parts/request-text-mirror";
 import { SpecialistCoverage } from "@/components/composer/parts/specialist-coverage";
 import { RestoreNotice } from "@/components/requests/restore-notice";
 import { authFlowStore, requestsStore, sessionStore, showMyRequests } from "@/lib/auth/client";
@@ -36,9 +46,10 @@ import { useSidePanelOpen, useSidePanelWide } from "@/lib/requests/side-panel";
 import { loadDraft } from "@/lib/requests/draft";
 import { draftPublicationStore } from "@/lib/requests/draft-lifecycle";
 import { useDraftLinkImport } from "@/components/composer/use-draft-link-import";
-import { REQUEST_TEXT_MAX } from "@/lib/requests/types";
+import { REQUEST_TEXT_MAX, REQUEST_TEXT_MIN } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
+import { markExplicitSearch, trackComposerInputStarted, trackComposerReady, trackRequestSubmitClicked } from "@/lib/telemetry/first-visit";
 import { useProposeTarget } from "./use-propose-target";
 
 const DraftLinkNotice = dynamic(() => import("./draft-link-notice").then((module) => module.DraftLinkNotice), {
@@ -47,6 +58,7 @@ const DraftLinkNotice = dynamic(() => import("./draft-link-notice").then((module
 
 /** Скільки рядків поле показує, перш ніж почати прокручуватися всередині. */
 const MAX_ROWS = 5;
+const MOBILE_MAX_ROWS = 3;
 
 export namespace RequestComposerTypes {
   export type Props = { children?: ReactNode };
@@ -60,9 +72,7 @@ export namespace RequestComposerTypes {
  * Файли (скріпка в нижньому ряду) лише для тих, хто увійшов: вони вантажаться в R2 одразу після вибору,
  * а в чернетку йдуть їхні id (components/composer/use-request-files, app/api/request-files).
  *
- * «Знайти виконавців» публікує запит: гість вводить пошту й код з листа
- * (components/auth/auth-panel), хто увійшов — публікує одразу. Поки вхід
- * і збереження — заглушки (lib/auth/config.ts).
+ * Enter у полі відкриває результати пошуку. Окрема кнопка підтверджує публікацію.
  */
 export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
   const [text, setText] = useState("");
@@ -74,9 +84,10 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
   const { mentions, selected, suggestions } = tags;
   const authFlow = useStore(authFlowStore);
   const authSheet = useExitMount(authFlow);
+  const specialistList = useStore(specialistListStore);
+  const listActive = specialistList.status !== "closed";
   const publishingId = useStore(draftPublicationStore);
   const publishing = Boolean(publishingId && loadDraft()?.attemptId === publishingId);
-  const composerLocked = publishing || authFlow?.mode === "publish";
   const session = useStore(sessionStore);
   const requests = useStore(requestsStore);
   /**
@@ -91,6 +102,8 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const narrowViewport = useMediaQuery("(max-width: 639px)");
+  useKeyboardInset(formRef, narrowViewport);
   const phaseTimerRef = useRef<number | null>(null);
   const focusTracked = useRef(false);
   const tagsTracked = useRef(false);
@@ -134,7 +147,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
     inputRef.current?.focus();
   });
 
-  const closeInput = () => {
+  const closeInput = useEffectEvent(() => {
     if (inputPhase === "closed" || inputPhase === "closing" || text.trim() !== "" || files.items.length > 0) return;
     clearPhaseTimer();
     if (inputPhase === "wide") {
@@ -151,7 +164,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
         phaseTimerRef.current = null;
       }, 380);
     }, 300);
-  };
+  });
 
   useEffect(() => {
     if (inputPhase === "closed") return;
@@ -163,7 +176,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
     };
     document.addEventListener("click", onOutsideClick);
     return () => document.removeEventListener("click", onOutsideClick);
-  }, [inputPhase, text, files.items.length]);
+  }, [inputPhase]);
 
   // Перший раз, коли з тексту з'явився тег: чи розуміє словник, що пишуть люди.
   useEffect(() => {
@@ -172,28 +185,26 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
     track(EVENTS.composerTagsDetected, { tags: mentions.length });
   }, [mentions]);
 
-  // Карта відсіює виконавців за тегами запиту. Із затримкою: поки слово
-  // недописане, тег може з'явитися й зникнути, а карта не має смикатися.
+  // Під час набору фільтр застосовується із затримкою. Пошук за Enter бере поточний ввід.
   const activeTags = activeRequest?.status === "open" ? activeRequest.tags.map((tag) => tag.id).join(",") : "";
-  useEffect(() => {
-    const tags = activeRequest ? (activeTags ? activeTags.split(",") : []) : selected;
-    const timer = window.setTimeout(() => setRequestTags(tags), activeRequest ? 0 : 350);
-    return () => window.clearTimeout(timer);
-    // activeTags — рядок, щоб новий масив того самого запиту не перезапускав ефект.
-  }, [selected, activeTags, Boolean(activeRequest)]);
+  const activeTagIds = useMemo(() => activeTags ? activeTags.split(",") : [], [activeTags]);
+  const hasDescription = Boolean(text.trim());
+  useSpecialistSearchInput(activeRequest ? activeTagIds : selected, !activeRequest && hasDescription, Boolean(activeRequest));
 
   const library = useDraftLinkImport({ text, setText, params, setParams, tags, files, selected, inputRef,
     setInputPhase, setNarrowing, clearPhaseTimer });
-  const { link, issue, fromLink, storedWithFiles, attempt, expiredDate, paramsVersion } = library;
+  const { link, issue, fromLink, storedWithFiles, attempt, expiredDate, paramsVersion, pendingReview } = library;
+  const composerLocked = publishing || authFlow?.mode === "publish" || pendingReview;
 
-  // Повернулися з Google з чернеткою: публікуємо її, як після коду з листа.
+  // ChromeReveal makes the field visible at hydration. Confirm it can take input before tracking.
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.pathname === "/draft-request" || url.searchParams.get("auth") !== "google") return;
-    url.searchParams.delete("auth");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    queueMicrotask(() => { if (loadDraft()?.pending) authFlowStore.set({ mode: "publish" }); });
-  }, []);
+    if (activeRequest || authFlow || composerLocked) return;
+    const frame = window.requestAnimationFrame(() => {
+      const field = inputRef.current;
+      if (field && !field.matches(":disabled") && field.getClientRects().length && getComputedStyle(field).visibility === "visible") trackComposerReady();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeRequest, authFlow, composerLocked]);
 
   /*
    * Висота під текст. Скидаємо в auto перед виміром, інакше scrollHeight
@@ -218,10 +229,11 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
     const currentPadding = Number.parseFloat(styles.paddingTop) + Number.parseFloat(styles.paddingBottom);
     const finalPadding = 6;
     const natural = textarea.scrollHeight - currentPadding + finalPadding;
-    const maxHeight = lineHeight * MAX_ROWS + finalPadding;
-    textarea.style.height = `${Math.max(lineHeight * 2 + finalPadding, Math.min(natural, maxHeight))}px`;
+    const maxHeight = lineHeight * (narrowViewport ? MOBILE_MAX_ROWS : MAX_ROWS) + finalPadding;
+    const minHeight = lineHeight * (narrowViewport ? 1 : 2) + finalPadding;
+    textarea.style.height = `${Math.max(minHeight, Math.min(natural, maxHeight))}px`;
     textarea.style.overflowY = natural > maxHeight ? "auto" : "hidden";
-  }, [text, inputPhase]);
+  }, [text, inputPhase, narrowViewport]);
 
   // Скло під полем лише там, де розмиття не гальмує (lib/ui/glass.ts).
   useEffect(applyGlassPreference, []);
@@ -230,7 +242,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
    * Чернетку кладемо в браузер до входу: після Google сторінка
    * перезавантажується, і без неї запит загубився б.
    */
-  const isComposerLocked = () => authFlowStore.get()?.mode === "publish" ||
+  const isComposerLocked = () => pendingReview || authFlowStore.get()?.mode === "publish" ||
     Boolean(draftPublicationStore.get() && draftPublicationStore.get() === loadDraft()?.attemptId);
   const guardedTags = {
     ...tags,
@@ -239,19 +251,16 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
     toggleTag: (id: string) => !isComposerLocked() && tags.toggleTag(id),
   };
 
-  const submit = (event?: FormEvent) => {
-    event?.preventDefault();
-    if (isComposerLocked()) return;
-    if (text.trim().length < 3) {
-      inputRef.current?.focus();
-      return;
-    }
+  const canPublish = text.trim().length >= REQUEST_TEXT_MIN;
+  const submit = () => {
+    if (isComposerLocked() || !canPublish || session.status === "loading") return;
     // Запит з файлами, що ще вантажаться, пішов би без них.
     if (files.busy) return;
-    const draft = library.preparePublish();
-    if (!draft) return;
-    track(EVENTS.requestSubmitClicked, { tags: draft.tags.length, has_budget: Boolean(draft.budget), has_city: Boolean(draft.cityId), files: draft.files.length });
-    authFlowStore.set({ mode: "publish" });
+    const saved = library.preparePublish();
+    if (!saved) return;
+    const { draft } = saved;
+    trackRequestSubmitClicked({ tags: draft.tags.length, has_budget: Boolean(draft.budget), has_city: Boolean(draft.cityId), files: draft.files.length });
+    authFlowStore.set({ mode: "publish", attemptId: saved.attemptId });
   };
 
   const onPublished = () => {
@@ -269,10 +278,12 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
 
   // Enter шукає, Shift+Enter переносить рядок, як у чатах.
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      if (text.trim().length >= 3) submit();
-    }
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    event.preventDefault();
+    if (isComposerLocked()) return;
+    markExplicitSearch();
+    setSpecialistSearchInput(selected, hasDescription);
+    openSpecialistList(event.currentTarget);
   };
 
   // Навіть коли тегів ще нема, під текстом стоїть «+ Додати тег».
@@ -283,7 +294,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
       {link.kind === "loading" ? "Відкриваємо запит…" : "Перевірте опис і опублікуйте запит."}
     </p>
   ) : null;
-  const submitLabel = fromLink ? "Опублікувати запит" : "Знайти виконавців";
+  const submitLabel = session.status === "user" ? "Опублікувати запит" : "Увійти й опублікувати запит";
   const hasTray = showNotice || selected.length > 0 || suggestions.length > 0 || text.trim() !== "" || files.items.length > 0;
 
   const previousNotice = useRef({ link: null as typeof link | null, showError: false });
@@ -313,7 +324,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
       // Беремо кінцеву висоту textarea й відступів, а не їхні проміжні
       // значення під час CSS-переходу: інакше контейнер змінює ціль на льоту.
       const fieldHeight = Number.parseFloat(inputRef.current?.style.height ?? "") || 40;
-      // Ряд дій на телефоні двоповерховий (чипи, потім «+» і «Знайти»): беремо справжню висоту, а не 40px.
+      // На телефоні дії можуть займати кілька рядків.
       const actionsHeight = Math.max(40, form.querySelector<HTMLElement>(".composer-actions")?.offsetHeight ?? 40);
       const height = 12 + 10 + fieldHeight + actionsHeight + 6 + (trayHeight ? trayHeight + 6 : 0);
       form.style.height = `${Math.max(58, Math.ceil(height))}px`;
@@ -344,7 +355,7 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
         aria-busy={publishing || undefined}
         hidden={Boolean(activeRequest)}
         ref={formRef}
-        onSubmit={submit}
+        onSubmit={(event) => event.preventDefault()}
         data-expanded={expanded}
         data-wide={wide}
         data-actions-visible={actionsVisible}
@@ -370,17 +381,16 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
           {proposeLabel ?? "Що потрібно створити?"}
         </label>
         <div className="composer-field">
-          {/* Копія тексту під полем: підкреслює слова, з яких узяті теги. */}
-          <div ref={mirrorRef} aria-hidden className="composer-input composer-mirror text-base leading-6">
-            {highlight(text, mentions)}
-          </div>
-          <textarea
+          <RequestTextMirror ref={mirrorRef} text={text} mentions={mentions} />
+          <Textarea
             id="request"
+            variant="bare"
             ref={inputRef}
             value={text}
             onChange={(event) => {
               if (isComposerLocked()) return;
               const value = event.target.value;
+              if (value !== text) trackComposerInputStarted();
               setText(value);
               if (!value.trim()) tags.reset();
             }}
@@ -400,33 +410,33 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
           <div className="composer-actions">
             {session.status === "user" && <FilePickerButton onPick={(event) => { if (!isComposerLocked()) files.pick(event); }} tabIndex={actionsVisible ? 0 : -1} />}
             <RequestParams key={paramsVersion} value={params} onChange={(value) => { if (!isComposerLocked()) setParams(value); }} />
-            <button
-              type="submit"
-              tabIndex={actionsVisible ? 0 : -1}
-              disabled={files.busy}
-              aria-label={submitLabel}
-              className="composer-send composer-action flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 text-[15px] font-medium text-white hover:bg-[var(--brand-solid-hover)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60"
-            >
-              <span className="pl-1">{submitLabel}</span>
-              <ArrowRight className="size-4" />
-            </button>
+            {canPublish && <RequestAudience className="composer-audience" descriptionId="request-audience" shared={params.channel}
+              onChange={(channel) => { if (!isComposerLocked()) setParams((current) => ({ ...current, channel })); }} />}
+            <div className="composer-search-actions">
+              <SpecialistListButton tags={selected} hasDescription={hasDescription} expanded />
+              {canPublish && (
+                <Button variant="secondary" onClick={submit} tabIndex={actionsVisible ? 0 : -1} data-publish-request
+                  disabled={files.busy || session.status === "loading"} aria-describedby="request-audience">
+                  {submitLabel}
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
-        <span className="composer-compact-send-wrap" style={{ position: "absolute", top: 8, right: 8, width: 40, height: 40 }}>
-          <button
-            type="button"
+        <span className="composer-compact-send-wrap">
+          <Button
+            variant="bare"
             aria-label="Описати задачу"
             aria-hidden={expanded}
             tabIndex={expanded ? -1 : 0}
             onClick={() => { inputRef.current?.focus(); openInput(); }}
             className="composer-compact-send flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand-solid)] text-white hover:bg-[var(--brand-solid-hover)]"
-            style={{ transform: inputPhase === "opening" || inputPhase === "open" ? "translateX(48px)" : "translateX(0)" }}
           >
             <ArrowUp className="size-[18px]" />
-          </button>
+          </Button>
         </span>
-        {showFirstSteps && <FirstSteps audience="customer" />}
+        {showFirstSteps && !listActive && <FirstSteps audience="customer" />}
         </fieldset>
       </form>
 
@@ -434,36 +444,18 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
       {!authFlow && !activeRequest ? (
         <SpecialistFilters
           expanded={wide}
+          listAction={!expanded && <SpecialistListButton tags={selected} hasDescription={hasDescription} expanded={false} />}
           myRequests={requestCount > 0 ? { count: requestCount, onOpen: showMyRequests } : null}
         />
       ) : null}
     </div>
     <div className="bottom-controls">
       {children}
-      <DraftLibraryControl drafts={library.drafts} currentId={library.editorId} stale={library.stale} inputRef={inputRef}
+      {!listActive && <DraftLibraryControl drafts={library.drafts} currentId={library.editorId} stale={library.stale} inputRef={inputRef}
         blocked={Boolean(authFlow || publishing || files.busy || files.items.length || link.kind === "loading" ||
           link.kind === "incoming" || library.drafts.some(({ pending }) => pending))}
-        onSelect={library.selectDraft} onDelete={library.deleteDraft} />
+        onSelect={library.selectDraft} onDelete={library.deleteDraft} />}
     </div>
     </>
   );
 };
-
-/** Текст із підкресленими згадками тегів; кінцевий перенос рядка, як у textarea. */
-function highlight(text: string, mentions: { start: number; end: number }[]): ReactNode[] {
-  const parts: ReactNode[] = [];
-  let cursor = 0;
-  for (const mention of mentions) {
-    if (mention.start < cursor) continue;
-    parts.push(text.slice(cursor, mention.start));
-    parts.push(
-      <mark key={mention.start} className="composer-mention">
-        {text.slice(mention.start, mention.end)}
-      </mark>
-    );
-    cursor = mention.end;
-  }
-  parts.push(text.slice(cursor));
-  if (text.endsWith("\n")) parts.push(" ");
-  return parts;
-}
