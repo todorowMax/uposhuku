@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { SpecialistResults } from "@/components/composer/specialist-results";
 import { useSpecialistResultTelemetry } from "@/components/composer/use-specialist-result-telemetry";
@@ -12,7 +11,7 @@ import { specialistSearchInput } from "@/lib/map/request-tags";
 import { pluralUk } from "@/lib/map/short-card";
 import { closeSpecialistList, restoreSpecialistList, specialistListStore, suspendListForProfile, useCanOpenSpecialistList } from "@/lib/map/specialist-list";
 import { useSpecialistResults } from "@/lib/map/use-specialist-results";
-import { isProfilePath, useOpenProfile } from "@/lib/profile/navigation";
+import { openProfileStore, useOpenProfile } from "@/lib/profile/navigation";
 import { useStore } from "@/lib/store";
 import { trackResultsListOpened } from "@/lib/telemetry/first-visit";
 import { openAfterLayers } from "@/lib/ui/use-layer-history";
@@ -29,7 +28,7 @@ export const SpecialistResultsScreen = ({ load }: SpecialistResultsScreenTypes.P
   const [loadError, setLoadError] = useState(false);
   const list = useStore(specialistListStore);
   const description = useStore(specialistSearchInput);
-  const pathname = usePathname();
+  const openProfileId = useStore(openProfileStore);
   const openProfile = useOpenProfile();
   const canOpen = useCanOpenSpecialistList();
   const open = list.status === "open" && canOpen;
@@ -45,13 +44,13 @@ export const SpecialistResultsScreen = ({ load }: SpecialistResultsScreenTypes.P
 
   useEffect(() => {
     if (list.status !== "profile") return;
-    if (isProfilePath(pathname)) {
+    if (openProfileId === list.restore.id && openProfileId !== null) {
       wasInProfile.current = true;
     } else if (wasInProfile.current) {
       wasInProfile.current = false;
       restoreSpecialistList();
     }
-  }, [list.status, pathname]);
+  }, [list.status, list.restore.id, openProfileId]);
 
   const resultsVisible = open && Body !== null && hasResult;
   // Воронка враховує відкриття лише після показу результату цієї спроби.

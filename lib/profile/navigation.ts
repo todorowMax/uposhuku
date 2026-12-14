@@ -2,44 +2,35 @@
 
 // lib/profile/navigation.ts
 //
-// Профіль виконавця має власну адресу /p/[id]. З карти він відкривається
-// поверх неї без перезавантаження, а пряме посилання показує той самий екран.
-// Закриття: якщо людина прийшла з застосунку, повертаємось назад по історії,
-// якщо відкрила посилання, ведемо на головну.
+// Відкриття з карти використовує стан екрана і спільну історію шарів.
+// /p/[id] лишається адресою для прямих посилань на публічну сторінку.
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { markPerformerProfileOpening } from "@/lib/telemetry/first-visit";
 import type { FirstVisitTypes } from "@/lib/telemetry/first-visit.types";
+import { createStore, useStore } from "@/lib/store";
 import { afterLayerHistory } from "@/lib/ui/use-layer-history";
 
-let openedInApp = false;
+export const openProfileStore = createStore<string | null>(null);
 
-export const useOpenProfile = () => {
-  const router = useRouter();
-  return useCallback(
-    (id: string, source: FirstVisitTypes.ProfileSource = "other") => {
-      openedInApp = true;
-      markPerformerProfileOpening(id, source);
-      router.push(`/p/${encodeURIComponent(id)}`);
-    },
-    [router],
-  );
+const openProfile = (id: string, source: FirstVisitTypes.ProfileSource = "other") => {
+  if (openProfileStore.get() === id) return;
+  markPerformerProfileOpening(id, source);
+  openProfileStore.set(id);
 };
+
+export const useOpenProfile = () => openProfile;
 
 export const useCloseProfile = () => {
   const router = useRouter();
   return useCallback(() => {
-    if (openedInApp) {
-      openedInApp = false;
-      router.back();
-    } else {
-      router.replace("/");
-    }
+    if (openProfileStore.get() !== null) openProfileStore.set(null);
+    else if (isProfilePath(window.location.pathname)) router.replace("/");
   }, [router]);
 };
 
-/** Що виконати, коли адреса профілю справді зникла: чат не відкриваємо, поки профіль ще стоїть під ним. */
+/** Чат не відкриваємо, поки екран профілю ще стоїть під ним. */
 let afterClose: (() => void) | null = null;
 
 export const isProfilePath = (pathname: string) => pathname.startsWith("/p/");
@@ -57,15 +48,16 @@ export const useCloseProfileThen = () => {
 };
 
 /**
- * Виконує відкладене `then` з `useCloseProfileThen`, щойно адреса вийшла з /p/…: роутер Next і історія шарів закінчили
- * перехід, тож шар чату не потрапить у його історію. Монтується один раз у шаблоні карти.
+ * Чекає, доки екран профілю закриється й історія шарів завершить оновлення.
+ * Монтується один раз у шаблоні карти.
  */
 export const useRunAfterProfileClose = () => {
   const pathname = usePathname();
+  const profile = useStore(openProfileStore);
   useEffect(() => {
-    if (isProfilePath(pathname) || !afterClose) return;
+    if (profile !== null || isProfilePath(pathname) || !afterClose) return;
     const run = afterClose;
     afterClose = null;
-    afterLayerHistory(() => setTimeout(run, 0));
-  }, [pathname]);
+    setTimeout(() => afterLayerHistory(run), 0);
+  }, [pathname, profile]);
 };

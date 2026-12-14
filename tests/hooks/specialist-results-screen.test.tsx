@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SpecialistListButton } from "@/components/composer/specialist-list-button";
 import { SpecialistResults } from "@/components/composer/specialist-results";
-import { ProfileView } from "@/components/profile/profile-view";
+import { ProfileViewHost } from "@/components/profile/profile-view-host";
 import { SpecialistResultsScreen } from "@/components/composer/specialist-results-screen";
 import { activeRequestStore, requestsStore, sessionStore } from "@/lib/auth/client";
 import { mapModeStore } from "@/lib/feed/map-requests";
@@ -11,6 +11,7 @@ import { performerSnapshotStore, setRealPerformers } from "@/lib/map/performers"
 import { setSpecialistSearchInput } from "@/lib/map/request-tags";
 import { closeSpecialistList, openSpecialistList, specialistListStore } from "@/lib/map/specialist-list";
 import type { Performer } from "@/lib/map/types";
+import { openProfileStore } from "@/lib/profile/navigation";
 import { tagLabel } from "@/lib/tags/engine";
 import * as firstVisit from "@/lib/telemetry/first-visit";
 
@@ -26,12 +27,12 @@ const person = (id: string, extra: Partial<Performer> = {}): Performer => ({
 });
 const load = async () => SpecialistResults;
 
-const TestScreen = ({ loadBody = load, profile }: { loadBody?: () => Promise<typeof SpecialistResults>; profile?: Performer }) => (
+const TestScreen = ({ loadBody = load }: { loadBody?: () => Promise<typeof SpecialistResults> }) => (
   <>
     <textarea id="request" aria-label="Опис запиту" defaultValue="Логотип для кав’ярні" />
     <SpecialistListButton tags={["branding"]} hasDescription expanded />
     <SpecialistResultsScreen load={loadBody} />
-    {profile && <ProfileView id={profile.id} initial={profile} />}
+    <ProfileViewHost />
   </>
 );
 
@@ -58,6 +59,7 @@ afterEach(() => {
   performerSnapshotStore.set(performerSnapshotStore.initial);
   navigation.pathname = "/";
   navigation.router.push.mockReset();
+  openProfileStore.set(null);
   vi.unstubAllGlobals();
 });
 
@@ -99,7 +101,7 @@ it("не лишає другий діалог під профілем і від�
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === "(prefers-reduced-motion: reduce)", addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
-  const view = render(<TestScreen />);
+  render(<TestScreen />);
   const input = screen.getByRole("textbox", { name: "Опис запиту" }) as HTMLTextAreaElement;
   input.focus();
   fireEvent.click(screen.getByRole("button", { name: /Показати/ }));
@@ -107,17 +109,13 @@ it("не лишає другий діалог під профілем і від�
   const body = second.closest(".ui-screen-body")!;
   body.scrollTop = 42;
   fireEvent.click(second);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(navigation.router.push).toHaveBeenCalledWith(`/p/${encodeURIComponent("Другий")}`));
-
-  navigation.pathname = `/p/${encodeURIComponent("Другий")}`;
-  view.rerender(<TestScreen profile={person("Другий")} />);
   await screen.findByRole("dialog", { name: "Другий" });
+  expect(screen.queryByRole("dialog", { name: "Спеціалісти" })).toBeNull();
+  expect(navigation.router.push).not.toHaveBeenCalled();
   const returnedToInput = vi.fn();
   input.addEventListener("focusin", returnedToInput);
   try {
-    navigation.pathname = "/";
-    view.rerender(<TestScreen />);
+    fireEvent.keyDown(document, { key: "Escape" });
     const resumed = await screen.findByRole("link", { name: "Переглянути профіль: Другий" });
     await waitFor(() => expect(document.activeElement).toBe(resumed));
     expect(resumed.closest(".ui-screen-body")?.scrollTop).toBe(42);

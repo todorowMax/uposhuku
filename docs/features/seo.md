@@ -15,7 +15,7 @@ turns it on (see "Switch").
 | --- | --- | --- |
 | `/pro-servis` | `app/(site)/pro-servis` | Сторінка збережена для доопрацювання, але закрита: прямий запит повертає 404, посилання з контактів прибрано, у sitemap її немає. |
 | `/p/<id>` (direct visit, refresh, search) | `app/(site)/p/[id]` | `h1` with the name, specialty, city, bio, tags (links to the catalog), works, reviews (verified ones marked). `ProfilePage` + `Person` JSON-LD, `knowsAbout` from tags, `aggregateRating` only from verified reviews and only when there is one. Unknown or unpublished profile: 404 |
-| `/p/<id>` (opened from the map) | `app/(map)/@modal/(.)p/[id]` | Intercepting route: the old profile dialog over the map, no reload. Slot `modal` in `app/(map)/layout.tsx` |
+| Profile opened from the map | `components/profile/profile-view-host.tsx` | Opens the profile as a local dialog with the existing layer history. The map URL, viewport and form stay in place. The intercepting route remains available for older in-app navigation. |
 | `/poslugy/<tag>` and `/poslugy/<tag>/<city>` | `app/(site)/poslugy` | `h1` like "Розробка лендингів у Львові", performers visible on the map for the tag (and city), open public requests count, median budget, neighbouring cities, related tags, `BreadcrumbList` + `ItemList`. Unknown tag or city: 404 |
 | `/` | `app/(map)/page.tsx` | Adds `Organization` and `WebSite` JSON-LD only. No visible change |
 | `/zapyt/<id>` | `app/zapyt` | See `docs/features/requests.md` |
@@ -25,7 +25,7 @@ turns it on (see "Switch").
 The signed-in performer sees the profile the way others do, and edits it from there.
 
 - `openMyProfile()` (`lib/profile/my-profile.ts`) is what "Мій профіль" in the account menu and the sign-in after "Зʼявитися на карті" call.
-  `components/profile/my-profile-sync.tsx` waits for the session and the saved profile, then opens `/p/me-<id>` over the map when the profile is
+  `components/profile/my-profile-sync.tsx` waits for the session and the saved profile, then opens the profile over the map when it is
   published, otherwise the editor (draft, hidden or missing profiles are invisible to others, and the editor lists what is missing).
 - Buttons that say "create", "finish" or "edit" the profile still open the editor directly (`profileEditorStore`).
 - On the own profile over the map the texts, photo, works and tags come from the saved client profile (`lib/profile/own-performer.ts`), so an edit

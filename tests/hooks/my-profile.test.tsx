@@ -5,6 +5,7 @@ import { MyProfileSync } from "@/components/profile/my-profile-sync";
 import { sessionStore } from "@/lib/auth/client";
 import { profileEditorStore, profileStore } from "@/lib/profile/client";
 import { myProfileRequestStore } from "@/lib/profile/my-profile";
+import { openProfileStore } from "@/lib/profile/navigation";
 import { emptyProfile, type Profile } from "@/lib/profile/types";
 import type * as Telemetry from "@/lib/telemetry/track";
 
@@ -28,6 +29,7 @@ beforeEach(() => {
   sessionStore.set({ status: "user", user });
   profileEditorStore.set(false);
   myProfileRequestStore.set(false);
+  openProfileStore.set(null);
 });
 afterEach(cleanup);
 
@@ -37,7 +39,8 @@ describe("«Мій профіль» у меню акаунта", () => {
     render(<MyProfileSync />);
     pickProfileItem();
 
-    expect(nav.push).toHaveBeenCalledWith("/p/me-u1");
+    expect(openProfileStore.get()).toBe("me-u1");
+    expect(nav.push).not.toHaveBeenCalled();
     expect(profileEditorStore.get()).toBe(false);
     expect(myProfileRequestStore.get()).toBe(false);
   });
@@ -52,6 +55,7 @@ describe("«Мій профіль» у меню акаунта", () => {
 
     expect(profileEditorStore.get()).toBe(true);
     expect(nav.push).not.toHaveBeenCalled();
+    expect(openProfileStore.get()).toBeNull();
   });
 
   it("поки профіль вантажиться, нічого не відкривається; потім перегляд, і лише раз", () => {
@@ -65,7 +69,8 @@ describe("«Мій профіль» у меню акаунта", () => {
     sync.rerender(<MyProfileSync />);
     act(() => profileStore.set({ status: "ready", profile: profile(true) }));
 
-    expect(nav.push).toHaveBeenCalledTimes(1);
+    expect(openProfileStore.get()).toBe("me-u1");
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
   it("прохання гостя чекає на вхід", () => {
@@ -78,6 +83,7 @@ describe("«Мій профіль» у меню акаунта", () => {
     act(() => sessionStore.set({ status: "user", user }));
     act(() => profileStore.set({ status: "ready", profile: profile(true) }));
 
-    expect(nav.push).toHaveBeenCalledWith("/p/me-u1");
+    expect(openProfileStore.get()).toBe("me-u1");
+    expect(nav.push).not.toHaveBeenCalled();
   });
 });

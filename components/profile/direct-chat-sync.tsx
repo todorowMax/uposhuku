@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { sessionStore } from "@/lib/auth/client";
-import { isProfilePath, useCloseProfileThen, useRunAfterProfileClose } from "@/lib/profile/navigation";
+import { isProfilePath, openProfileStore, useCloseProfileThen, useRunAfterProfileClose } from "@/lib/profile/navigation";
 import { inboxOpenStore } from "@/components/chat/inbox/inbox-store";
 import { startDialog, takePending } from "@/lib/requests/direct-chat";
 import { useStore } from "@/lib/store";
@@ -23,7 +23,7 @@ export function DirectChatSync() {
     if (!pending) return;
     if (pending.text) startDialog(pending.performerId, pending.text);
     const openChat = () => inboxOpenStore.set({ conversationId: null, performerId: pending.performerId });
-    if (isProfilePath(window.location.pathname)) closeProfileThen(openChat);
+    if (openProfileStore.get() !== null || isProfilePath(window.location.pathname)) closeProfileThen(openChat);
     else openChat();
   }, [session.status, closeProfileThen]);
 
