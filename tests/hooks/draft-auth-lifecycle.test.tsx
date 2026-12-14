@@ -27,10 +27,6 @@ vi.mock("@/components/auth/auth-panel", () => ({ AuthPanel: () => null }));
 vi.mock("@/components/requests/request-dock", () => ({ RequestDock: () => null }));
 vi.mock("@/components/requests/restore-notice", () => ({ RestoreNotice: () => null }));
 vi.mock("@/lib/requests/side-panel", () => ({ useSidePanelOpen: () => false, useSidePanelWide: () => false }));
-vi.mock("@/components/composer/request-params", () => ({
-  EMPTY_PARAMS: { budget: null, deadline: null, deadlineDate: null, cityId: null, remote: false, channel: true },
-  RequestParams: () => null,
-}));
 
 const draft = { text: "Манікюр у Києві", tags: [], files: [], budget: null, channelOptIn: false };
 const user = { id: "u1", name: null, email: "test@example.com", via: "email" } as const;
@@ -82,13 +78,41 @@ describe("завершення публікації чернетки", () => {
     saveDraft({ ...draft, channelOptIn: true }, false);
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
     render(<RequestComposer />);
+    const audience = await screen.findByRole("button", { name: "За лінком" });
+    expect(screen.queryByRole("switch", { name: "Зовнішній доступ" })).toBeNull();
+    fireEvent.click(audience);
     const sharing = await screen.findByRole("switch", { name: "Зовнішній доступ", checked: true });
     fireEvent.click(sharing);
     expect(await screen.findByText("Запит побачать виконавці Findlyfy.")).toBeTruthy();
     expect(sharing.getAttribute("aria-checked")).toBe("false");
+    fireEvent.keyDown(sharing, { key: "Escape" });
+    expect(await screen.findByRole("button", { name: "Лише Findlyfy" })).toBeTruthy();
     expect(loadDraft()).toMatchObject({ draft: { channelOptIn: false }, pending: false });
     expect(authFlowStore.get()).toBeNull();
     expect(mocks.publish).not.toHaveBeenCalled();
+  });
+
+  it("ховає кнопку чернеток під час вводу й повертає її після закриття клавіатури", async () => {
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    authFlowStore.set(null);
+    sessionStore.set({ status: "guest" });
+    saveDraft(draft, false);
+    render(<RequestComposer />);
+    const drafts = () => screen.queryByRole("button", { name: /Чернетки/ });
+    await screen.findByRole("button", { name: /Чернетки/ });
+    const resize = (height: number, scale = 1, offsetTop = 0) => {
+      act(() => {
+        Object.assign(viewport, { height, scale, offsetTop });
+        viewport.dispatchEvent(new Event("resize"));
+      });
+    };
+    resize(window.innerHeight - 300, 1, 200);
+    expect(drafts()).toBeNull();
+    resize(window.innerHeight);
+    expect(drafts()).toBeTruthy();
+    resize(window.innerHeight - 300, 1.6);
+    expect(drafts()).toBeTruthy();
   });
 
   it("старий pending після Google вимагає повторного підтвердження", async () => {

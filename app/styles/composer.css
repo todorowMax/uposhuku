@@ -68,7 +68,6 @@ html[data-glass] .composer {
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     "attach params"
-    "audience audience"
     "send send";
   align-items: center;
   gap: 6px 4px;
@@ -87,10 +86,6 @@ html[data-glass] .composer {
 .composer-search-actions > button {
   min-width: 0;
   white-space: normal;
-}
-
-.composer-audience {
-  grid-area: audience;
 }
 
 @media (max-width: 639px) {

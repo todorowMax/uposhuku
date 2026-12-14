@@ -22,7 +22,7 @@ export namespace RequestParamsTypes {
     /** Доступ за посиланням і можливість показу в публічному каналі Telegram. */
     channel: boolean;
   };
-  export type Kind = "budget" | "deadline" | "city";
+  export type Kind = "budget" | "deadline" | "city" | "audience";
 }
 
 export const EMPTY_PARAMS: RequestParamsTypes.Value = { budget: null, deadline: null, deadlineDate: null, cityId: null, remote: false, channel: true };

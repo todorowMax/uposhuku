@@ -8,15 +8,14 @@ export namespace RequestAudienceTypes {
   export type Props = {
     shared: boolean;
     onChange: (shared: boolean) => void;
-    descriptionId?: string;
     className?: string;
   };
 }
 
-export const RequestAudience = ({ shared, onChange, descriptionId, className }: RequestAudienceTypes.Props) => {
+export const RequestAudience = ({ shared, onChange, className }: RequestAudienceTypes.Props) => {
   const id = useId();
   const channelEnabled = useChannelEnabled();
-  const description = descriptionId ?? `${id}-description`;
+  const description = `${id}-description`;
   return (
     <SwitchField
       id={id}
@@ -29,7 +28,9 @@ export const RequestAudience = ({ shared, onChange, descriptionId, className }: 
       hint={(
         <span id={description}>
           {shared ? (
-            <>Запит побачать виконавці Findlyfy та всі, хто має посилання. {channelEnabled ? "Ми можемо опублікувати його в Telegram." : "Коли канал працює, ми також можемо опублікувати запит у Telegram."}</>
+            <>Запит побачать виконавці Findlyfy й усі, хто має посилання. {channelEnabled
+              ? "Запит також може з’явитися в Telegram."
+              : "Запит може з’явитися в Telegram, коли канал активний."}</>
           ) : "Запит побачать виконавці Findlyfy."}
         </span>
       )}

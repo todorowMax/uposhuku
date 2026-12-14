@@ -82,8 +82,8 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
 - Project documentation: do not use the `humanizer` skill for repository documentation, including task documents. This is the project exception to CORE-8.
 - First-load JS budgets in `scripts/bundle-budget.json` cover uncompressed bytes. CI runs `npm run build` and
   `npm run budget` (`scripts/check-bundle-budget.mjs`). Use the npm build scripts so `map:prepare` generates the compact
-  map rasters and copies the worker. The local Cloudflare build on 2026-12-14 measured `/` at 1 666 285 and
-  `/draft-request` at 1 666 649 (limit 1 680 000 each), the intercepting `/(.)p/[id]` at 1 688 332 (1 700 000),
+  map rasters and copies the worker. The local Cloudflare build on 2026-12-14 measured `/` at 1 666 951 and
+  `/draft-request` at 1 667 315 (limit 1 680 000 each), the intercepting `/(.)p/[id]` at 1 688 998 (1 700 000),
   `/pro-servis` at 500 625 (505 000), `/p/[id]` and both `/poslugy/...` routes at 498 223 each and `/zapyt/[id]`
   at 485 279 (550 000 each). Load account screens and specialist results on demand. Only signed-in sessions preload
   the offers, feed, profile editor, placement and deal panels during idle time (`components/map/lazy-panels.tsx`).

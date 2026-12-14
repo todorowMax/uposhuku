@@ -27,7 +27,6 @@ import { DraftLibraryControl } from "@/components/composer/draft-library-control
 import { Attachments } from "@/components/composer/attachments";
 import { FilePickerButton } from "@/components/composer/file-picker-button";
 import { RequestTagRow } from "@/components/composer/request-tag-row";
-import { RequestAudience } from "@/components/composer/request-audience";
 import { useRequestFiles } from "@/components/composer/use-request-files";
 import { useRequestTags } from "@/components/composer/use-request-tags";
 import { SpecialistFilters } from "@/components/composer/specialist-filters";
@@ -409,14 +408,13 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
         {expanded && (
           <div className="composer-actions">
             {session.status === "user" && <FilePickerButton onPick={(event) => { if (!isComposerLocked()) files.pick(event); }} tabIndex={actionsVisible ? 0 : -1} />}
-            <RequestParams key={paramsVersion} value={params} onChange={(value) => { if (!isComposerLocked()) setParams(value); }} />
-            {canPublish && <RequestAudience className="composer-audience" descriptionId="request-audience" shared={params.channel}
-              onChange={(channel) => { if (!isComposerLocked()) setParams((current) => ({ ...current, channel })); }} />}
+            <RequestParams key={paramsVersion} value={params} showAudience={canPublish}
+              onChange={(value) => { if (!isComposerLocked()) setParams(value); }} />
             <div className="composer-search-actions">
               <SpecialistListButton tags={selected} hasDescription={hasDescription} expanded />
               {canPublish && (
                 <Button variant="secondary" onClick={submit} tabIndex={actionsVisible ? 0 : -1} data-publish-request
-                  disabled={files.busy || session.status === "loading"} aria-describedby="request-audience">
+                  disabled={files.busy || session.status === "loading"}>
                   {submitLabel}
                 </Button>
               )}

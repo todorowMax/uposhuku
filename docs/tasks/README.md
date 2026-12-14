@@ -12,6 +12,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-14 | [Findlyfy. Форма на телефоне](2026-12-14-findlyfy-compact-composer.md) | done |
 | 2026-12-14 | [Findlyfy 1. Поиск и публикация](2026-12-14-findlyfy-first-visit-r1.md) | done |
 | 2026-12-14 | [Findlyfy 2. Список и ранний ввод](2026-12-14-findlyfy-first-visit-r2.md) | done |
 | 2026-12-14 | [Findlyfy 3. Скорость, отчёты и пилот](2026-12-14-findlyfy-first-visit-r3.md) | partly done |

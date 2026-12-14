@@ -194,15 +194,6 @@ html:not([data-chrome-ready]) .first-steps-dock {
     display: none;
   }
 
-  .first-steps-launcher {
-    width: auto;
-  }
-
-  .first-steps-launcher-shape {
-    flex-direction: row;
-    gap: 0.375rem;
-    padding-inline: 0.75rem;
-  }
 }
 
 .first-steps-body {

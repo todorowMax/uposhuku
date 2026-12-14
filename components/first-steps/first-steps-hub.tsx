@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Check, ChevronDown, Compass, X } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
@@ -44,9 +44,8 @@ const FirstStepsLauncher = () => {
           <Button ref={triggerRef} id="first-steps-launcher" variant="bare" className="first-steps-trigger first-steps-launcher"
             aria-label={`Як це працює. Перші кроки, прочитано ${readCount} з ${total} підказок`}>
             <span className="first-steps-launcher-shape">
-              <Compass className="size-4 shrink-0" aria-hidden />
+              <CircleHelp className="size-5 shrink-0" aria-hidden />
               <span aria-hidden className="text-xs tabular-nums max-md:hidden">{readCount}/{total}</span>
-              <span aria-hidden className="text-xs md:hidden">Як це працює</span>
             </span>
           </Button>
         </PopoverTrigger>

@@ -68,6 +68,10 @@
 }
 
 @media (max-width: 639px) {
+  .param-chip-main {
+    padding-inline: calc(var(--spacing) * 1.5);
+  }
+
   .param-chip-main .param-chip-label {
     max-width: 90px;
   }
