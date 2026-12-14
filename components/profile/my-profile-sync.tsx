@@ -25,7 +25,7 @@ export const MyProfileSync = () => {
     if (step === "wait") return;
     myProfileRequestStore.set(false);
     if (step === "editor") profileEditorStore.set(true);
-    // Меню чи панель входу могли щойно закритися: адресу міняємо, коли історія шарів улеглась.
+    // Меню чи панель входу можуть ще закриватися. Чекаємо на завершення оновлення історії шарів.
     else openAfterLayers(() => openProfile(`me-${userId}`));
   }, [requested, userId, profile, openProfile]);
 

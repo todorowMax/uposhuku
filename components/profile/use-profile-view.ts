@@ -72,7 +72,7 @@ export const useProfileView = (id: string, initial: Performer | null, initialLab
   const performer = useMemo(() => {
     if (!found) return null;
     if (!saved || !userId) return { ...found, mine };
-    return ownPerformer({ shown: found, profile: saved, userId, stats: initial?.stats });
+    return ownPerformer({ shown: found, profile: saved, userId, stats: initial?.stats ?? found.stats });
   }, [found, mine, saved, userId, initial]);
   // Екран закривається анімацією, а перехід на іншу адресу йде за ним, коли історія шарів улеглась.
   const [open, setOpen] = useState(true);

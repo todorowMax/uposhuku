@@ -25,6 +25,7 @@ import { InboxPanel } from "@/components/chat/inbox/inbox-panel";
 import { DirectChatSync } from "@/components/profile/direct-chat-sync";
 import { MyProfileSync } from "@/components/profile/my-profile-sync";
 import { ProfileEditorHost } from "@/components/profile/profile-editor-host";
+import { ProfileViewHost } from "@/components/profile/profile-view-host";
 import { MapSkeleton } from "@/components/map-skeleton";
 import { VibeMap } from "@/components/maplibre/vibe-map";
 
@@ -58,6 +59,7 @@ export default function MapLayout({ children, modal }: Readonly<{ children: Reac
       <OffersPanelGate />
       <FeedPanelGate />
       <ProfileEditorHost />
+      <ProfileViewHost />
       <MyProfileSync />
       <PlacementPanel />
       <FeesHost />
