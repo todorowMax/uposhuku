@@ -15,7 +15,7 @@ describe("POST /api/map/unsupported", () => {
     expect(response.status).toBe(204);
     expect(logServer).toHaveBeenCalledTimes(1);
     const call = logServer.mock.calls[0][0];
-    expect(call).toMatchObject({ level: "info", event: "map_unsupported", detail: { reason: "no-webgl2" } });
+    expect(call).toMatchObject({ level: "info", event: "map_unsupported", userId: null, detail: { reason: "no-webgl2" } });
     expect(JSON.stringify(call.detail)).not.toContain("a@b.c");
   });
 

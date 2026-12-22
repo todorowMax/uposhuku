@@ -69,7 +69,9 @@ export const AuthPanelForm = ({ onPublished, intent, close, setLocked }: AuthPan
             <p role="alert" className="auth-lead">
               {auth.error}
             </p>
-            <Button onClick={() => void auth.publish()}>Спробувати ще раз</Button>
+            {auth.publishFailure === "rejected" && <Button onClick={() => void auth.publish()}>Спробувати ще раз</Button>}
+            {auth.publishFailure === "unknown" && <Button onClick={() => void auth.checkPublish()}>Мої запити</Button>}
+            {auth.publishFailure === "stale" && <Button onClick={close}>Повернутися до запиту</Button>}
           </>
         )}
       </div>

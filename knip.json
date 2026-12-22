@@ -5,6 +5,7 @@
     "worker/**/*.{ts,js}",
     "scripts/**/*.{ts,mjs}",
     "tools/local-draft-link-fixtures.ts",
+    "tools/first-visit-*.mjs",
     "vitest*.config.{ts,mts}",
     "tests/**/*.{ts,tsx}"
   ],

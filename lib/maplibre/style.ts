@@ -51,7 +51,12 @@ const fadeOut = ["interpolate", ["linear"], ["zoom"], DETAIL_ZOOM, 1, DETAIL_ZOO
 const fadeIn = ["interpolate", ["linear"], ["zoom"], DETAIL_ZOOM, 0, DETAIL_ZOOM + 1, 1] as unknown as number;
 
 /** `origin` — адреса сайту для локального файлу Fixel у MapLibre. */
-export const buildMapStyle = (origin: string): StyleSpecification => ({
+export const buildMapStyle = (origin: string, screen?: { width: number; dpr: number }): StyleSpecification => {
+  const suffix = screen && screen.width < 768 && screen.width * screen.dpr <= 1520 ? "-compact" : "";
+  return mapStyle(origin, suffix);
+};
+
+const mapStyle = (origin: string, suffix: string): StyleSpecification => ({
   version: 8,
   projection: { type: "globe" },
   "font-faces": fixelMapFaces(origin),
@@ -88,8 +93,8 @@ export const buildMapStyle = (origin: string): StyleSpecification => ({
       type: "geojson",
       data: { type: "Feature", geometry: { type: "Point", coordinates: UKRAINE_TRACE_RING[0] }, properties: {} },
     },
-    world: { type: "image", url: `${origin}/map/world.webp`, coordinates: corners(STATIC_MAP.world) },
-    region: { type: "image", url: `${origin}/map/region.webp`, coordinates: corners(STATIC_MAP.region) },
+    world: { type: "image", url: `${origin}/map/world${suffix}.webp`, coordinates: corners(STATIC_MAP.world) },
+    region: { type: "image", url: `${origin}/map/region${suffix}.webp`, coordinates: corners(STATIC_MAP.region) },
   },
   layers: [
     { id: "background", type: "background", paint: { "background-color": P.land } },

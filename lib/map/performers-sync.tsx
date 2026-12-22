@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { onRealtime } from "@/lib/realtime/client";
-import { loadRealPerformers } from "./performers";
+import { trackPerformersReady } from "@/lib/telemetry/first-visit";
+import { loadRealPerformers, usePerformerSnapshot } from "./performers";
 import { createRefreshGate } from "./refresh-gate";
 
 const POLL_MS = 30_000;
@@ -13,6 +15,11 @@ const POLL_MS = 30_000;
  * затримкою до 3 с і склейкою. Подія «presence» перечитування не викликає.
  */
 export const RealPerformersSync = () => {
+  const { hasResult } = usePerformerSnapshot();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (hasResult) trackPerformersReady();
+  }, [hasResult, pathname]);
   useEffect(() => {
     const load = () => {
       if (!document.hidden) void loadRealPerformers();

@@ -1,21 +1,20 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SpecialistCoverage } from "@/components/composer/parts/specialist-coverage";
-import { offMapTagsStore, specialistsTotalStore } from "@/lib/map/performers";
+import { performerSnapshotStore } from "@/lib/map/performers";
 
 // Рядок «На карті N із M» розкривається у вікно: що означає, скільки поза картою, теги; закривається трьома способами.
 
-vi.mock("@/components/composer/use-specialist-filters", () => ({
-  useSpecialistFilters: () => ({ mode: "performers", active: 0, selectedGroups: [], shown: 0 }),
-}));
-
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  specialistsTotalStore.set(6);
-  offMapTagsStore.set([{ id: "logo", label: "Логотипи", count: 3 }]);
+  performerSnapshotStore.set({
+    ...performerSnapshotStore.initial, hasResult: true, status: "ready", total: 6,
+    offMapTags: [{ id: "logo", label: "Логотипи", count: 3 }],
+  });
 });
 afterEach(() => {
   cleanup();
+  performerSnapshotStore.set(performerSnapshotStore.initial);
   vi.unstubAllGlobals();
 });
 

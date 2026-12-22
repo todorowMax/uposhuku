@@ -4,7 +4,7 @@ import type { Performer } from "./types";
 
 export const tierPx = (performer: Performer) => TIER_PX[performer.tier - 1];
 
-const compareMapPlacement = (a: Performer, b: Performer) =>
+export const compareMapPlacement = (a: Performer, b: Performer) =>
   b.tier - a.tier || (b.mapPriority ?? 0) - (a.mapPriority ?? 0) || a.id.localeCompare(b.id);
 
 export const groupMembers = (people: Performer[], ids: ReadonlySet<string>) =>

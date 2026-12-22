@@ -2,7 +2,7 @@
 
 // components/composer/tag-row.tsx
 //
-// Теги над текстом запиту в один рядок на всю ширину. Що не влізло, ховається за «ще +N»: по кліку повний список,
+// Вибрані теги стоять над описом. Решта вибраних і пропозиції доступні у повному списку,
 // де так само можна прибрати або додати тег. Список на телефоні шторка, від 768 px поповер під кнопкою (DESIGN.md,
 // «Шари»). Скільки чипів влазить, рахує `use-tag-row-fit.ts`; чип у `parts/tag-row-chip.tsx`.
 
@@ -12,6 +12,7 @@ import { useTagRowFit } from "@/components/composer/use-tag-row-fit";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { pluralUk } from "@/lib/map/short-card";
 import { useMediaQuery } from "@/lib/ui/use-media-query";
 
 export namespace TagRowTypes {
@@ -35,17 +36,18 @@ export const TagRow = ({ selected, suggestions, labelOf, onRemove, onAdd, action
   const desktop = useMediaQuery("(min-width: 768px)");
   const items = [...selected.map((id) => ({ id, kind: "selected" as const })), ...suggestions.map((id) => ({ id, kind: "suggested" as const }))];
   const signature = items.map((item) => `${item.kind}:${item.id}`).join("|");
-  const { rowRef, measureRef, fit } = useTagRowFit(items.length, signature);
+  const { rowRef, measureRef, fit } = useTagRowFit(selected.length, signature, suggestions.length > 0);
 
   if (items.length === 0) return action ? <div className="tag-row-line">{action}</div> : null;
-  const hidden = items.length - fit;
+  const selectedLabel = `Обрано ${pluralUk(selected.length, ["тег", "теги", "тегів"])}`;
+  const hiddenSelected = selected.length > fit;
 
   const chip = (item: (typeof items)[number], measuring = false) => <TagRowChip key={item.id} id={item.id} kind={item.kind} label={labelOf(item.id)} measuring={measuring} onRemove={onRemove} onAdd={onAdd} />;
   const list = (
     <>
       {selected.length > 0 && (
         <section>
-          <h3 className="tag-panel-title">На запиті</h3>
+          <h3 className="tag-panel-title">Обрані теги</h3>
           <div className="tag-panel-list">{items.filter((item) => item.kind === "selected").map((item) => chip(item))}</div>
         </section>
       )}
@@ -59,7 +61,7 @@ export const TagRow = ({ selected, suggestions, labelOf, onRemove, onAdd, action
   );
   const more = (
     <Button variant="bare" className="tag-more" aria-expanded={open}>
-      ще +{hidden}
+      {hiddenSelected ? selectedLabel : "Можна додати"}
     </Button>
   );
 
@@ -68,7 +70,7 @@ export const TagRow = ({ selected, suggestions, labelOf, onRemove, onAdd, action
       <div className="relative min-w-0 flex-1">
         <div ref={rowRef} className="tag-row" aria-label="Теги запиту">
           {items.slice(0, fit).map((item) => chip(item))}
-          {hidden > 0 &&
+          {(hiddenSelected || suggestions.length > 0) &&
             (desktop ? (
               <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>{more}</PopoverTrigger>
@@ -90,10 +92,9 @@ export const TagRow = ({ selected, suggestions, labelOf, onRemove, onAdd, action
 
         {/* Невидима копія рядка: по ній міряємо, скільки чипів влазить. */}
         <div ref={measureRef} aria-hidden className="tag-row tag-row-measure">
-          {items.map((item) => chip(item, true))}
-          <span className="tag-more" data-measure-more>
-            ще +99
-          </span>
+          {items.slice(0, selected.length).map((item) => chip(item, true))}
+          <span className="tag-more" data-measure-more>{selectedLabel}</span>
+          {suggestions.length > 0 && <span className="tag-more" data-measure-more>Можна додати</span>}
         </div>
       </div>
       {action}

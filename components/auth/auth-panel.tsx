@@ -31,7 +31,7 @@ export const AuthPanel = ({ flow, open, onPublished }: AuthPanelScreenTypes.Prop
   const setLocked = useCallback((value: boolean) => { locked.current = value; }, []);
   const close = () => {
     if (locked.current || authFlowStore.get() !== intent.flow) return;
-    if (flow.mode === "publish") finishDraftAttempt("cancelled", intent.savedDraft?.attemptId ?? null);
+    if (flow.mode === "publish") finishDraftAttempt("cancelled", flow.attemptId);
     authFlowStore.set(null);
   };
   const hold = (event: Event) => { if (locked.current) event.preventDefault(); };

@@ -7,6 +7,7 @@ import type { DeleteBlocker } from "@/lib/account/deletion";
 import { ApiError, logout, problemError } from "@/lib/auth/client";
 import { createStore } from "@/lib/store";
 
+export const notificationSettingsStore = createStore(false);
 export const exportScreenStore = createStore(false);
 export const deleteScreenStore = createStore(false);
 

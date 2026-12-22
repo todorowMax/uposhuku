@@ -1,13 +1,8 @@
-/*
-  Панелі поверх карти (поле запиту, нижні кнопки, повідомлення) з'являються,
-  коли карта готова: components/map/chrome-reveal ставить <html data-chrome-ready>
-  і виїжджає ними через GSAP. Без цього атрибута вони сховані, тож заставка
-  лишається чистою.
-*/
-html:not([data-chrome-ready]) :is([data-top-stack], .bottom-controls, .inbox-button) {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+/* Не приймаємо введення, доки React підключає форму. Карти не чекаємо. */
+@media (scripting: enabled) {
+  html:not([data-chrome-ready]) :is([data-top-stack], .bottom-controls, .inbox-button) {
+    visibility: hidden;
+  }
 }
 
 /* Фото в чаті: у бульбашці й чернетка перед надсиланням. */

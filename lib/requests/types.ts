@@ -55,7 +55,7 @@ export interface RequestDraft {
   deadlineDate?: string | null;
   /** Місто замовника; null — «Віддалено» або не вказано. */
   cityId?: string | null;
-  /** Можна показати запит у публічному Telegram-каналі (без контактів). Типово так. */
+  /** Зовнішній доступ: публічна сторінка і можливість показу в Telegram. */
   channelOptIn?: boolean;
 }
 

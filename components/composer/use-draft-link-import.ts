@@ -6,21 +6,22 @@ import type { useRequestTags } from "@/components/composer/use-request-tags";
 import type { useRequestFiles } from "@/components/composer/use-request-files";
 import { authFlowStore, composingStore, showRequestsListStore } from "@/lib/auth/client";
 import {
-  DRAFT_STORAGE_KEY, deleteStoredDraft, migrateDraftStorage, openStoredDraft, readDraftStorage, sameDraftRevision, writeDraft,
+  DRAFT_STORAGE_KEY, deleteStoredDraft, isConfirmedDraft, migrateDraftStorage, openStoredDraft, readDraftStorage, sameDraftRevision, writeDraft,
   type DraftSnapshot, type StoredDraft,
 } from "@/lib/requests/draft";
 import { discardDraftLink, draftLinkStore, type DraftLinkState } from "@/lib/requests/draft-link-client";
-import { draftAttemptStore, draftPublicationStore } from "@/lib/requests/draft-lifecycle";
-import { draftWithCurrentDeadline } from "@/lib/requests/draft-link-merge";
+import { draftAttemptStore, draftPublicationStore, resumeGooglePublish } from "@/lib/requests/draft-lifecycle";
+import { draftExternalAccess, draftWithCurrentDeadline } from "@/lib/requests/draft-link-merge";
 import { initialTagState } from "@/lib/requests/edit-draft";
 import type { RequestDraft } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import * as tagEngine from "@/lib/tags/engine";
 import { trackDraftStage } from "@/lib/telemetry/track-draft-stage";
+import { markImportedSearch } from "@/lib/telemetry/first-visit";
 import { EVENTS } from "@/lib/telemetry/events";
 
 type Phase = "closed" | "wide" | "opening" | "open" | "closing";
-export type DraftIssue = "busy" | "files" | "storage" | "limit" | "stale";
+export type DraftIssue = "busy" | "files" | "storage" | "limit" | "stale" | "confirm_again";
 type Incoming = Extract<DraftLinkState, { kind: "incoming" }>;
 type Storage = ReturnType<typeof readDraftStorage>;
 
@@ -41,6 +42,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   const [stale, setStale] = useState(false);
   const [expiredDate, setExpiredDate] = useState<string | null>(null);
   const [storedWithFiles, setStoredWithFiles] = useState<RequestDraft | null>(null);
+  const [pendingReview, setPendingReview] = useState(false);
   const attempt = useStore(draftAttemptStore);
   const link = useStore(draftLinkStore);
   const basis = useRef<StoredDraft | null>(null);
@@ -84,7 +86,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setText(draft.text);
     tags.restore(initialTagState(tagEngine.detectTagMentions(draft.text).map((tag) => tag.tagId), draft.tags));
     setParams({ budget: draft.budget ?? null, deadline: draft.deadline ?? null, deadlineDate: draft.deadlineDate ?? null,
-      cityId: draft.cityId ?? null, remote: entry.remote === true, channel: draft.channelOptIn ?? true });
+      cityId: draft.cityId ?? null, remote: entry.remote === true, channel: draftExternalAccess(entry) });
     setParamsVersion((version) => version + 1);
     openForm();
   };
@@ -97,9 +99,9 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setIssue(reason);
   };
 
-  const switchBlock = (): DraftIssue | null => {
+  const switchBlock = (pending = basis.current?.pending): DraftIssue | null => {
     if (files.items.length || files.busy || basis.current?.draft.files.length) return "files";
-    if (basis.current?.pending || authFlowStore.get() || draftPublicationStore.get() || otherComposerLayer() ||
+    if (pending || authFlowStore.get() || draftPublicationStore.get() || otherComposerLayer() ||
       (inputRef.current && inputRef.current.value !== text)) return "busy";
     return null;
   };
@@ -115,6 +117,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setIssue(null);
     if (next && (!editorApplied.current || before?.id !== next.id)) {
       draftAttemptStore.set(null);
+      if ("sourceId" in choice) markImportedSearch();
       apply(next);
     }
     else openForm();
@@ -131,19 +134,44 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     trackDraftStage(EVENTS.draftLinkApplied, incoming.sourceId);
   };
 
-  const restore = useEffectEvent(() => {
-    if (restored.current) return;
-    restored.current = true;
-    const state = migrateDraftStorage();
+  const restoreEditor = (state: Storage) => {
     const saved = state.current;
     adopt(state, false);
-    if (saved?.pending) return;
     if (saved?.draft.files.length) { setStoredWithFiles(saved.draft); return; }
     if (saved && !editorOccupied) {
       adopt(state, true);
       apply(saved);
     }
     if (state.kind !== "ready") setIssue("storage");
+  };
+
+  const reviewPending = () => {
+    const expected = basis.current;
+    if (!expected?.pending || authFlowStore.get() || draftPublicationStore.get()) return;
+    const result = writeDraft(expected.draft, expected);
+    if ("error" in result) { setPendingReview(false); showError(result.error); return; }
+    setPendingReview(false);
+    restoreEditor(result.state);
+    setIssue("confirm_again");
+  };
+
+  const restore = useEffectEvent(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const state = migrateDraftStorage();
+    const saved = state.current;
+    const google = resumeGooglePublish(state.kind === "ready" ? saved : null);
+    if (!saved?.pending || state.kind !== "ready") { restoreEditor(state); return; }
+    adopt(state, false);
+    if (google && !authFlowStore.get()) {
+      authFlowStore.set({ mode: "publish", attemptId: google.attemptId });
+      return;
+    }
+    if (!isConfirmedDraft(saved)) { reviewPending(); return; }
+    if (authFlowStore.get()?.mode !== "publish") {
+      setPendingReview(true);
+      setIssue("confirm_again");
+    }
   });
 
   useEffect(() => {
@@ -216,7 +244,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   const preparePublish = () => {
     if (!restored.current || basis.current?.pending || authFlowStore.get()) return null;
     const result = writeDraft({ ...draft, text: text.trim() }, basis.current, {
-      pending: true, meta: { attemptId: crypto.randomUUID(), fromLink, remote: params.remote },
+      pending: true, explicitPublish: true, meta: { attemptId: crypto.randomUUID(), fromLink, remote: params.remote },
       fork: Boolean(basis.current && !editorApplied.current),
     });
     if ("error" in result) { showError(result.error); return null; }
@@ -226,7 +254,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
     setStale(false);
     draftAttemptStore.set(null);
     trackDraftStage(EVENTS.draftLinkSubmitStarted, result.state.current?.sourceId);
-    return result.state.current?.draft ?? null;
+    return isConfirmedDraft(result.state.current) ? result.state.current : null;
   };
 
   const afterPublish = () => {
@@ -248,8 +276,8 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   const recover = () => {
     const state = readDraftStorage();
     if (state.kind !== "ready") { showError("storage"); return; }
-    const blocked = switchBlock();
-    if (blocked || state.current?.pending) { showError(blocked ?? "busy"); return; }
+    const blocked = switchBlock(state.current?.pending ?? false);
+    if (blocked) { showError(blocked); return; }
     if (live && (!state.current || state.current.draft.files.length || snapshot !== savedSnapshot.current)) {
       const result = writeDraft(live.draft, state.current, { meta: live, fork: true });
       if ("error" in result) { showError(result.error); return; }
@@ -298,7 +326,7 @@ export const useDraftLinkImport = ({ text, setText, params, setParams, tags, fil
   };
 
   return {
-    link, fromLink, issue, stale, expiredDate, storedWithFiles, attempt, paramsVersion, drafts, editorId, deleteDraft,
+    link, fromLink, issue, stale, expiredDate, storedWithFiles, attempt, paramsVersion, drafts, editorId, deleteDraft, pendingReview, reviewPending,
     selectDraft: (id: string) => {
       const selected = switchDraft({ id });
       if (selected) discardDraftLink();

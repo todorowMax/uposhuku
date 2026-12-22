@@ -34,14 +34,14 @@ export const primaryGroup = (tags: string[]): string | undefined => {
   return undefined;
 };
 
-/** Групи з кількістю людей, найбільша перша; порожніх немає. */
-export const countGroups = (performers: Pick<Performer, "tags">[]) => {
+/** Групи з кількістю людей, найбільша перша. Вибрані групи лишаються навіть без збігів. */
+export const countGroups = (performers: Pick<Performer, "tags">[], selected: readonly string[] = []) => {
   const counts = new Map<string, number>();
   for (const performer of performers) {
     const group = primaryGroup(performer.tags);
     if (group) counts.set(group, (counts.get(group) ?? 0) + 1);
   }
-  return SPECIALIST_GROUPS.filter((group) => counts.has(group.id))
+  return SPECIALIST_GROUPS.filter((group) => counts.has(group.id) || selected.includes(group.id))
     .map((group) => ({ ...group, count: counts.get(group.id) ?? 0 }))
     .sort((a, b) => b.count - a.count);
 };

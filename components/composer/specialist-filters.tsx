@@ -8,7 +8,7 @@
 // й відкривають панель з усім: групи, теги, міста, онлайн. Панель на телефоні шторка, від 768 px поповер біля кнопки
 // (DESIGN.md, «Шари»). Стан у `use-specialist-filters.ts` і `use-filter-panel.ts`, чипи й панель у `parts/`.
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ListChecks, SlidersHorizontal } from "@/components/icons";
 import { AddTagChip, GroupChips, PickedTagChips, RequestChips } from "@/components/composer/parts/filter-chips";
 import { FilterPanelBody, FilterPanelFooter } from "@/components/composer/parts/filter-panel";
@@ -18,7 +18,7 @@ import { TagPicker } from "@/components/tags/tag-picker";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { filterTags, useStore } from "@/lib/map/filters";
+import { filterPanelOpen, filterTags, filterTagsPickerOpen, useStore } from "@/lib/map/filters";
 import { tagLabel } from "@/lib/tags/engine";
 import { openAfterLayers } from "@/lib/ui/use-layer-history";
 import { useMediaQuery } from "@/lib/ui/use-media-query";
@@ -26,17 +26,18 @@ import { useMediaQuery } from "@/lib/ui/use-media-query";
 export namespace SpecialistFiltersTypes {
   export type Props = {
     expanded: boolean;
+    listAction?: ReactNode;
     /** Поки пишеш новий запит: кнопка ліворуч, щоб повернутися до своїх. */
     myRequests: { count: number; onOpen: () => void } | null;
   };
 }
 
 const FilterPanel = ({ state, desktop, onClose, onPickTags }: { state: ReturnType<typeof useSpecialistFilters>; desktop: boolean; onClose: () => void; onPickTags: () => void }) => {
-  const { pool, groups, selectedGroups, allPerformers, shown } = state;
-  const panel = useFilterPanel(pool, allPerformers);
+  const { pool, cityPool, groups, selectedGroups, shown } = state;
+  const panel = useFilterPanel(pool, cityPool);
   // На телефоні шторка не відкриває шторку: вибір тегів іде після закриття панелі (див. SpecialistFilters).
   const tagControl = desktop ? <TagPicker context="filter" title="Теги спеціалістів" selected={panel.pickedTags} labelOf={tagLabel} onToggle={pickTag} trigger={<AddTagChip />} /> : <AddTagChip onClick={onPickTags} />;
-  const body = <FilterPanelBody pool={pool} groups={groups} selectedGroups={selectedGroups} allPerformers={allPerformers} tagControl={tagControl} panel={panel} />;
+  const body = <FilterPanelBody pool={pool} groups={groups} selectedGroups={selectedGroups} tagControl={tagControl} panel={panel} />;
   const footer = <FilterPanelFooter shown={shown} onReset={panel.reset} onClose={onClose} />;
   if (desktop) {
     return (
@@ -54,13 +55,33 @@ const FilterPanel = ({ state, desktop, onClose, onPickTags }: { state: ReturnTyp
   );
 };
 
-export const SpecialistFilters = ({ expanded, myRequests }: SpecialistFiltersTypes.Props) => {
+export const SpecialistFilters = ({ expanded, myRequests, listAction }: SpecialistFiltersTypes.Props) => {
   const state = useSpecialistFilters();
   const { mode, active, pool, groups, selectedGroups } = state;
   const desktop = useMediaQuery("(min-width: 768px)");
-  const [open, setOpen] = useState(false);
-  const [tagsOpen, setTagsOpen] = useState(false);
+  const open = useStore(filterPanelOpen);
+  const setOpen = filterPanelOpen.set;
+  const tagsOpen = useStore(filterTagsPickerOpen);
+  const setTagsOpen = filterTagsPickerOpen.set;
   const pickedTags = useStore(filterTags);
+  const stripRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    const row = strip?.firstElementChild;
+    if (!strip || !row || mode !== "performers") return;
+    const fitChips = () => {
+      const stripRight = strip.getBoundingClientRect().right;
+      for (const chip of row.children) {
+        chip.toggleAttribute("data-overflowing", chip.getBoundingClientRect().right > stripRight);
+      }
+    };
+    fitChips();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fitChips);
+    observer.observe(strip);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [mode, groups, pickedTags]);
   const trigger = (
     <Button variant="bare" className="filter-chip filter-all filter-action" data-active={active > 0}>
       <SlidersHorizontal aria-hidden className="size-4" />
@@ -79,13 +100,15 @@ export const SpecialistFilters = ({ expanded, myRequests }: SpecialistFiltersTyp
       {myRequests && (
         <Button variant="bare" onClick={myRequests.onOpen} className="filter-chip filter-all">
           <ListChecks aria-hidden className="size-4" />
-          Мої запити
+          <span className="max-md:sr-only">Мої запити</span>
           <span className="filter-all-badge">{myRequests.count}</span>
         </Button>
       )}
       <div
+        ref={stripRef}
         className="filter-strip"
-        role="toolbar"
+        data-mode={mode}
+        role="group"
         aria-label={mode === "requests" ? "Фільтри запитів" : "Групи спеціалістів"}
         // Згасання зліва лише тоді, коли стрічку вже прогорнули.
         onScroll={(event) => {
@@ -103,6 +126,7 @@ export const SpecialistFilters = ({ expanded, myRequests }: SpecialistFiltersTyp
           )}
         </div>
       </div>
+      {mode === "performers" && listAction}
       {mode === "performers" &&
         (desktop ? (
           <Popover open={open} onOpenChange={setOpen}>

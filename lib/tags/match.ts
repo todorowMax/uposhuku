@@ -45,6 +45,14 @@ export const matchScore = (requestTags: string[], profileTags: string[]): number
   return best;
 };
 
+const preferredSkills = (requestTags: readonly string[]) => {
+  const skills = requestTags.filter((id) => TAGS_BY_ID.get(id)?.group !== "industry");
+  return skills.length ? skills : [...requestTags];
+};
+
+export const matchingRequestTags = (requestTags: readonly string[], profileTags: string[]) =>
+  preferredSkills(requestTags).filter((tag) => profileTags.some((offered) => tagSimilarity(tag, offered) >= MATCH_THRESHOLD));
+
 /**
  * Id тих, хто підходить. Порожній запит нічого не відсіює: повертаємо null.
  * Галузь («ветеринарія») — контекст, а не навичка: якщо в запиті є що
@@ -53,7 +61,6 @@ export const matchScore = (requestTags: string[], profileTags: string[]): number
  */
 export const matchProfiles = (requestTags: string[], profiles: { id: string; tags: string[] }[]): Set<string> | null => {
   if (requestTags.length === 0) return null;
-  const skills = requestTags.filter((id) => TAGS_BY_ID.get(id)?.group !== "industry");
-  const wanted = skills.length ? skills : requestTags;
+  const wanted = preferredSkills(requestTags);
   return new Set(profiles.filter((profile) => matchScore(wanted, profile.tags) >= MATCH_THRESHOLD).map((p) => p.id));
 };

@@ -25,7 +25,7 @@ export const StatTable = ({ caption, head, rows, empty = "Поки немає д
           <tr key={row.key} className="border-b border-line last:border-b-0">
             <th scope="row" className="py-1.5 pe-2 text-start font-normal wrap-anywhere">{row.label}</th>
             {row.values.map((value, index) => (
-              <td key={index} className="py-1.5 ps-1 text-end tabular-nums">{typeof value === "number" ? NUMBER.format(value) : value}</td>
+              <td key={index} className="py-1.5 ps-1 text-end tabular-nums wrap-anywhere">{typeof value === "number" ? NUMBER.format(value) : value}</td>
             ))}
           </tr>
         ))}

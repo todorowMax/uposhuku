@@ -16,7 +16,7 @@ vi.mock("@/components/auth/auth-panel-form", async () => {
   return { AuthPanelForm: () => <SheetTitle>Форма готова</SheetTitle> };
 });
 
-const flow = { mode: "publish" } as const;
+const flow = { mode: "publish", attemptId: "attempt-a" } as const;
 const draft = { text: "Синтетичний запит", tags: [], files: [] };
 const show = (flow: NonNullable<AuthFlow>) => render(<AuthPanel flow={flow} open onPublished={vi.fn()} />);
 
@@ -42,7 +42,7 @@ describe("шторка входу поки вантажиться форма", (
 
   it("застарілий fallback не закриває нову дію і не змінює її чернетку", () => {
     show(flow);
-    const newFlow = { mode: "publish" } as const;
+    const newFlow = { mode: "publish", attemptId: "attempt-b" } as const;
     saveDraft({ ...draft, text: "Інша спроба" }, true, { attemptId: "attempt-b" });
     authFlowStore.set(newFlow);
     fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));

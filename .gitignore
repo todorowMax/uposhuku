@@ -16,6 +16,7 @@ tsconfig.tsbuildinfo
 
 # Воркер MapLibre, копіюється scripts/copy-maplibre-worker.mjs
 /public/maplibre/
+/public/map/*-compact.webp
 
 # Контракти: власний package.json, збірка й залежності окремо
 /contracts/node_modules/

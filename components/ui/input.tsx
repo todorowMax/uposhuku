@@ -4,7 +4,7 @@
 // фокус, що в .auth-input (його ж використовує Select). Нові форми беруть ці компоненти,
 // а не пишуть клас руками; стилі лишаються в одному місці, globals.css.
 
-import * as React from "react";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 function Input({
@@ -22,10 +22,11 @@ function Input({
   );
 }
 
-/** `field` — поле форми; `chat` — без рамки, росте за вмістом усередині рядка повідомлення (.dm-input-row). */
+/** `bare`: рамку й розмір задає контейнер поля. */
 const TEXTAREA_VARIANTS = {
   field: "auth-input auth-textarea w-full resize-none",
   chat: "dm-input",
+  bare: "",
 } as const;
 
 function Textarea({

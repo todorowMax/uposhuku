@@ -1,25 +1,23 @@
 "use client";
 
-import { useId, useRef, useState, type CSSProperties } from "react";
-import { Check, ChevronDown, Compass, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Check, ChevronDown, CircleHelp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFirstStepsAvailability } from "@/components/map/use-first-steps-availability";
 import { firstStepsCopy, firstStepsRoles, type FirstStepsTypes } from "./first-steps-copy";
 import { completeFirstSteps, markFirstStepRead, useFirstStepRead, useFirstStepsCompleted, useReadFirstStepsCount } from "./use-first-steps";
-import { useFirstStepsDock } from "./use-first-steps-dock";
 import { useFirstStepsMotion } from "./use-first-steps-motion";
 import "./first-steps.css";
 
 export const FirstStepsHub = () => {
   const available = useFirstStepsAvailability();
   const completed = useFirstStepsCompleted();
-  const noticeHeight = useFirstStepsDock();
   if (!available || completed) return null;
-  return <FirstStepsLauncher noticeHeight={noticeHeight} />;
+  return <FirstStepsLauncher />;
 };
 
-const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined }) => {
+const FirstStepsLauncher = () => {
   const completing = useRef(false);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<FirstStepsTypes.Role | null>(null);
@@ -40,14 +38,14 @@ const FirstStepsLauncher = ({ noticeHeight }: { noticeHeight: number | undefined
   };
 
   return (
-    <div className="first-steps-dock" style={{ "--first-steps-notice-height": noticeHeight === undefined ? undefined : `${noticeHeight}px` } as CSSProperties}>
+    <div className="first-steps-dock">
       <Popover open={open} onOpenChange={(next) => next ? setOpen(true) : close()}>
         <PopoverTrigger asChild>
           <Button ref={triggerRef} id="first-steps-launcher" variant="bare" className="first-steps-trigger first-steps-launcher"
-            aria-label={`Перші кроки, прочитано ${readCount} з ${total} підказок`}>
+            aria-label={`Як це працює. Перші кроки, прочитано ${readCount} з ${total} підказок`}>
             <span className="first-steps-launcher-shape">
-              <Compass className="size-4 shrink-0" aria-hidden />
-              <span aria-hidden className="text-xs tabular-nums">{readCount}/{total}</span>
+              <CircleHelp className="size-5 shrink-0" aria-hidden />
+              <span aria-hidden className="text-xs tabular-nums max-md:hidden">{readCount}/{total}</span>
             </span>
           </Button>
         </PopoverTrigger>

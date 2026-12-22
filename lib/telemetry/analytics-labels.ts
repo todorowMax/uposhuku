@@ -5,10 +5,20 @@
 
 export const EVENT_LABELS: Record<string, string> = {
   page_view: "Перегляд сторінки",
+  first_visit_opened: "Відкрили головну або чернетку",
   map_ready: "Карта відкрилась",
-  composer_focused: "Почали писати запит",
+  map_fallback: "Увімкнувся режим без карти",
+  performers_ready: "Дані виконавців готові",
+  composer_ready: "Поле запиту готове до вводу",
+  composer_input_started: "Почали писати запит",
+  composer_focused: "Перейшли в поле запиту",
+  first_visit_filter: "Змінили фільтр",
+  explicit_search_started: "Запустили пошук",
+  search_results_shown: "Побачили кількість результатів",
+  results_list_opened: "Відкрили список виконавців",
   composer_tags_detected: "Розпізнано теги запиту",
   request_submit_clicked: "Натиснули «Опублікувати»",
+  request_publish_confirmed: "Браузер підтвердив публікацію",
   auth_started: "Почали вхід",
   auth_code_sent: "Код входу надіслано",
   auth_completed: "Увійшли або зареєструвались",
@@ -36,6 +46,7 @@ export const EVENT_LABELS: Record<string, string> = {
   feed_opened: "Відкрили стрічку запитів",
   response_sent: "Відповіли на запит",
   consent_chosen: "Обрали згоду на статистику",
+  web_vital: "Показник Web Vitals",
 };
 
 export const eventLabel = (name: string): string => EVENT_LABELS[name] ?? name;

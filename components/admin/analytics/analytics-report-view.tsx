@@ -28,7 +28,7 @@ export const AnalyticsReportView = ({ report }: AnalyticsReportViewTypes.Props) 
         <dt>Перегляди сторінок</dt><dd>{NUMBER.format(report.totals.views)}</dd>
         <dt>Відвідувачі</dt><dd>{NUMBER.format(report.totals.visitors)}</dd>
         <dt>Сесії</dt><dd>{NUMBER.format(report.totals.sessions)}</dd>
-        <dt>Дії (події, крім переглядів)</dt><dd>{NUMBER.format(report.totals.actions)}</dd>
+        <dt>Усі події, крім переглядів</dt><dd>{NUMBER.format(report.totals.actions)}</dd>
       </dl>
       <p className="adm-muted">Без згоди на статистику відвідувач = сесія, тому повторні візити можуть рахуватися двічі. Свої сесії (?internal=1) і боти не враховані.</p>
     </section>
@@ -50,7 +50,7 @@ export const AnalyticsReportView = ({ report }: AnalyticsReportViewTypes.Props) 
           values: [row.sessions, row.visitors, SOCIAL_ACTIONS.reduce((sum, name) => sum + (row.actions[name] ?? 0), 0)],
         }))}
       />
-      <p className="adm-muted">Дії: хоч раз почали запит, натиснули «Опублікувати», почали вхід, відкрили чат чи натиснули «Я виконавець» (сесій із такою дією).</p>
+      <p className="adm-muted">Для кожної дії рахуємо сесії, у яких перейшли в поле запиту, натиснули «Опублікувати», почали вхід, відкрили чат чи натиснули «Я виконавець».</p>
     </section>
 
     <section className="adm-card">
