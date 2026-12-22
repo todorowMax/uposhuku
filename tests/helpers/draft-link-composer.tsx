@@ -39,6 +39,7 @@ export const openIncoming = (draft: RequestDraft, sourceId = SOURCE_ID) =>
 export const draft = { text: "Манікюр у Києві", tags: [{ id: "beauty", label: "Краса" }], files: [], budget: null, deadline: null, deadlineDate: null, cityId: "kyiv", channelOptIn: false };
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", "/draft-request?auth=google");
   authFlowStore.set(null);
   sessionStore.set({ status: "guest" });
@@ -46,6 +47,7 @@ beforeEach(() => {
   draftLinkStore.set({ kind: "idle" });
   draftAttemptStore.set(null);
   draftPublicationStore.set(null);
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); });

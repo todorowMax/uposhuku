@@ -44,11 +44,11 @@ html[data-glass] .composer {
 }
 
 .composer[data-phase="opening"] .composer-actions {
-  animation: composer-action-rise 620ms both cubic-bezier(0.2, 0.75, 0.25, 1);
+  animation: composer-action-rise var(--dur-enter) both var(--ease-enter);
 }
 
 .composer[data-phase="closing"] .composer-actions {
-  animation: composer-action-sink 560ms both cubic-bezier(0.45, 0, 0.7, 0.3);
+  animation: composer-action-sink var(--dur-exit) both var(--ease-exit);
   pointer-events: none;
 }
 
@@ -65,11 +65,43 @@ html[data-glass] .composer {
 .composer-actions {
   grid-area: actions;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "attach params send";
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "attach params"
+    "send send";
   align-items: center;
-  column-gap: 4px;
+  gap: 6px 4px;
   min-width: 0;
+}
+
+.composer-search-actions {
+  grid-area: send;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.composer-search-actions > button {
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (max-width: 639px) {
+  .composer[data-phase="open"] {
+    --form-limit: min(var(--vvh, 100dvh), 100dvh - var(--map-notice-height, 0px));
+    max-height: max(6rem, calc(var(--form-limit) - var(--map-form-top, 4.75rem) - 0.5rem));
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .composer-search-actions > button {
+    flex: 1 0 100%;
+  }
+
 }
 
 /* Над текстом — лоток із файлами й тегами, як прев'ю фото в месенджерах. */
@@ -152,11 +184,6 @@ html[data-glass] .composer {
   grid-area: attach;
 }
 
-.composer-send {
-  grid-area: send;
-  width: 40px;
-}
-
 .composer-compact-send-wrap {
   position: absolute;
   top: 8px;
@@ -181,11 +208,6 @@ html[data-glass] .composer {
 
 .composer[data-phase="closing"] .composer-compact-send {
   pointer-events: none;
-}
-
-.composer[data-expanded="true"] .composer-send {
-  width: auto;
-  padding: 0 16px 0 14px;
 }
 
 

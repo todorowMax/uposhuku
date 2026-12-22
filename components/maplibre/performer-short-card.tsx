@@ -18,17 +18,20 @@ export namespace PerformerShortCardTypes {
   export interface Props extends Omit<React.ComponentProps<"div">, "children"> {
     performer: Performer;
     cityName?: string;
+    /** Якщо словник уже є у викликача, підписи видно з першого кадру. */
+    labelOf?: (tag: string) => string;
     headerAction?: React.ReactNode;
     /** Кнопки в самому низу картки (два стовпці), наприклад «Профіль» і «Написати». */
     actions?: React.ReactNode;
   }
 }
 
-export const PerformerShortCard = ({ performer, cityName, headerAction, actions, className, ...props }: PerformerShortCardTypes.Props) => {
+export const PerformerShortCard = ({ performer, cityName, labelOf, headerAction, actions, className, ...props }: PerformerShortCardTypes.Props) => {
   const verified = performer.stats?.verifiedReviews ?? 0;
   const stats = shortStats(performer.stats);
   const tags = performer.tags.slice(0, MAX_TAGS);
-  const tagLabel = useTagLabels(tags);
+  const loadedLabel = useTagLabels(labelOf ? [] : tags);
+  const tagLabel = labelOf ?? loadedLabel;
   return (
     <div className={cn("short-card", className)} {...props}>
       <div className="flex items-center gap-3">

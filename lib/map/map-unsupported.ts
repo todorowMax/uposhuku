@@ -3,11 +3,13 @@
 // lib/map/map-unsupported.ts
 //
 // Стан «карту показати не можна»: нема WebGL2 або карта не змогла
-// ініціалізуватися. Ставить <html data-map-unsupported> (для заставки й
-// ChromeReveal), повідомляє підписників і один раз пише в журнал безособову
+// ініціалізуватися. Ставить <html data-map-unsupported> для заставки,
+// повідомляє підписників і один раз пише в журнал безособову
 // подію `map_unsupported` (рівень info). Не `render_error`: це не збій коду.
 
+import { getConsent } from "@/kit/telemetry/client";
 import { hasWebGL2 } from "@/lib/maplibre/webgl-support";
+import { trackMapFallback } from "@/lib/telemetry/first-visit";
 
 export type MapSupport = "pending" | "ok" | "unsupported";
 export type UnsupportedReason = "no-webgl2" | "init-failed";
@@ -29,7 +31,8 @@ export const markMapUnsupported = (reason: UnsupportedReason): void => {
   if (support === "unsupported") return;
   support = "unsupported";
   document.documentElement.dataset.mapUnsupported = "true";
-  if (!reported) {
+  trackMapFallback(reason === "no-webgl2" ? "webgl2" : "initialization");
+  if (!reported && getConsent() !== "denied") {
     reported = true;
     void fetch("/api/map/unsupported", {
       method: "POST",

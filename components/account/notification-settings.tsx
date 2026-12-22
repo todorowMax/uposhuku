@@ -19,9 +19,8 @@ import { writeConsent } from "@/kit/telemetry/client";
 import { sessionStore } from "@/lib/auth/client";
 import { enablePush, setPrefs } from "@/lib/notifications";
 import { offerSoundEnabled, setOfferSound, subscribeOfferSound } from "@/lib/offer-sound";
-import { createStore, useStore } from "@/lib/store";
-
-export const notificationSettingsStore = createStore(false);
+import { useStore } from "@/lib/store";
+import { notificationSettingsStore } from "@/lib/account/client";
 
 const close = () => notificationSettingsStore.set(false);
 

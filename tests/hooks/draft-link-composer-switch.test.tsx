@@ -29,7 +29,7 @@ describe("бібліотека чернеток", () => {
     await act(async () => {});
     fireEvent.focus(requestField());
     fireEvent.change(requestField(), { target: { value: initial.text } });
-    expect(await screen.findByRole("button", { name: "Знайти виконавців" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Увійти й опублікувати запит" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Бюджет/ }));
     await waitFor(() => expect(loadDraft()?.draft).toMatchObject({ text: initial.text, budget: 1200, channelOptIn: true }));
     expect(loadDraft()?.pending).toBe(false);
@@ -217,11 +217,11 @@ describe("бібліотека чернеток", () => {
   });
 
   it("не замінює поточну дію входу або публікації", async () => {
-    authFlowStore.set({ mode: "publish" });
+    authFlowStore.set({ mode: "publish", attemptId: "attempt-a" });
     render(<RequestComposer />);
     await openIncoming(draft);
     expect(await screen.findByText(/Завершіть поточну дію/)).toBeTruthy();
-    expect(authFlowStore.get()).toEqual({ mode: "publish" });
+    expect(authFlowStore.get()).toEqual({ mode: "publish", attemptId: "attempt-a" });
     expect(loadDraft()).toBeNull();
   });
 

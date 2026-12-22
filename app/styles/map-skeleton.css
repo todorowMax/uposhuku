@@ -342,38 +342,29 @@ html[data-map-unsupported] .map-skeleton::before {
 .map-unsupported {
   position: absolute;
   left: 50%;
-  /* Під полем запиту й чипами, над плашкою cookie та доком: на телефоні внизу вони перекривали кнопку. */
-  top: 9.5rem;
+  --available-top: max(env(safe-area-inset-top), var(--map-stack-bottom, 9.5rem));
+  --available-bottom: max(env(safe-area-inset-bottom), var(--map-controls-height, 6rem), var(--map-notice-height, 0px));
+  top: calc(var(--available-top) + 0.75rem);
   z-index: calc(var(--z-map-overlay) + 1);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.75rem;
   width: min(92vw, 26rem);
-  max-height: calc(100dvh - 19rem);
+  max-height: max(0px, calc(100dvh - var(--available-top) - var(--available-bottom) - 1.5rem));
+  box-sizing: border-box;
+  overscroll-behavior: contain;
   overflow-y: auto;
   padding: 1rem 1.25rem;
   translate: -50% 0;
-  border-radius: 1rem;
-  background: rgb(0 0 0 / 55%);
+  border-radius: var(--radius);
+  background: var(--bg);
   color: var(--foam);
   backdrop-filter: blur(12px);
 }
 
-.map-unsupported-title {
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-.map-unsupported-text,
-.map-unsupported-list {
-  font-size: 0.9375rem;
-  line-height: 1.45;
-}
-
-.map-unsupported-list {
-  padding-left: 1.25rem;
-  list-style: disc;
+.map-unsupported > * {
+  flex-shrink: 0;
 }
 
 .map-unsupported button:focus-visible {

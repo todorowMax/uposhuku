@@ -7,13 +7,16 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
+import { markPerformerProfileOpening } from "@/lib/telemetry/first-visit";
+import type { FirstVisitTypes } from "@/lib/telemetry/first-visit.types";
 import { createStore, useStore } from "@/lib/store";
 import { afterLayerHistory } from "@/lib/ui/use-layer-history";
 
 export const openProfileStore = createStore<string | null>(null);
 
-const openProfile = (id: string) => {
+const openProfile = (id: string, source: FirstVisitTypes.ProfileSource = "other") => {
   if (openProfileStore.get() === id) return;
+  markPerformerProfileOpening(id, source);
   openProfileStore.set(id);
 };
 

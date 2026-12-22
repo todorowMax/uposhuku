@@ -9,7 +9,9 @@ import { Button, type ButtonTypes } from "@/components/ui/button";
 import { applyRequestFilter, mapRequestsStore, requestFilterStore, type RequestFilter } from "@/lib/feed/map-requests";
 import { clearFilter, filterTags, groupFilter, useStore } from "@/lib/map/filters";
 import type { SpecialistFiltersState } from "@/components/composer/use-specialist-filters";
+import { usePerformerSnapshot } from "@/lib/map/performers";
 import { feedCollapsedStore } from "@/lib/requests/side-panel";
+import { trackFirstVisitFilter } from "@/lib/telemetry/first-visit";
 import { tagLabel } from "@/lib/tags/engine";
 
 export namespace FilterChipsTypes {
@@ -17,33 +19,39 @@ export namespace FilterChipsTypes {
 }
 
 /** «Усі» і групи спеціалістів з лічильником. */
-export const GroupChips = ({ pool, groups, selectedGroups }: FilterChipsTypes.GroupProps) => (
-  <>
-    <Button variant="bare" aria-pressed={selectedGroups.length === 0} onClick={() => clearFilter(groupFilter)} className="filter-chip">
-      Усі
-      <span className="filter-chip-count">{pool.length}</span>
-    </Button>
-    {groups.map((item) => (
-      <Button key={item.id} variant="bare" aria-pressed={selectedGroups.includes(item.id)} onClick={() => toggleGroup(item.id)} className="filter-chip">
-        {item.label}
-        <span className="filter-chip-count">{item.count}</span>
+export const GroupChips = ({ pool, groups, selectedGroups }: FilterChipsTypes.GroupProps) => {
+  const { hasResult } = usePerformerSnapshot();
+  return (
+    <>
+      <Button variant="bare" aria-pressed={selectedGroups.length === 0} onClick={() => {
+        if (groupFilter.get().length) trackFirstVisitFilter();
+        clearFilter(groupFilter);
+      }} className="filter-chip">
+        Усі
+        {hasResult && <span className="filter-chip-count">{pool.length}</span>}
       </Button>
-    ))}
-  </>
-);
+      {groups.map((item) => (
+        <Button key={item.id} variant="bare" aria-pressed={selectedGroups.includes(item.id)} onClick={() => toggleGroup(item.id)} className="filter-chip">
+          {item.label}
+          {hasResult && <span className="filter-chip-count">{item.count}</span>}
+        </Button>
+      ))}
+    </>
+  );
+};
 
 /** Теги, вибрані пошуком у «Фільтрах»: чип з хрестиком, клік прибирає тег із фільтра. */
 export const PickedTagChips = () => {
   const tags = useStore(filterTags);
   return (
-    <>
-      {tags.map((id) => (
-        <Button key={id} variant="bare" aria-pressed onClick={() => toggleTag(id)} className="filter-chip" title="Прибрати з фільтра">
-          {tagLabel(id)}
-          <X aria-hidden className="size-3" />
-        </Button>
-      ))}
-    </>
+      <>
+        {tags.map((id) => (
+          <Button key={id} variant="bare" aria-pressed onClick={() => toggleTag(id)} className="filter-chip" title="Прибрати з фільтра">
+            {tagLabel(id)}
+            <X aria-hidden className="size-3" />
+          </Button>
+        ))}
+      </>
   );
 };
 
@@ -74,37 +82,37 @@ export const RequestChips = () => {
   );
 
   return (
-    <>
-      {chip("all", "Усі")}
-      {performer && chip("matched", "Під мої теги")}
-      {performer && (sameCity > 0 || filter === "city") && chip("city", "Моє місто")}
-      {chip("urgent", "Терміново")}
-      {chip("budget", "З бюджетом")}
-      {performer && remote > 0 && (
-        <Button
-          variant="bare"
-          aria-pressed={filter === "remote"}
-          onClick={() => {
-            requestFilterStore.set(filter === "remote" ? "all" : "remote");
-            feedCollapsedStore.set(false);
-          }}
-          className="filter-chip"
-          title="Запити без міста: на карті вони стоять у центрі України з підписом «Віддалено»"
-        >
-          Віддалено
-          <span className="filter-chip-count">{remote}</span>
-        </Button>
-      )}
-      <PickedTagChips />
-      <TagPicker
-        context="filter"
-        title="Теги запитів"
-        selected={pickedTags}
-        labelOf={tagLabel}
-        onToggle={pickTag}
-        trigger={<AddTagChip />}
-      />
-    </>
+      <>
+        {chip("all", "Усі")}
+        {performer && chip("matched", "Під мої теги")}
+        {performer && (sameCity > 0 || filter === "city") && chip("city", "Моє місто")}
+        {chip("urgent", "Терміново")}
+        {chip("budget", "З бюджетом")}
+        {performer && remote > 0 && (
+          <Button
+            variant="bare"
+            aria-pressed={filter === "remote"}
+            onClick={() => {
+              requestFilterStore.set(filter === "remote" ? "all" : "remote");
+              feedCollapsedStore.set(false);
+            }}
+            className="filter-chip"
+            title="Запити без міста: на карті вони стоять у центрі України з підписом «Віддалено»"
+          >
+            Віддалено
+            <span className="filter-chip-count">{remote}</span>
+          </Button>
+        )}
+        <PickedTagChips />
+        <TagPicker
+          context="filter"
+          title="Теги запитів"
+          selected={pickedTags}
+          labelOf={tagLabel}
+          onToggle={pickTag}
+          trigger={<AddTagChip />}
+        />
+      </>
   );
 };
 

@@ -30,6 +30,7 @@ export namespace DraftLibraryControlTypes {
 
 export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, stale, onSelect, onDelete }: DraftLibraryControlTypes.Props) => {
   const [status, setStatus] = useState<"idle" | "open" | "closed">("idle");
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<(() => void) | null>(null);
@@ -39,7 +40,7 @@ export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, stal
   const hasDrafts = drafts.some(({ pending }) => !pending);
   const visible = status === "open" && !blocked;
   const close = useCallback(() => setStatus("closed"), []);
-  useKeyboardInset(dockRef, hasDrafts || visible);
+  useKeyboardInset(dockRef, hasDrafts || visible, setKeyboardOpen);
 
   useEffect(() => {
     if (status !== "open") return;
@@ -66,7 +67,7 @@ export const DraftLibraryControl = ({ drafts, currentId, inputRef, blocked, stal
   if (!hasDrafts && status === "idle") return null;
   return (
     <div className="draft-library-dock" ref={dockRef}>
-      {hasDrafts && <Button ref={triggerRef} variant="secondary" className="draft-library-trigger" aria-expanded={visible} aria-pressed={visible}
+      {hasDrafts && (!keyboardOpen || visible) && <Button ref={triggerRef} variant="secondary" className="draft-library-trigger" aria-expanded={visible} aria-pressed={visible}
         aria-controls={visible ? panelId : undefined} onClick={toggle} disabled={blocked}>
         <Files aria-hidden className="size-4" />
         Чернетки · {drafts.length}

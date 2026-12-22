@@ -80,12 +80,15 @@ Read the feature doc before changing a feature's behaviour. Index: `docs/feature
   from the template (todo, in progress, done, blocked, dropped); UI text in Ukrainian. Feature docs in
   `docs/features` stay in Ukrainian, as they were written.
 - Project documentation: do not use the `humanizer` skill for repository documentation, including task documents. This is the project exception to CORE-8.
-- First-load JS budget (uncompressed, bytes): the budgets live in `scripts/bundle-budget.json` and CI checks them after
-  `npx next build` with `npm run budget` (`scripts/check-bundle-budget.mjs`). Measured on 2026-12-04: `/` 1 650 434; on 2026-12-10 (coverage window, CI) `/` 1 673 486 and `/draft-request` 1 673 850, both with budget 1 680 000 (raised on purpose from 1 670 000). The intercepting `/(.)p/[id]` 1 672 031 (1 700 000), `/p/[id]`, `/poslugy/...` about 496 000 and
-  `/zapyt/[id]` 483 000 (550 000 each). The side panels (offers, feed, profile editor, placement dialog) load through
-  `next/dynamic` when opened (`components/map/lazy-panels.tsx`); the inbox panel stays in the first load because it polls for
-  conversations. A bigger number means something heavy landed in `app/(map)/layout.tsx`: load it lazily or raise the budget
-  in `scripts/bundle-budget.json` on purpose and update the numbers here. The server-rendered entry page `/pro-servis` has a 505 000-byte first-load budget.
+- First-load JS budgets in `scripts/bundle-budget.json` cover uncompressed bytes. CI runs `npm run build` and
+  `npm run budget` (`scripts/check-bundle-budget.mjs`). Use the npm build scripts so `map:prepare` generates the compact
+  map rasters and copies the worker. The local Cloudflare build on 2026-12-14 measured `/` at 1 666 951 and
+  `/draft-request` at 1 667 315 (limit 1 680 000 each), the intercepting `/(.)p/[id]` at 1 688 998 (1 700 000),
+  `/pro-servis` at 500 625 (505 000), `/p/[id]` and both `/poslugy/...` routes at 498 223 each and `/zapyt/[id]`
+  at 485 279 (550 000 each). Load account screens and specialist results on demand. Only signed-in sessions preload
+  the offers, feed, profile editor, placement and deal panels during idle time (`components/map/lazy-panels.tsx`).
+  Inbox polling stays in the first load. Check imports in `app/(map)/layout.tsx` before considering a budget change.
+  Document any intentional budget change here.
 
 ## Environments and deploy
 

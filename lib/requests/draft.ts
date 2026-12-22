@@ -10,7 +10,7 @@ const MAX_LEGACY_LENGTH = 32_000;
 
 export interface DraftSnapshot { draft: RequestDraft; remote?: boolean; fromLink?: boolean }
 interface DraftMeta { imported?: boolean; attemptId?: string; remote?: boolean; fromLink?: boolean }
-interface WriteOptions { pending?: boolean; meta?: DraftMeta; fork?: boolean }
+interface WriteOptions { pending?: boolean; explicitPublish?: boolean; meta?: DraftMeta; fork?: boolean }
 export interface StoredDraft extends DraftSnapshot, DraftMeta {
   id: string;
   revision: string | null;
@@ -18,7 +18,13 @@ export interface StoredDraft extends DraftSnapshot, DraftMeta {
   sourceId?: string;
   sourceProof?: string;
   pending: boolean;
+  explicitPublish?: true;
 }
+
+export type ConfirmedDraft = StoredDraft & { explicitPublish: true; pending: true; attemptId: string; revision: string };
+
+export const isConfirmedDraft = (entry: StoredDraft | null): entry is ConfirmedDraft =>
+  Boolean(entry?.explicitPublish === true && entry.pending && entry.attemptId && entry.revision);
 
 interface DraftLibrary {
   version: 1;
@@ -44,7 +50,9 @@ const parseStored = (value: unknown) => {
   if (!draft || [remote, fromLink, imported].some((flag) => flag !== undefined && typeof flag !== "boolean")) return null;
   if (attemptId !== undefined && (typeof attemptId !== "string" || attemptId.length > 100)) return null;
   if (pending !== undefined && typeof pending !== "boolean") return null;
-  return { draft, remote, fromLink, imported, attemptId, pending: pending === true } as Omit<StoredDraft, "id" | "revision" | "updatedAt" | "sourceId" | "sourceProof">;
+  return { draft, remote, fromLink, imported, attemptId, pending: pending === true,
+    ...(pending === true && value.explicitPublish === true ? { explicitPublish: true } : {}),
+  } as Omit<StoredDraft, "id" | "revision" | "updatedAt" | "sourceId" | "sourceProof">;
 };
 
 const parseEntry = (value: unknown): StoredDraft | null => {
@@ -55,7 +63,7 @@ const parseEntry = (value: unknown): StoredDraft | null => {
   if (sourceId !== undefined && !isDraftSourceId(sourceId)) return null;
   const entry = parseStored(value);
   const proof = sourceId && isDraftSourceProof(sourceProof) && sourceProof.startsWith(`${sourceId}.`) ? sourceProof : undefined;
-  return entry ? { ...entry, id, revision, updatedAt, sourceId, sourceProof: proof } : null;
+  return entry ? { ...entry, id, revision, updatedAt, sourceId, sourceProof: proof, fromLink: entry.fromLink ?? entry.imported } : null;
 };
 
 const legacyEntry = (value: unknown, id: string): StoredDraft | null => {
@@ -131,11 +139,12 @@ export const migrateDraftStorage = (): DraftStorage => {
   return "state" in result ? result.state : readDraftStorage();
 };
 
-const revisedDraft = (entry: StoredDraft | null, draft: RequestDraft, { pending = false, meta }: WriteOptions = {}): StoredDraft => {
+const revisedDraft = (entry: StoredDraft | null, draft: RequestDraft, { pending = false, explicitPublish, meta }: WriteOptions = {}): StoredDraft => {
   const next = { id: entry?.id ?? crypto.randomUUID(), revision: entry?.revision ?? null, updatedAt: entry?.updatedAt ?? null,
     sourceId: entry?.sourceId, sourceProof: entry?.sourceProof,
     remote: entry?.remote, fromLink: entry?.fromLink, imported: entry?.imported, ...meta,
-    attemptId: pending ? meta?.attemptId ?? entry?.attemptId : undefined, draft, pending };
+    attemptId: pending ? meta?.attemptId ?? entry?.attemptId : undefined,
+    explicitPublish: pending && explicitPublish ? true as const : undefined, draft, pending };
   return entry && JSON.stringify({ ...entry, ...next }) === JSON.stringify(entry) ? entry :
     { ...next, revision: crypto.randomUUID(), updatedAt: Date.now() };
 };

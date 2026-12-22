@@ -8,6 +8,7 @@
 import { useRef } from "react";
 import { RequestTagRow } from "@/components/composer/request-tag-row";
 import { RequestParams } from "@/components/composer/request-params";
+import { RequestAudience } from "@/components/composer/request-audience";
 import { Attachments } from "@/components/composer/attachments";
 import { Loader2, Paperclip } from "@/components/icons";
 import { EditRequestCloseSheet } from "@/components/requests/parts/edit-request-close-sheet";
@@ -94,6 +95,8 @@ export const EditRequestScreen = ({ request, offers, onClose, onSaved }: EditReq
             <div className="-mx-1">
               <RequestParams value={edit.params} onChange={edit.setParams} />
             </div>
+            <RequestAudience className="mt-2" shared={edit.params.channel}
+              onChange={(channel) => edit.setParams((current) => ({ ...current, channel }))} />
           </section>
 
           <section aria-labelledby="edit-request-files" className="min-w-0">

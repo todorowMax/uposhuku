@@ -7,7 +7,7 @@ import { retryDraftLink } from "@/lib/requests/draft-link-client";
 export namespace DraftLinkNoticeTypes {
   export type Props = {
     status: Pick<ReturnType<typeof useDraftLinkImport>,
-      "link" | "issue" | "stale" | "attempt" | "expiredDate" | "storedWithFiles" | "retry" | "recover" | "dismiss">;
+      "link" | "issue" | "stale" | "attempt" | "expiredDate" | "storedWithFiles" | "retry" | "recover" | "dismiss" | "pendingReview" | "reviewPending">;
   };
 }
 
@@ -17,15 +17,17 @@ const ISSUE = {
   storage: "Не вдалося зберегти чернетку. Скопіюйте текст перед виходом.",
   limit: "Досягнуто ліміту чернеток. Ваш текст залишився в редакторі.",
   stale: "Чернетка змінилася в іншій вкладці.",
+  confirm_again: "Перед публікацією ще раз перевірте запит і підтвердьте дію.",
 } satisfies Record<DraftIssue, string>;
 
 export const DraftLinkNotice = ({ status }: DraftLinkNoticeTypes.Props) => {
-  const { link, issue, stale, attempt, expiredDate, storedWithFiles, retry, recover, dismiss } = status;
+  const { link, issue, stale, attempt, expiredDate, storedWithFiles, retry, recover, dismiss, pendingReview, reviewPending } = status;
   const linkError = link.kind === "error";
   const message = linkError ? "Не вдалося відкрити посилання. Воно недійсне, прострочене або тимчасово недоступне." : issue && ISSUE[issue];
   return (
     <div className="min-w-0 space-y-2 break-words text-sm text-ink-muted">
       {message && <p role="alert">{message}</p>}
+      {pendingReview && <Button variant="link" onClick={reviewPending}>Відновити чернетку</Button>}
       {linkError && (
         <div className="flex flex-wrap gap-2">
           {link.retryable && <Button variant="link" onClick={retryDraftLink}>Спробувати ще раз</Button>}

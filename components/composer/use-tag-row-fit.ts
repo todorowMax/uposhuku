@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 const GAP = 6;
 
-export const useTagRowFit = (count: number, signature: string) => {
+export const useTagRowFit = (count: number, signature: string, reserveMore: boolean) => {
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(count);
@@ -21,9 +21,9 @@ export const useTagRowFit = (count: number, signature: string) => {
     const recount = () => {
       const available = row.clientWidth;
       const chips = [...measure.querySelectorAll<HTMLElement>("[data-measure-chip]")];
-      const more = measure.querySelector<HTMLElement>("[data-measure-more]")?.offsetWidth ?? 0;
+      const more = Math.max(0, ...[...measure.querySelectorAll<HTMLElement>("[data-measure-more]")].map((item) => item.offsetWidth));
       const total = chips.reduce((sum, chip, index) => sum + chip.offsetWidth + (index ? GAP : 0), 0);
-      if (total <= available) {
+      if (total + (reserveMore ? more + GAP : 0) <= available) {
         setFit(chips.length);
         return;
       }
@@ -38,10 +38,11 @@ export const useTagRowFit = (count: number, signature: string) => {
       setFit(fitted);
     };
     recount();
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(recount);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [signature]);
+  }, [signature, reserveMore]);
 
-  return { rowRef, measureRef, fit };
+  return { rowRef, measureRef, fit: Math.min(fit, count) };
 };

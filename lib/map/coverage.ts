@@ -31,11 +31,12 @@ const OF_SPECIALISTS = ["спеціаліста", "спеціалістів", "�
 const ofLabel = (count: number) => pluralUk(count, OF_SPECIALISTS).slice(String(count).length + 1);
 
 export const coverageLabel = ({ onMap, total, matching }: Coverage): CoverageLabel | null => {
-  if (onMap <= 0 && total <= 0) return null;
+  if (onMap <= 0 && total <= 0 && matching === null) return null;
   const all = Math.max(total, onMap);
   const hidden = all - onMap;
   const share = all > 0 ? onMap / all : 1;
   const lead = matching === null ? "" : `Підходять ${matching} · `;
+  if (matching === 0) return { text: "За цими умовами на карті немає збігів", hidden, share };
   const text = hidden === 0 ? `${lead}${matching === null ? "" : "на карті "}${pluralUk(onMap, SPECIALISTS)}${matching === null ? " на карті" : ""}` : `${lead}${matching === null ? "На" : "на"} карті ${onMap} із ${all} ${ofLabel(all)}`;
   return { text, hidden, share };
 };

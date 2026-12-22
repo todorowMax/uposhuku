@@ -5,19 +5,20 @@
 // Логіка входу й публікації запиту: пошта, код, Google, повторний лист, публікація чернетки після входу.
 // Перенесено з компонента без змін поведінки; розмітка в `auth-panel.tsx` і `parts/`.
 
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { gsap } from "gsap";
 import type { AuthPanelScreenTypes } from "./auth-panel";
 import { useTermsConsent } from "@/components/auth/use-terms-consent";
 import { useTurnstile } from "@/components/auth/use-turnstile";
 import { FEE_OVERDUE_CODE } from "@/lib/fees/codes";
-import { ApiError, addPublishedRequest, authFlowStore, publishRequest, requestsStore, sessionStore, startEmail, verifyEmail } from "@/lib/auth/client";
+import { ApiError, addPublishedRequest, authFlowStore, fetchMyRequests, publishRequest, requestCountsStore, requestsStore, sessionStore, showMyRequests, startEmail, verifyEmail } from "@/lib/auth/client";
 import { openMyProfile } from "@/lib/profile/my-profile";
-import { clearDraft, loadDraft, sameDraftRevision } from "@/lib/requests/draft";
-import { finishDraftAttempt, publishDraftAttempt } from "@/lib/requests/draft-lifecycle";
+import { clearDraft, isConfirmedDraft, loadDraft, sameDraftRevision } from "@/lib/requests/draft";
+import { finishDraftAttempt, publishDraftAttempt, rememberGooglePublish } from "@/lib/requests/draft-lifecycle";
 import type { PublishedRequest } from "@/lib/requests/types";
 import { useStore } from "@/lib/store";
 import { EVENTS, track } from "@/lib/telemetry/track";
+import { trackRequestPublishConfirmed } from "@/lib/telemetry/first-visit";
 import { trackDraftStage } from "@/lib/telemetry/track-draft-stage";
 
 export namespace AuthPanelTypes {
@@ -27,6 +28,17 @@ export namespace AuthPanelTypes {
 /** Повторний лист — не частіше разу на хвилину, як домовились у плані. */
 const RESEND_SECONDS = 60;
 const emptyCode = (length = 6) => Array.from({ length }, () => "");
+const rejectedPublish = (reason: unknown): reason is ApiError =>
+  reason instanceof ApiError && reason.status !== undefined && reason.status >= 400 && reason.status < 500;
+
+const panelTitle = (step: AuthPanelTypes.Step, mode: "login" | "performer" | "publish", mock: boolean) => {
+  if (step === "code") return mock ? "Код доступу" : "Код з листа";
+  if (step === "publishing") return "Публікуємо запит";
+  if (step === "failed") return "Не вдалося опублікувати";
+  if (mode === "publish") return "Увійдіть, щоб опублікувати запит";
+  if (mode === "performer") return "Профіль виконавця";
+  return "Вхід";
+};
 
 export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, intent?: AuthPanelScreenTypes.Intent) => {
   const activeFlow = useStore(authFlowStore);
@@ -39,6 +51,7 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
   const [hint, setHint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [publishFailure, setPublishFailure] = useState<"rejected" | "stale" | "unknown" | null>(null);
   const [mock, setMock] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const terms = useTermsConsent();
@@ -46,9 +59,11 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
   const [savedDraft] = useState(() => intent ? intent.savedDraft : mode === "publish" ? loadDraft() : null);
   const attemptId = savedDraft?.attemptId ?? null;
   const ownsDraft = () => sameDraftRevision(savedDraft, loadDraft());
+  const confirmed = flow?.mode === "publish" && isConfirmedDraft(savedDraft) && flow.attemptId === savedDraft.attemptId ? savedDraft : null;
   const bodyRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef<{ focus: () => void }>(null);
   const startedRef = useRef(false);
+  const publishingRef = useRef(false);
 
   // З чого почали: запит (publish), кнопка «Увійти» (login) чи «Я виконавець» (performer).
   useEffect(() => {
@@ -75,15 +90,21 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
   };
 
   const publish = async () => {
-    if (!savedDraft?.pending || authFlowStore.get() !== flow || !ownsDraft()) {
-      setError("Чернетка запиту загубилась. Напишіть його ще раз.");
+    if (publishingRef.current || publishFailure === "unknown" || sessionStore.get().status !== "user") return;
+    if (!confirmed || authFlowStore.get() !== flow || !ownsDraft()) {
+      setError("Чернетка змінилася. Перевірте опис і умови запиту.");
+      setPublishFailure("stale");
       setStep("failed");
       return;
     }
+    publishingRef.current = true;
     setStep("publishing");
     setError(null);
+    setPublishFailure(null);
     try {
-      const published = await publishDraftAttempt(savedDraft.draft, attemptId, publishRequest);
+      const published = await publishDraftAttempt(confirmed, publishRequest);
+      if (!published?.id) throw new Error("Missing publication receipt");
+      trackRequestPublishConfirmed();
       finishPublish(published);
       if (authFlowStore.get() === flow) authFlowStore.set(null);
     } catch (reason) {
@@ -97,14 +118,35 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
         authFlowStore.set(null);
         return;
       }
-      // Keep the attempt while the failed panel offers its own retry. Closing it signals cancellation.
-      setError(reason instanceof ApiError ? reason.message : "Не вдалося опублікувати запит.");
+      const rejected = rejectedPublish(reason);
+      setError(rejected ? reason.message : "Не вдалося перевірити, чи запит опубліковано. Перегляньте «Мої запити» перед повторною публікацією.");
+      setPublishFailure(rejected ? "rejected" : "unknown");
       setStep("failed");
+    } finally {
+      publishingRef.current = false;
+    }
+  };
+
+  const checkPublish = async () => {
+    try {
+      const { requests, responseCounts } = await fetchMyRequests();
+      if (authFlowStore.get() !== flow) return;
+      requestsStore.set(requests);
+      requestCountsStore.set(responseCounts ?? {});
+      if (requests.length === 0) {
+        setError("У «Моїх запитах» поки порожньо. Поверніться до збереженого опису, щоб підтвердити публікацію ще раз.");
+        return;
+      }
+      finishDraftAttempt("cancelled", attemptId);
+      authFlowStore.set(null);
+      showMyRequests();
+    } catch {
+      setError("Не вдалося завантажити «Мої запити». Спробуйте відкрити їх ще раз.");
     }
   };
 
   // Хто вже увійшов, одразу публікує; просто «Увійти» для нього не має сенсу.
-  useEffect(() => {
+  const startForSignedIn = useEffectEvent(() => {
     if (startedRef.current || session.status === "loading") return;
     startedRef.current = true;
     if (session.status !== "user") return;
@@ -114,7 +156,8 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
       authFlowStore.set(null);
       if (mode === "performer") openMyProfile();
     }
-  }, [session.status]);
+  });
+  useEffect(() => { startForSignedIn(); }, [session.status]);
 
   // Кроки змінюються з легким зсувом.
   useLayoutEffect(() => {
@@ -192,29 +235,18 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
     setError(null);
   };
 
-  const googleNext = mode === "publish" ? "/?auth=google" : mode === "performer" ? "/?auth=performer" : (flow?.next ?? "/");
+  const googleNext = flow?.mode === "publish" ? "/?auth=google" : flow?.mode === "performer" ? "/?auth=performer" : (flow?.next ?? "/");
   const googleHref = `/api/auth/google?next=${encodeURIComponent(googleNext)}&accepted=1`;
-  const title =
-    step === "code"
-      ? mock
-        ? "Код доступу"
-        : "Код з листа"
-      : step === "publishing"
-        ? "Публікуємо запит"
-        : step === "failed"
-          ? "Не вдалося опублікувати"
-          : mode === "publish"
-            ? "Увійдіть, щоб знайти виконавця"
-            : mode === "performer"
-              ? "Профіль виконавця"
-              : "Вхід";
 
   /** До Google переходимо, якщо збережена спроба ще належить цій формі. */
   const beforeGoogle = (event: { preventDefault: () => void }) => {
     if (!terms.confirm()) return event.preventDefault();
-    if (mode === "publish" && (!savedDraft?.pending || !ownsDraft())) {
+    if (mode === "publish" && (!confirmed || !ownsDraft())) {
       event.preventDefault();
       setError("Чернетка змінилася. Перевірте запит і спробуйте ще раз.");
+    } else if (confirmed && !rememberGooglePublish(confirmed)) {
+      event.preventDefault();
+      setError("Не вдалося зберегти чернетку для входу через Google. Увійдіть за поштою.");
     }
   };
 
@@ -236,11 +268,13 @@ export const useAuthPanel = (onPublished: (request: PublishedRequest) => void, i
     bodyRef,
     codeRef,
     publish,
+    publishFailure,
+    checkPublish,
     sendCode,
     onDigits,
     googleHref,
     beforeGoogle,
-    title,
+    title: panelTitle(step, mode, mock),
   };
 };
 

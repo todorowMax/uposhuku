@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { notificationSettingsStore } from "@/components/account/notification-settings";
+import { notificationSettingsStore } from "@/lib/account/client";
 import { inboxOpenStore } from "@/components/chat/inbox/inbox-store";
 import { feesOpenStore } from "@/lib/fees/client";
 import { authFlowStore, activeRequestStore, composingStore, requestsStore, sessionStore, showRequestsListStore } from "@/lib/auth/client";

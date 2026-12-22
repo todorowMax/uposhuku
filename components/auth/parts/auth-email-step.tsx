@@ -10,14 +10,15 @@ import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { authFlowStore } from "@/lib/auth/client";
+import { MIN_PAYMENT } from "@/lib/placement/pricing";
 
 export namespace AuthEmailStepTypes {
   export type Props = Pick<AuthPanelState, "mode" | "email" | "busy" | "error" | "terms" | "captcha" | "googleHref" | "sendCode" | "changeEmail" | "beforeGoogle">;
 }
 
 const lead = (mode: AuthPanelState["mode"]) => {
-  if (mode === "publish") return "Підтвердіть пошту або увійдіть через Google, і ми почнемо шукати виконавця для вашого проєкту.";
-  if (mode === "performer") return "Створіть профіль, і замовники знайдуть вас на карті. Пошта й код з листа, без пароля.";
+  if (mode === "publish") return "Після входу ми опублікуємо цей запит.";
+  if (mode === "performer") return `Профіль і відгуки на запити безкоштовні. Розміщення на карті від ${MIN_PAYMENT} ₴.`;
   return "Пошта й код з листа, без пароля. Нова адреса створює новий акаунт.";
 };
 

@@ -9,7 +9,7 @@
 //    Україна з'їхала б приблизно на 1° (близько 100 км).
 // Підписи карта малює локальним FixelVariable.woff2 з public/fonts.
 //
-// Результат лежить у git (public/map), як і самі текстури.
+// Оригінали зберігаємо у git, компактну пару готуємо перед dev та build.
 // Запуск: npm run map:assets
 
 import { createCanvas, loadImage } from "@napi-rs/canvas";
@@ -28,21 +28,27 @@ const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.P
  * Перепроєкція рядками: стовпці (довгота) лишаються, для кожного рядка
  * результату беремо рядок джерела на тій самій широті.
  */
-const toMercator = async (
-  file: string,
-  bounds: { latMin: number; latMax: number },
-  sourceLat: { top: number; bottom: number },
-  width: number,
-  out: string
-) => {
+type Texture = {
+  file: string;
+  bounds: { latMin: number; latMax: number };
+  sourceLat: { top: number; bottom: number };
+  width: number;
+  name: string;
+};
+
+const toMercator = async ({ file, bounds, sourceLat, width: fullWidth, name }: Texture, compact: boolean) => {
+  const scale = compact ? 0.5 : 1;
+  const width = fullWidth * scale;
+  const out = name + (compact ? "-compact.webp" : ".webp");
   const image = await loadImage(resolve(root, file));
   const yTop = mercatorY(bounds.latMax);
   const yBottom = mercatorY(bounds.latMin);
   // Висота зберігає пропорції пікселя в Меркаторі на середній широті.
   const degPerPx = (sourceLat.top - sourceLat.bottom) / image.height;
-  const height = Math.round((yTop - yBottom) / ((degPerPx * Math.PI) / 180));
+  const height = Math.round(scale * (yTop - yBottom) / ((degPerPx * Math.PI) / 180));
   const canvas = createCanvas(width, height);
   const context = canvas.getContext("2d");
+  if (compact) context.imageSmoothingQuality = "high";
   for (let row = 0; row < height; row++) {
     const y = yTop - ((row + 0.5) / height) * (yTop - yBottom);
     const lat = (Math.atan(Math.sinh(y)) * 180) / Math.PI;
@@ -57,21 +63,14 @@ const toMercator = async (
 const main = async () => {
   mkdirSync(outDir, { recursive: true });
 
-  // Уся Земля, але Меркатор не доходить до полюсів: ріжемо по межах картинки.
-  await toMercator(
-    "assets/textures/earth.webp",
-    STATIC_MAP.world,
-    { top: 90, bottom: -90 },
-    4096,
-    "world.webp"
-  );
-  await toMercator(
-    "assets/textures/region.webp",
-    STATIC_MAP.region,
-    { top: REGION.latMax, bottom: REGION.latMin },
-    3040,
-    "region.webp"
-  );
+  const textures = [
+    { file: "assets/textures/earth.webp", bounds: STATIC_MAP.world, sourceLat: { top: 90, bottom: -90 }, width: 4096, name: "world" },
+    { file: "assets/textures/region.webp", bounds: STATIC_MAP.region, sourceLat: { top: REGION.latMax, bottom: REGION.latMin }, width: 3040, name: "region" },
+  ];
+  for (const texture of textures) {
+    if (!process.argv.includes("--compact-only")) await toMercator(texture, false);
+    await toMercator(texture, true);
+  }
 };
 
 main().catch((error) => {

@@ -14,6 +14,8 @@
 export const EVENTS = {
   /* Карта. */
   mapReady: "map_ready",
+  mapFallback: "map_fallback",
+  performersReady: "performers_ready",
   mapModeSwitched: "map_mode_switched",
   markerClicked: "marker_clicked",
   groupClicked: "group_clicked",
@@ -22,11 +24,19 @@ export const EVENTS = {
   filterCityToggled: "filter_city_toggled",
   filterOnlineToggled: "filter_online_toggled",
   filterTagToggled: "filter_tag_toggled",
+  firstVisitFilter: "first_visit_filter",
+  explicitSearchStarted: "explicit_search_started",
+  searchResultsShown: "search_results_shown",
+  resultsListOpened: "results_list_opened",
 
   /* Замовник: від запиту до угоди. */
+  firstVisitOpened: "first_visit_opened",
+  composerReady: "composer_ready",
+  composerInputStarted: "composer_input_started",
   composerFocused: "composer_focused",
   composerTagsDetected: "composer_tags_detected",
   requestSubmitClicked: "request_submit_clicked",
+  requestPublishConfirmed: "request_publish_confirmed",
   draftLinkLoaded: "draft_link_loaded",
   draftLinkApplied: "draft_link_applied",
   draftLinkSubmitStarted: "draft_link_submit_started",
@@ -79,9 +89,12 @@ export const EVENTS = {
   telegramLinked: "telegram_linked", // С
   telegramUnlinked: "telegram_unlinked", // С
   consentChosen: "consent_chosen",
+  webVital: "web_vital",
 } as const;
 
 export type EventName = (typeof EVENTS)[keyof typeof EVENTS];
+
+export const WEB_VITAL_NAMES = ["LCP", "INP", "CLS"] as const;
 
 /** Назви, які сервер приймає від браузера. `page_view` додає сам kit. */
 export const ALLOWED_EVENTS: ReadonlySet<string> = new Set<string>([...Object.values(EVENTS), "page_view"]);
