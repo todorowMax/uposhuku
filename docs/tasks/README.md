@@ -12,6 +12,7 @@
 
 | Дата | Задача | Статус |
 | --- | --- | --- |
+| 2026-12-28 | [Findlyfy. Действия под запросом](2026-12-28-request-actions.md) | in progress |
 | 2026-12-14 | [Findlyfy. Профиль поверх карты](2026-12-14-findlyfy-profile-modal.md) | done |
 | 2026-12-14 | [Findlyfy. Форма на телефоне](2026-12-14-findlyfy-compact-composer.md) | done |
 | 2026-12-14 | [Findlyfy 1. Поиск и публикация](2026-12-14-findlyfy-first-visit-r1.md) | done |
