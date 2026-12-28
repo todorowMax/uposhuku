@@ -412,12 +412,10 @@ export const RequestComposer = ({ children }: RequestComposerTypes.Props) => {
               onChange={(value) => { if (!isComposerLocked()) setParams(value); }} />
             <div className="composer-search-actions">
               <SpecialistListButton tags={selected} hasDescription={hasDescription} expanded />
-              {canPublish && (
-                <Button variant="secondary" onClick={submit} tabIndex={actionsVisible ? 0 : -1} data-publish-request
-                  disabled={files.busy || session.status === "loading"}>
-                  {submitLabel}
-                </Button>
-              )}
+              <Button variant="primary" onClick={submit} tabIndex={actionsVisible ? 0 : -1} data-publish-request
+                disabled={!canPublish || files.busy || session.status === "loading"}>
+                {submitLabel}
+              </Button>
             </div>
           </div>
         )}

@@ -76,16 +76,34 @@ html[data-glass] .composer {
 
 .composer-search-actions {
   grid-area: send;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 2);
 }
 
 .composer-search-actions > button {
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2);
   min-width: 0;
+  min-height: 46px;
+  height: auto;
+  padding: 0 calc(var(--spacing) * 2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  text-align: center;
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.composer-search-actions > button:only-child {
+  grid-column: 1 / -1;
+}
+
+.composer-search-actions > button:focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: 3px;
 }
 
 @media (max-width: 639px) {
@@ -97,11 +115,6 @@ html[data-glass] .composer {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-
-  .composer-search-actions > button {
-    flex: 1 0 100%;
-  }
-
 }
 
 /* Над текстом — лоток із файлами й тегами, як прев'ю фото в месенджерах. */
